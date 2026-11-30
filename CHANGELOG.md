@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.16.1
+
+### Novidades
+- **"Ver como" com modo "Agir como"** (já presente no código da v1.16.0, documentado aqui). Quem tem a permissão `colabora.act-as` (checada no servidor a cada request) escolhe o modo na janela do "Ver como…": as ações vão ao Zammad em nome da pessoa (`X-On-Behalf-Of` = id dela), com as permissões e os gatilhos dela.
+  - **Travas:** só em chamados com a tag `teste`; não abre chamado novo; não age como administrador do portal. `COLABORA_ACT_AS_ALLOW_REAL=1` libera chamados reais e alvos administradores (desligado por padrão).
+  - **Rastro:** cada ação vai para a auditoria do core (`colabora.act-as.*`) e deixa no chamado a nota interna "Ação executada por X em nome de Y (modo Agir como)". Faixa vermelha fixa enquanto o modo está ligado, com **Sair**.
+  - E2E contra o Zammad real: `scripts/e2e-act-as.mjs --confirm` (escreve num chamado de teste).
+
 ## v1.16.0
 
 ### Novidades

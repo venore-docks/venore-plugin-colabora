@@ -9,7 +9,7 @@ import { signViewAs, VIEW_AS_TTL_SECONDS, verifyViewAs, type ViewAsMode } from "
 // "Ver como": quem administra o Colabora (`colabora.settings.manage`) vê as telas exatamente como outro usuário as
 // vê — setores liberados, chamados, papel no atendimento — para testar e planejar. Dois modos:
 //   - "read" (padrão): só leitura. Toda escrita é recusada (ver resolveRequester).
-//   - "act" ("agir como", v1.16.0): só com `colabora.act-as`. As escritas vão ao Zammad em nome da pessoa, com as
+//   - "act" ("agir como"): só com `colabora.act-as`. As escritas vão ao Zammad em nome da pessoa, com as
 //     guardas de shared/act-as.ts e auditoria (shared/act-as-server.ts).
 // O cookie é assinado, vale 2 h e só para a sessão do admin que o criou; as permissões são conferidas de novo a cada
 // request (perder `colabora.act-as` derruba a sessão de "agir como").

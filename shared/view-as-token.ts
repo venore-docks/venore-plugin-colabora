@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 //   target  quem está sendo visto (id do usuário no portal)
 //   exp     expira em (epoch, segundos)
 //   mode    "read" (só leitura, padrão) | "act" ("agir como": as escritas vão em nome do alvo). Token sem o campo
-//           (anterior à v1.16.0) vale como leitura.
+//           (anterior ao "agir como") vale como leitura.
 export type ViewAsMode = "read" | "act";
 export type ViewAsPayload = { by: string; target: string; exp: number; mode: ViewAsMode };
 

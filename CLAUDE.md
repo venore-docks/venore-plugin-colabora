@@ -52,6 +52,14 @@ O Colabora é a referência dessa regra.
 - **Datas e horas**: `datetime-local` não tem fuso, e o plugin fixa `-03:00` (`LOCAL_UTC_OFFSET`).
   Booleanos nunca vêm pré-marcados, para que a pessoa responda de fato.
 - **Settings são de leitura pública**: segredo nunca vai em setting, só em variável de ambiente.
+- **"Ver como" tem dois modos**: só leitura (padrão) e **"agir como"** (permissão `colabora.act-as`, checada no
+  servidor a cada request). No "agir como", `writeAs(requester)` (`shared/act-as.ts`) põe o id do alvo no Zammad no
+  `X-On-Behalf-Of` de TODA escrita, e todo handler de escrita passa por `runActAs` (`shared/act-as-server.ts`): guarda
+  (só chamado com a tag `teste`, lida sem cache; criação bloqueada; alvo que administra o portal bloqueado), auditoria
+  (`recordAuditEvent`, `colabora.act-as.<ação>`) e nota interna "Ação executada por X em nome de Y" (como o admin
+  real; como o alvo só se ele for da equipe, porque o Zammad torna público o artigo de cliente).
+  `COLABORA_ACT_AS_ALLOW_REAL=1` libera chamados reais e alvos admin. Handler de escrita NOVO: envolver em `runActAs`
+  e usar `writeAs`. E2E no Zammad real: `scripts/e2e-act-as.mjs --confirm`.
 - **Só Finalizado encerra (v1.10.0)**: `FLOW_STEPS` marca `closed` só em Finalizado; Não autorizado (o solicitante
   reenvia) e Concluído são chamados em aberto — entram nas listas, na carga da equipe e na regra do pai com filho em
   aberto. O Zammad continua com o tipo "fechado" em Não autorizado (docs §1.1); o plugin decide pelo NOME do estado.

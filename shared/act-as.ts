@@ -1,4 +1,4 @@
-// "Agir como" (v1.16.0): regras PURAS (sem servidor), testadas em act-as.test.ts. Quem aplica: shared/act-as-server.ts.
+// "Agir como": regras PURAS (sem servidor), testadas em act-as.test.ts. Quem aplica: shared/act-as-server.ts.
 //
 // No modo "agir como", o admin (permissão `colabora.act-as`) faz no Colabora o que a pessoa escolhida faria, e cada
 // escrita vai ao Zammad com `X-On-Behalf-Of: <id dela no Zammad>`: valem as permissões, funções e gatilhos DELA.

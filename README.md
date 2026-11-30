@@ -121,6 +121,12 @@ atendimento (agente/gestor), fila e equipe. Uma faixa fixa mostra "Vendo como Fu
   (`resolveRequester({ write: true })`); no detalhe, a caixa de resposta vira um aviso.
 - **Cookie** `colabora_view_as`: httpOnly, assinado (HMAC com `COLABORA_VIEW_AS_SECRET`, ou `AUTH_SECRET`), vale 2 h e
   só para a sessão do admin que o criou. A permissão de admin é conferida de novo a cada request.
+- **Agir como** (modo escolhido na janela do "Ver como…", só para quem tem `colabora.act-as`): as ações vão ao
+  Zammad em nome da pessoa (`X-On-Behalf-Of` = id dela no Zammad), com as permissões e os gatilhos dela. Só em chamados
+  com a tag `teste`; não abre chamado novo; não age como administrador do portal. Cada ação vai para a auditoria do
+  core (`colabora.act-as.*`) e deixa no chamado a nota interna "Ação executada por X em nome de Y (modo Agir como)".
+  Faixa vermelha fixa: "Agindo como Fulano (você: Admin). Ações são reais e registradas." com **Sair**.
+  `COLABORA_ACT_AS_ALLOW_REAL=1` libera chamados reais e alvos administradores (desligado por padrão).
 - A pessoa vista precisa ter conta no Zammad (mesmo e-mail) e `colabora.tickets`; senão a tela explica o motivo.
 
 ## Quem manda em quê

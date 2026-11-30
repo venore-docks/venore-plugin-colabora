@@ -6,7 +6,7 @@
 // COMPATIBILIDADE: o plugin se chamava `zammad` até a v0.5. Quem já tinha o papel com `zammad.tickets`
 // (ou `zammad.settings.manage`) continua autorizado, para a troca de chave não derrubar ninguém. Remover o
 // legado quando todos os papéis tiverem sido regravados com as permissões `colabora.*`.
-// - actAs: "agir como" (v1.16.0) — escrever no Zammad em nome de outra pessoa (ver shared/act-as.ts). Separada de
+// - actAs: "agir como" — escrever no Zammad em nome de outra pessoa (ver shared/act-as.ts). Separada de
 //   settingsManage de propósito: dar só a quem testa o fluxo. Superadmin tem por padrão.
 export const COLABORA_PERMISSIONS: { tickets: string[]; settingsManage: string[]; actAs: string[] } = {
   tickets: ["colabora.tickets", "zammad.tickets"],
