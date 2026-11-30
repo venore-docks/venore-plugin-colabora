@@ -42,7 +42,7 @@ describe("buildHints", () => {
 
   it("grupo com gente mas sem setor liberado, app sem nome e regras não suportadas", () => {
     const hints = buildHints({ ...OK, peopleGroups: [{ id: "g1", name: "TI", memberCount: 2, sectorCount: 0 }], appName: null, unsupportedCount: 2 });
-    expect(hints.map((hint) => hint.id)).toEqual(["unsupported-rules", "group-unused-g1", "no-app-name"]);
+    expect(hints.map((hint) => hint.id)).toEqual(["unsupported-rules", "group-unused-g1"]);
     expect(hints[0].title).toContain("2 regras");
   });
 

@@ -1,18 +1,13 @@
 import Link from "next/link";
 import { ExternalLink, Image as ImageIcon, Smartphone } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@venore/plugin-sdk/ui";
-import { getAdminOverviewHandler } from "../../../features/admin-overview/handler";
-import { AdminShell, LoadError, SectionHeader, guardAdmin } from "../admin-shell";
-import { AppNameForm } from "../app-texts-forms";
+import { AdminShell, SectionHeader, guardAdmin } from "../admin-shell";
 
 const APP_URL = "/ext/colabora/app";
 
 export default async function ColaboraAdminAppPage() {
   const denied = await guardAdmin();
   if (denied) return denied;
-
-  const result = await getAdminOverviewHandler({ level: "config" });
-  if (!result.success) return <LoadError message={result.error.message} />;
 
   return (
     <AdminShell>
@@ -30,23 +25,21 @@ export default async function ColaboraAdminAppPage() {
           }
         />
 
-        <AppNameForm appName={result.data.appName} />
-
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ImageIcon className="size-4 text-muted-foreground" aria-hidden />
-                Ícone do app
+                Nome, ícone e instalação
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-muted-foreground">
-                O ícone vem de <span className="font-medium text-foreground">Configurações → Identidade do site → “Ícone do app (PWA)”</span>. Sem ele, o app usa o favicon do site. Imagens
-                PNG, JPEG, GIF, SVG e .ico são aceitas.
+                Ficam em <span className="font-medium text-foreground">Configurações → Apps instaláveis</span>, junto dos outros apps do site: lá você liga ou
+                desliga a instalação do Colabora e escolhe nome e ícone.
               </p>
               <Button variant="outline" size="sm" asChild>
-                <Link href="/admin/settings/brand">Abrir Identidade do site</Link>
+                <Link href="/admin/settings/apps">Abrir Apps instaláveis</Link>
               </Button>
             </CardContent>
           </Card>

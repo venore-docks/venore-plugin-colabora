@@ -62,14 +62,13 @@ Quem é agente, gestor ou admin vem dos **papéis do Zammad** (nada a configurar
 `full`/`change` ao grupo pode receber chamados dele. Chamado atribuído a outro agente não aparece para
 agente comum (quem quiser ver usa o Zammad).
 
-- **Nome e ícone:** o nome vem de **/admin/colabora → Nome do app (PWA)** (ex.: "Colabora FEM"); o ícone é o **"Ícone do app (PWA)"**
-  de Configurações → Identidade do site (sem ele, o **favicon**), desenhado em PNG 192/512/180 por
-  `/api/colabora/app/icon` (aceita PNG, JPEG, GIF, SVG e .ico com quadro PNG; outro formato cai no ícone padrão do
-  core). Imagem sem transparência preenche o ícone inteiro. Requer o core com `brand.pwaIconMediaId`.
+- **Nome, ícone e instalação (v1.17.0):** o Colabora declara o app em `contributions.ts` (`installableApps`) e o
+  **core** cuida do resto em **Configurações → Apps instaláveis** (`/admin/settings/apps`): liga/desliga a instalação,
+  nome, nome curto e ícone. Manifest em `/api/apps/colabora.app/manifest`, ícone em `/api/apps/colabora.app/icon`. Ligado
+  por padrão; o nome antigo (setting `colabora.wizard.appName`) vale como padrão até o admin trocar. Requer o core com
+  Apps instaláveis (v0.9.28+). `/api/colabora/app/manifest` e `/icon` continuam no ar só para apps instalados antes.
 - **Instalar:** abrir `/ext/colabora/app` no celular e usar "Instalar" (Android/Chrome) ou "Compartilhar →
-  Adicionar à Tela de Início" (iOS). A página aponta para o manifest próprio
-  (`/api/colabora/app/manifest`), montado a partir do manifest do site (cores, ícones e idioma do tema) com
-  nome, id e página inicial do app. O service worker é o do core (escopo `/`).
+  Adicionar à Tela de Início" (iOS), com o app ligado em Apps instaláveis. O service worker é o do core (escopo `/`).
 - **Login:** a página de login é a do portal (mesma conta). O manifest usa `scope: "/"` para o login não
   abrir uma barra de endereço por cima do app.
 - **Exige no core:** rotas `standalone` com `generateMetadata` (core ≥ commit `78b2276`).
@@ -87,7 +86,7 @@ Exige `colabora.settings.manage`. Subrotas server-rendered, com a mesma moldura 
 | `/admin/colabora/setores/:groupId` | Edição do setor: nome, ordem, descrição, dicas, etapas e ajudas por campo, e **quem vê o setor**. |
 | `/admin/colabora/grupos` | **Grupos de pessoas** (lista + criar). |
 | `/admin/colabora/grupos/:groupId` | Editor do grupo: dados, membros (busca por nome/e-mail ou colagem de e-mails), **setores liberados** e exclusão. |
-| `/admin/colabora/app` | Nome do app (PWA), de onde vem o ícone (Identidade do site) e como instalar. |
+| `/admin/colabora/app` | Como instalar o app e link para Configurações → Apps instaláveis (nome, ícone, ligar/desligar). |
 | `/admin/colabora/textos` | Texto de abertura do assistente. |
 
 ### Grupos de pessoas e audiência dos setores

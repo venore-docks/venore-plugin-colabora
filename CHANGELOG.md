@@ -2,6 +2,13 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.17.0
+
+### Mudanças
+- **App no celular passa a ser configurado no core**, em **Configurações → Apps instaláveis** (`/admin/settings/apps`, core v0.9.28+). O Colabora só declara o app em `contributions.ts` (`installableApps`: `/ext/colabora/app`, atalho "Abrir chamado", ligado por padrão); manifest, ícone, convite de instalação e o `<head>` do iOS vêm do core. O admin liga/desliga a instalação e escolhe nome, nome curto e ícone próprio do app.
+  - O nome dado antes em "App no celular" vale como padrão até ser trocado lá. O campo de nome e a dica "O app ainda não tem um nome" saíram do admin do Colabora.
+  - O `id` do manifest continua `/ext/colabora/app`: quem já instalou continua com o mesmo app. `/api/colabora/app/manifest` e `/icon` seguem no ar só para essas instalações antigas.
+
 ## v1.16.1
 
 ### Novidades

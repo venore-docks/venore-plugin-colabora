@@ -93,15 +93,6 @@ export function buildHints(input: HintInput): AdminHint[] {
     }
   }
 
-  if (!input.appName) {
-    hints.push({
-      id: "no-app-name",
-      tone: "info",
-      title: "O app ainda não tem um nome",
-      description: "Sem nome, o ícone do celular usa “Chamados · nome do site”.",
-      href: `${ADMIN_BASE}/app`,
-    });
-  }
   if (input.unsupportedCount > 0) {
     hints.push({
       id: "unsupported-rules",

@@ -199,15 +199,12 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
 - **Diretório** (`shared/directory.ts` + `team-rules.ts`): papéis (`roles?expand=true`) e a EQUIPE por busca
   `users/search?query=role_ids:N` (lista completa de usuários passa de 500 e leva ~10 s/página — não usar).
   Acesso a grupo = usuário ∪ papéis; "dono" do grupo = `full`/`change`. Cache de 5 min.
-- **Ícone/nome do app**: ícone = `brand.pwaIconUrl` (Identidade do site; senão o favicon) renderizado por
-  `next/og` em `/api/colabora/app/icon`
-  (`shared/icon-source.ts`: formato pelos bytes; .ico → quadro PNG); nome = setting `colabora.wizard.appName`
-  (admin), senão "Chamados · <site>". Ambos públicos (o navegador busca manifest/ícone sem cookies).
-- **PWA**: a página é servida por `/ext` (área `standalone`) e declara `generateMetadata` → `manifest`
-  próprio (precisa do core com `generateMetadata` em standalone). O manifest é PÚBLICO (o navegador o busca
-  sem cookies) e deriva cores/ícones do `/manifest.webmanifest` do core (`shared/app-manifest.ts`).
-  Caminhos das duas superfícies em `shared/routes.ts`; o wizard recebe só `surface: "portal" | "app"`
-  (função não atravessa servidor→cliente). Actions revalidam as DUAS superfícies.
+- **App instalável (v1.17.0)**: nome, ícone, manifest, convite e `<head>` do iOS são do CORE (Configurações → Apps
+  instaláveis, `platform/installable-apps`). O plugin só declara o app em `contributions.ts` (`installableApps`) e o
+  `generateMetadata` do app (`routes/app/metadata.ts`) NÃO pode declarar `manifest`/`icons`/`appleWebApp` (substituiria o
+  do core). `/api/colabora/app/manifest` e `/icon` (+ `shared/app-manifest.ts`, `icon-source.ts`) ficam só para apps
+  instalados antes da v1.17. Caminhos das duas superfícies em `shared/routes.ts`; o wizard recebe só
+  `surface: "portal" | "app"` (função não atravessa servidor→cliente). Actions revalidam as DUAS superfícies.
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em
   `routes/public/palette.ts` e `shared.tsx`. Classes do Tailwind por extenso (nunca montadas por
   string). Ícone por nome do setor via `sectorIcon()` (função de renderização, não componente).
