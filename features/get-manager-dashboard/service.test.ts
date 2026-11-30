@@ -11,7 +11,9 @@ const loadTicketTags = vi.fn();
 vi.mock("../../shared/ticket-search", () => ({
   searchTicketsByOwner: (...args: unknown[]) => searchTicketsByOwner(...args),
   searchOpenTicketsByOwner: (...args: unknown[]) => searchOpenTicketsByOwner(...args),
+  searchTestTicketIds: async () => ({ success: true, data: testIds }),
 }));
+let testIds: number[] = [];
 const listIntervalsByGroups = vi.fn(async () => [] as unknown[]);
 const pendingHistory = vi.fn(async () => [] as unknown[]);
 vi.mock("../../shared/ticket-store", () => ({ listIntervalsByGroups: (...args: unknown[]) => listIntervalsByGroups(...(args as [])) }));
@@ -78,6 +80,7 @@ beforeEach(() => {
   loadTicketTags.mockReset();
   clearManagerSnapshots();
   nextId = 100;
+  testIds = [];
 });
 
 describe("fila do gestor — Em aberto", () => {
@@ -240,11 +243,44 @@ describe("Início do gestor", () => {
     expect(result.data.data.kpis.queue).toBe(1);
   });
 
+  it("chamado com a tag teste não entra em nenhuma conta do Início, mas continua na Fila", async () => {
+    const real = ticket("Novo", 1);
+    const test = ticket("Novo", 1);
+    const testWork = ticket("Em andamento", 5);
+    testIds = [test.id, testWork.id];
+    setup([real, test], [testWork]);
+    const result = await getManagerDashboard(requester);
+    if (!result.success) throw new Error("falhou");
+    const { kpis, attention, flow, loads } = result.data.data;
+    expect(kpis.queue).toBe(1);
+    expect(attention.items.map((row) => row.id)).toEqual([real.id]);
+    expect(flow.openNow).toBe(1);
+    expect(loads.busy).toEqual([]);
+    const queue = await getQueueBoard(requester);
+    if (!queue.success) throw new Error("falhou");
+    expect(queue.data.counts.abertos).toBe(3);
+  });
+
   it("filtro de setor fora dos setores da pessoa é ignorado", async () => {
     setup([ticket("Novo", 1, 1)], []);
     const result = await getManagerDashboard(requester, { groupId: 99 });
     if (!result.success) throw new Error("falhou");
-    expect(result.data.data.filters.groupId).toBeNull();
+    expect(result.data.data.filters.selection).toEqual({});
+  });
+});
+
+describe("fila do gestor — setor principal inteiro", () => {
+  it("?area= pega o principal e os subsetores, e a árvore vem agrupada", async () => {
+    const suporte = { ...ticket("Novo", 1, 3), group: "Tecnologia::Suporte" } as ZammadExpandedTicket;
+    setup([ticket("Novo", 1, 1), suporte, ticket("Novo", 1, 2)], []);
+    const result = await getQueueBoard(requester, { area: "Tecnologia" });
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.filteredCounts.novo).toBe(2);
+    expect(result.data.items.every((row) => row.groupId !== 2)).toBe(true);
+    expect(result.data.sectorTree.map((node) => [node.label, node.children.map((child) => child.label)])).toEqual([
+      ["Marketing", []],
+      ["Tecnologia", ["Suporte"]],
+    ]);
   });
 });
 

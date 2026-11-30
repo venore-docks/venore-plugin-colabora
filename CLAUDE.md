@@ -110,6 +110,10 @@ O Colabora é a referência dessa regra.
   atual em Finalizado no banco; sem registro, `close_at`/`updated_at` do Zammad. A leitura da equipe é UMA (abertos +
   encerrados); "só abertos" filtra. Registro pendente = sem registro OU estado/setor/responsável diferente do Zammad
   (`shared/history-coverage.ts`); o handler registra até 12 com `after()` e "Atualizar registros" até 40 por clique.
+  Chamado com a tag `teste` (`testIds` da leitura da equipe, busca `tags:teste`) fica fora de TODA estatística (Início,
+  Tempos do setor), nunca das listas.
+  Filtro de setores: `shared/sector-tree.ts` (puro; `?setor=<id>` exato ou `?area=<principal>` inteiro) +
+  `routes/views/sector-filter.tsx` (cliente, "+N") + `sector-filter-links.ts`; vale no Início, Tempos e Fila (`countOf` dá o número de chamados); a Equipe só entende `?setor=`.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.

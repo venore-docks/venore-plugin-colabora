@@ -4,6 +4,7 @@ import type { ZammadExpandedTicket } from "../../contracts/zammad";
 import type { AttentionReason, DeadlineBucket, DeadlineSummary, FlowSeries, Period, StageBar, StageLoads } from "../../shared/manager-insights";
 import type { ManagerKpis, QueueSort, SectorChip } from "../../shared/manager-stats";
 import type { TimeBasis } from "../../shared/sector-timers";
+import type { SectorNode, SectorSelection } from "../../shared/sector-tree";
 import type { QueueBucket, StageBucket } from "../../shared/queue-buckets";
 
 // Quem pode receber um chamado e quanto já tem (null = carga desconhecida: fora da equipe lida).
@@ -45,12 +46,12 @@ export type AllocationOptions = {
 };
 
 // Filtros do Início do gestor (?setor=, ?periodo=7|30|90, ?tempo=uteis|corrido).
-export type ManagerDashboardInput = { groupId?: number; days?: Period; basis?: TimeBasis };
+export type ManagerDashboardInput = { groupId?: number; area?: string; days?: Period; basis?: TimeBasis };
 
 export type AttentionRow = QueueRow & { reason: AttentionReason; waitMs: number };
 
 export type ManagerDashboardData = {
-  filters: { groups: { id: number; name: string }[]; groupId: number | null; days: Period; basis: TimeBasis };
+  filters: { sectors: SectorNode[]; selection: SectorSelection; days: Period; basis: TimeBasis };
   kpis: ManagerKpis;
   // Prazos dos chamados em atendimento (shared/manager-insights.ts).
   deadlines: DeadlineSummary;
@@ -75,13 +76,15 @@ export type ManagerDashboardOutcome = { data: ManagerDashboardData; pendingTicke
 // `bucket`: a aba pedida (ausente = "abertos", todos os chamados abertos por etapa). `groupId` e `sort` valem em
 // "abertos": o filtro de setor e a ordem das linhas dentro de cada etapa.
 // `deadline` vale em "abertos": só os chamados em atendimento naquela faixa de prazo (vem dos gráficos do Início).
-export type GetQueueBoardInput = { bucket?: QueueBucket; groupId?: number; sort?: QueueSort; deadline?: DeadlineBucket };
+export type GetQueueBoardInput = { bucket?: QueueBucket; groupId?: number; area?: string; sort?: QueueSort; deadline?: DeadlineBucket };
 
 export type QueueBoardData = {
   // A aba mostrada e as linhas DELA (só essas vêm com solicitante e tags).
   bucket: QueueBucket;
   items: QueueRow[];
   sectors: SectorChip[];
+  // Os mesmos setores agrupados pelo principal (filtro em uma linha; `sectors` dá a contagem de cada um).
+  sectorTree: SectorNode[];
   allocation: AllocationOptions;
   counts: Record<QueueBucket, number>;
   // Contagem por etapa depois do filtro de setor (igual a `counts` sem filtro): os totais dos subtítulos de "Em aberto".

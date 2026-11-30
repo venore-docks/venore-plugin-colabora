@@ -1,10 +1,13 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { FlowStepKey } from "../../contracts/types";
 import type { StepStat, TimeBasis } from "../../shared/sector-timers";
+import type { SectorNode, SectorSelection } from "../../shared/sector-tree";
 
 export type SectorTimersInput = {
   // Um setor (grupo do Zammad) dentre os que a pessoa gerencia; ausente = todos eles.
   groupId?: number;
+  // Um setor principal inteiro (ele e os subsetores), pelo nome. Vale quando não há `groupId`.
+  area?: string;
   // Janela de leitura, em dias.
   days: 7 | 30 | 90;
   // Tempo útil (calendário do Zammad, o padrão) ou corrido (relógio).
@@ -15,8 +18,8 @@ export type SectorTimersAgent = { id: number; name: string; tickets: number; wor
 export type SectorTimersSlow = { ticketId: number; number: string | null; title: string | null; step: FlowStepKey; label: string; seconds: number };
 
 export type SectorTimersView = {
-  groups: { id: number; name: string }[];
-  groupId: number | null;
+  sectors: SectorNode[];
+  selection: SectorSelection;
   days: 7 | 30 | 90;
   basis: TimeBasis;
   // Chamados com tempo registrado na janela.

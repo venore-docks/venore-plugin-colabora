@@ -12,6 +12,9 @@ import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
 import type { ViewQuery } from "./query";
 import { SyncTimersButton } from "./sync-timers-button";
+import { SectorFilter } from "./sector-filter";
+import { sectorFilterLinks } from "./sector-filter-links";
+import { parseArea, type SectorSelection } from "../../shared/sector-tree";
 
 const DAYS = [7, 30, 90] as const;
 type Days = (typeof DAYS)[number];
@@ -38,7 +41,8 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 }
 
 // Tempo por etapa do SETOR (gestor/admin), a partir dos intervalos registrados no banco do Colabora. Útil (calendário
-// do Zammad) por padrão; corrido (relógio) à escolha. Filtros na URL: ?setor=<grupo>&dias=7|30|90&tempo=uteis|corrido.
+// do Zammad) por padrão; corrido (relógio) à escolha. Filtros na URL: ?setor=<grupo> ou ?area=<setor principal>,
+// &dias=7|30|90&tempo=uteis|corrido.
 export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
   const entered = await enterSurface(surface.timers);
@@ -59,11 +63,15 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
   }
 
   const groupId = parseSectorFilter(query?.setor);
+  const area = parseArea(query?.area);
   const days = parseDays(query?.dias);
   const basis: TimeBasis = query?.tempo === "corrido" ? "corrido" : "uteis";
-  const result = await getSectorTimers({ groupId, days, basis });
-  const link = (params: { setor?: number; dias?: number; tempo?: string }) =>
-    hrefWith(surface.timers, { setor: "setor" in params ? params.setor : groupId, dias: params.dias ?? days, tempo: params.tempo ?? basis });
+  const result = await getSectorTimers({ groupId, area, days, basis });
+  const current: SectorSelection = result.success ? result.data.selection : {};
+  const link = (params: { selection?: SectorSelection; dias?: number; tempo?: string }) => {
+    const chosen = params.selection ?? current;
+    return hrefWith(surface.timers, { setor: chosen.groupId, area: chosen.area, dias: params.dias ?? days, tempo: params.tempo ?? basis });
+  };
 
   return (
     <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="team" title="Tempos do setor" subtitle="Quanto tempo os chamados ficam em cada etapa, do histórico registrado." backHref={surface.team} backLabel="Voltar à equipe">
@@ -77,18 +85,11 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
           return (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                {data.groups.length > 1 && (
-                  <nav aria-label="Filtrar por setor" className="flex flex-wrap gap-2">
-                    <Chip href={link({ setor: undefined })} active={data.groupId === null}>
-                      Todos os setores
-                    </Chip>
-                    {data.groups.map((group) => (
-                      <Chip key={group.id} href={link({ setor: group.id })} active={group.id === data.groupId}>
-                        {group.name}
-                      </Chip>
-                    ))}
-                  </nav>
-                )}
+                {(data.sectors.length > 1 || data.sectors.some((node) => node.children.length > 0)) &&
+                  (() => {
+                    const links = sectorFilterLinks(data.sectors, data.selection, (selection) => link({ selection }));
+                    return <SectorFilter all={links.all} areas={links.areas} sub={links.sub} />;
+                  })()}
                 <nav aria-label="Período" className="flex flex-wrap gap-2">
                   {DAYS.map((option) => (
                     <Chip key={option} href={link({ dias: option })} active={option === days}>
@@ -113,7 +114,7 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                   {data.open} {data.open === 1 ? "aberto" : "abertos"}
                   {data.unregistered > 0 ? ` · ${data.unregistered} com registro a atualizar` : ""}.
                 </p>
-                <SyncTimersButton groupId={data.groupId ?? undefined} pending={data.unregistered} />
+                <SyncTimersButton groupId={data.selection.groupId} pending={data.unregistered} />
               </div>
 
               {data.steps.length === 0 ? (

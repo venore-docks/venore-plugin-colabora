@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.18.1
+
+### Mudanças
+- **Filtro de setores em uma linha** (Início do gestor, Tempos do setor e Fila; na Fila cada chip mostra quantos chamados tem). Os setores principais ficam numa linha, com o número de subsetores; escolher um filtra o setor inteiro (`?area=<nome>`) e abre uma segunda linha só com os subsetores dele (e "Geral", para os chamados do próprio setor principal). Cada linha mostra até 4 e recolhe o resto em "+N"; o escolhido sempre aparece.
+- **Chamados de teste (tag `teste`) não entram nas contas.** Ficam fora de todos os números, gráficos e da lista "Precisa de você" do Início do gestor e dos Tempos do setor (e não pedem registro de histórico). Continuam nas listas (Fila, Equipe, Atribuídos), para o "Agir como" seguir funcionando. Os ids vêm de uma busca só (`tags:teste`) junto com a leitura da equipe.
+
 ## v1.18.0
 
 ### Novidades

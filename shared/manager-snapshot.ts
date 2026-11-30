@@ -5,7 +5,7 @@ import { UNASSIGNED_OWNER_ID } from "./access-rules";
 import { teamFor } from "./directory";
 import type { Requester } from "./requester";
 import { SwrCache } from "./snapshot-cache";
-import { searchTicketsByOwner } from "./ticket-search";
+import { searchTestTicketIds, searchTicketsByOwner } from "./ticket-search";
 import { isOpenTicket } from "./ticket-state";
 import { onZammadWrite } from "./zammad-client";
 
@@ -30,6 +30,8 @@ export type ManagerSnapshotRaw = {
   unassigned: ZammadExpandedTicket[];
   // Os de cada agente (mesma ordem de `members`): só abertos, ou também encerrados com `includeClosed`.
   perMember: ZammadExpandedTicket[][];
+  // Chamados de teste (tag `teste`): ficam fora das estatísticas (Início do gestor, Tempos do setor), não das listas.
+  testIds: number[];
   // Todas as buscas responderam. Leitura incompleta não vai para o cache.
   complete: boolean;
 };
@@ -61,7 +63,8 @@ export function clearManagerSnapshots(): void {
 async function fetchSnapshot(requester: Requester): Promise<OperationResult<ManagerSnapshotRaw>> {
   const team = await teamFor(requester);
   const members = team.members.slice(0, MAX_MEMBERS).map((member) => ({ id: member.id, name: member.name }));
-  const [unassigned, ...perMember] = await Promise.all([
+  const [tests, unassigned, ...perMember] = await Promise.all([
+    searchTestTicketIds(requester),
     searchTicketsByOwner(requester, UNASSIGNED_OWNER_ID),
     ...members.map((member) => searchTicketsByOwner(requester, member.id)),
   ]);
@@ -72,7 +75,8 @@ async function fetchSnapshot(requester: Requester): Promise<OperationResult<Mana
       members,
       unassigned: unassigned.data,
       perMember: perMember.map((found) => (found.success ? found.data : [])),
-      complete: perMember.every((found) => found.success),
+      testIds: tests.success ? tests.data : [],
+      complete: tests.success && perMember.every((found) => found.success),
     },
   };
 }

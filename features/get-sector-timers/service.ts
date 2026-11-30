@@ -1,7 +1,6 @@
 import { isSupervisor } from "../../shared/access-rules";
 import { loadBusinessCalendar } from "../../shared/calendar";
 import { staffRoleFor, teamFor } from "../../shared/directory";
-import { formatGroupName } from "../../shared/format";
 import { loadManagerSnapshot } from "../../shared/manager-snapshot";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
@@ -9,6 +8,7 @@ import { loadSchema } from "../../shared/schema";
 import { aggregateSectorTimers } from "../../shared/sector-timers";
 import { isOpenTicket } from "../../shared/ticket-state";
 import { coverageCandidates } from "../../shared/history-coverage";
+import { buildSectorTree, normalizeSelection, selectedGroupIds } from "../../shared/sector-tree";
 import { listIntervalsByGroups, type TicketIntervalRow } from "../../shared/ticket-store";
 import { pendingHistory } from "../../shared/timer-sync";
 import type { GetSectorTimersResult, SectorTimersInput } from "./types";
@@ -22,27 +22,34 @@ export async function getSectorTimers(requester: Requester, input: SectorTimersI
   const [team, schema, calendar] = await Promise.all([teamFor(requester), loadSchema(), loadBusinessCalendar()]);
 
   const names = new Map<number, string>();
-  if (schema.success) for (const group of schema.data.groups) names.set(group.id, formatGroupName(group.name));
-  const groups = team.groupIds.map((id) => ({ id, name: names.get(id) ?? `Setor #${id}` })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  if (schema.success) for (const group of schema.data.groups) names.set(group.id, group.name);
+  // Setores agrupados pelo principal (?area= pega o principal inteiro; ?setor=, um grupo exato).
+  const sectors = buildSectorTree(team.groupIds.map((id) => ({ id, name: names.get(id) ?? `Setor #${id}` })));
 
   if (input.groupId !== undefined && !team.groupIds.includes(input.groupId)) return failure("forbidden_group", "Você não gerencia este setor.");
-  const selected = input.groupId === undefined ? team.groupIds : [input.groupId];
+  const selection = normalizeSelection(sectors, { groupId: input.groupId, area: input.area });
+  const selected = selectedGroupIds(sectors, selection) ?? team.groupIds;
 
   const now = new Date();
   const since = new Date(now.getTime() - input.days * DAY_MS);
+  // A leitura em cache da equipe dá número, título, o que está aberto no setor (e, daí, o que falta registrar: sem
+  // registro ou com registro desatualizado, abertos e encerrados nos últimos 90 dias) e os chamados de teste (tag
+  // `teste`), que não entram nas contas.
+  const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
+  const testIds = new Set(snapshot.success ? snapshot.data.testIds : []);
+
   let rows: TicketIntervalRow[];
   try {
-    rows = await listIntervalsByGroups(selected, since);
+    rows = (await listIntervalsByGroups(selected, since)).filter((row) => !testIds.has(row.ticketId));
   } catch {
     console.warn("[colabora] banco dos cronometros indisponivel");
     return failure("timers_unavailable", "Os registros de tempo estão indisponíveis agora. Tente de novo em instantes.");
   }
   const aggregated = aggregateSectorTimers(rows, { now, calendar, basis: input.basis, since });
 
-  // A leitura em cache da equipe dá número, título e o que está aberto no setor (e, daí, o que falta registrar: sem
-  // registro ou com registro desatualizado, abertos e encerrados nos últimos 90 dias).
-  const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
-  const all = snapshot.success ? coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()], selected, now) : [];
+  const all = snapshot.success
+    ? coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter((ticket) => !testIds.has(ticket.id)), selected, now)
+    : [];
   const unique = all.filter(isOpenTicket);
   let pending = 0;
   try {
@@ -56,8 +63,8 @@ export async function getSectorTimers(requester: Requester, input: SectorTimersI
   return {
     success: true,
     data: {
-      groups,
-      groupId: input.groupId ?? null,
+      sectors,
+      selection,
       days: input.days,
       basis: input.basis,
       tickets: aggregated.tickets,

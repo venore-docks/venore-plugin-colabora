@@ -21,7 +21,9 @@ export async function syncSectorTimers(requester: Requester, input: SyncSectorTi
 
   const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
   if (!snapshot.success) return snapshot;
-  const candidates = coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()], selected, new Date());
+  // Chamados de teste (tag `teste`) não entram nas contas, então também não precisam de registro.
+  const testIds = new Set(snapshot.data.testIds);
+  const candidates = coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter((ticket) => !testIds.has(ticket.id)), selected, new Date());
 
   let missing: typeof candidates;
   try {

@@ -6,6 +6,9 @@ import type { AttentionRow, ManagerDashboardData } from "../../../features/get-m
 import { elapsedLabel } from "../../../shared/format";
 import { DEADLINE_BUCKETS, DEADLINE_LABELS, PERIODS, parseBasis, parsePeriod, type AttentionReason } from "../../../shared/manager-insights";
 import { ageTone, hrefWith, parseSectorFilter } from "../../../shared/manager-stats";
+import { parseArea, type SectorSelection } from "../../../shared/sector-tree";
+import { SectorFilter } from "../sector-filter";
+import { sectorFilterLinks } from "../sector-filter-links";
 import { surfaceFor, type Surface } from "../../../shared/routes";
 import { LinkPending } from "../../public/link-pending";
 import { LIST_CLASS } from "../../public/shared";
@@ -43,22 +46,6 @@ function Stat({ label, value, suffix, hint, hintClass, valueClass, href }: { lab
   );
 }
 
-function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "true" : undefined}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        active ? "border-foreground/30 bg-muted font-medium text-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
-      {children}
-      <LinkPending />
-    </Link>
-  );
-}
-
 // Um bloco de gráfico: título com a pergunta, uma linha de explicação e, no pé, a leitura em uma frase.
 function Panel({ title, description, aside, footer, children }: { title: string; description: string; aside?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -86,10 +73,12 @@ const REASON_SIGNAL: Record<AttentionReason, (row: AttentionRow) => { text: stri
 
 // Início do gestor/admin (v1.18.0): filtros (setor, período), quatro números, quatro gráficos que respondem "a equipe
 // está dando conta?", "o que está atrasado?", "onde os chamados param?" e "quem está sobrecarregado?", e a lista do que
-// precisa da pessoa, com uma ação por linha. Filtros na URL: ?setor=&periodo=7|30|90&tempo=uteis|corrido.
+// precisa da pessoa, com uma ação por linha. Filtros na URL: ?setor=<grupo> ou ?area=<setor principal>,
+// ?periodo=7|30|90&tempo=uteis|corrido.
 export async function ManagerDashboard({ surfaceKey, query }: DashboardProps) {
   const result = await getManagerDashboardHandler({
     groupId: parseSectorFilter(query?.setor),
+    area: parseArea(query?.area),
     days: parsePeriod(query?.periodo),
     basis: parseBasis(query?.tempo),
   });
@@ -108,21 +97,32 @@ export async function ManagerDashboard({ surfaceKey, query }: DashboardProps) {
 
 function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboardData }) {
   const { filters, kpis, deadlines, flow, leadTime, stages, loads, attention, history } = data;
-  const setor = filters.groupId ?? undefined;
+  // Fila e Tempos entendem o setor principal inteiro (?area=); a Equipe só um setor exato.
+  const setor = filters.selection.groupId;
+  const area = filters.selection.area;
   const periodo = filters.days === 30 ? undefined : filters.days;
   const tempo = filters.basis === "uteis" ? undefined : filters.basis;
-  const home = (params: { setor?: number; periodo?: number; tempo?: string }) =>
-    hrefWith(surface.home, { setor: "setor" in params ? params.setor : setor, periodo: "periodo" in params ? params.periodo : periodo, tempo: "tempo" in params ? params.tempo : tempo });
+  const home = (params: { selection?: SectorSelection; periodo?: number; tempo?: string }) => {
+    const chosen = params.selection ?? filters.selection;
+    return hrefWith(surface.home, {
+      setor: chosen.groupId,
+      area: chosen.area,
+      periodo: "periodo" in params ? params.periodo : periodo,
+      tempo: "tempo" in params ? params.tempo : tempo,
+    });
+  };
+  const sectorLinks = sectorFilterLinks(filters.sectors, filters.selection, (selection) => home({ selection }));
+  const hasSectors = filters.sectors.length > 1 || filters.sectors.some((node) => node.children.length > 0);
   const unit = filters.basis === "uteis" ? "úteis" : "corridos";
 
   // Números.
   const oldestTone = kpis.queueOldestMs === null ? "fresh" : ageTone(kpis.queueOldestMs);
   const balance = flow.entered - flow.finished;
   const leadDelta = leadTime.currentS !== null && leadTime.previousS !== null ? leadTime.currentS - leadTime.previousS : null;
-  const timersHref = hrefWith(surface.timers, { setor, dias: filters.days, tempo });
+  const timersHref = hrefWith(surface.timers, { setor, area, dias: filters.days, tempo });
 
   // Gráficos.
-  const deadlineSlices = DEADLINE_BUCKETS.map((key) => ({ key, label: DEADLINE_LABELS[key], value: deadlines[key], href: hrefWith(surface.queue, { prazo: key, setor }) }));
+  const deadlineSlices = DEADLINE_BUCKETS.map((key) => ({ key, label: DEADLINE_LABELS[key], value: deadlines[key], href: hrefWith(surface.queue, { prazo: key, setor, area }) }));
   const stageData = (stages ?? []).map((bar) => ({ label: bar.label, hours: Math.round((bar.averageS / 3600) * 10) / 10, tickets: bar.tickets, turn: bar.turn, bottleneck: bar.bottleneck }));
   const bottleneck = (stages ?? []).find((bar) => bar.bottleneck);
   const shownLoads = loads.busy.slice(0, MAX_AGENT_ROWS);
@@ -131,21 +131,8 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {filters.groups.length > 1 ? (
-          <nav aria-label="Filtrar por setor" className="flex flex-wrap gap-1.5">
-            <Chip href={home({ setor: undefined })} active={filters.groupId === null}>
-              Todos os setores
-            </Chip>
-            {filters.groups.map((group) => (
-              <Chip key={group.id} href={home({ setor: group.id })} active={group.id === filters.groupId}>
-                {group.name}
-              </Chip>
-            ))}
-          </nav>
-        ) : (
-          <span />
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {hasSectors ? <SectorFilter all={sectorLinks.all} areas={sectorLinks.areas} sub={sectorLinks.sub} /> : <span />}
         <nav aria-label="Período" className="inline-flex overflow-hidden rounded-md border bg-card text-xs">
           {PERIODS.map((days) => (
             <Link
@@ -169,7 +156,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
           value={kpis.queue}
           hint={kpis.queueOldestMs === null ? "nada esperando você" : `mais antigo ${elapsedLabel(kpis.queueOldestMs)}`}
           hintClass={oldestTone === "stale" ? "font-medium text-destructive" : oldestTone === "aging" ? "text-warning" : undefined}
-          href={hrefWith(surface.queue, { setor })}
+          href={hrefWith(surface.queue, { setor, area })}
         />
         <Stat
           label="Prazo vencido"
@@ -177,7 +164,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
           valueClass={deadlines.vencido > 0 ? "text-destructive" : undefined}
           hint={deadlines.em_breve > 0 ? `mais ${deadlines.em_breve} vence${deadlines.em_breve === 1 ? "" : "m"} em até 2 dias úteis` : "nada vence nos próximos 2 dias úteis"}
           hintClass={deadlines.em_breve > 0 ? "text-warning" : undefined}
-          href={hrefWith(surface.queue, { prazo: "vencido", setor })}
+          href={hrefWith(surface.queue, { prazo: "vencido", setor, area })}
         />
         <Stat
           label="Entraram × finalizados"
@@ -185,7 +172,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
           suffix={`× ${flow.finished}`}
           hint={balance > 0 ? `a fila cresceu ${balance} em ${filters.days} dias` : balance < 0 ? `a fila diminuiu ${-balance} em ${filters.days} dias` : `empate em ${filters.days} dias`}
           hintClass={balance > 0 ? "text-warning" : undefined}
-          href={hrefWith(surface.queue, { etapa: "finalizado", setor })}
+          href={hrefWith(surface.queue, { etapa: "finalizado", setor, area })}
         />
         <Stat
           label="Tempo até finalizar"
@@ -305,7 +292,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">Precisa de você</h3>
           {attention.total > attention.items.length && (
-            <Link href={hrefWith(surface.queue, { setor })} className="text-sm font-medium text-primary hover:underline">
+            <Link href={hrefWith(surface.queue, { setor, area })} className="text-sm font-medium text-primary hover:underline">
               Ver na Fila ({attention.total})
             </Link>
           )}

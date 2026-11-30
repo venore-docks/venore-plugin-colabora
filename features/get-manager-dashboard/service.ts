@@ -16,6 +16,7 @@ import { attentionItems, deadlineBucketOf, deadlineSummary, DEFAULT_PERIOD, flow
 import { loadBusinessCalendar } from "../../shared/calendar";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { coverageCandidates } from "../../shared/history-coverage";
+import { buildSectorTree, normalizeSelection, selectedGroupIds } from "../../shared/sector-tree";
 import { aggregateSectorTimers } from "../../shared/sector-timers";
 import { listIntervalsByGroups, type TicketIntervalRow } from "../../shared/ticket-store";
 import { pendingHistory } from "../../shared/timer-sync";
@@ -209,24 +210,29 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   const nowMs = now.getTime();
 
   // Setores: os que a pessoa gerencia e os que aparecem nos chamados que ela enxerga.
-  const everything = [...new Map([...raw.data.unassigned, ...raw.data.perMember.flat()].map((ticket) => [ticket.id, ticket])).values()];
-  const groupNames = new Map<number, string>();
-  if (schema.success) for (const group of schema.data.groups) groupNames.set(group.id, formatGroupName(group.name));
-  for (const ticket of everything) if (!groupNames.has(ticket.group_id)) groupNames.set(ticket.group_id, formatGroupName(ticket.group));
+  // Chamados de teste (tag `teste`) não entram em nenhuma conta desta tela.
+  const testIds = new Set(raw.data.testIds);
+  const real = (ticket: { id: number }) => !testIds.has(ticket.id);
+  const everything = [...new Map([...raw.data.unassigned, ...raw.data.perMember.flat()].filter(real).map((ticket) => [ticket.id, ticket])).values()];
+  // Nomes crus do Zammad ("Pai::Filho"): a árvore de setores agrupa pelo principal (shared/sector-tree.ts).
+  const rawNames = new Map<number, string>();
+  if (schema.success) for (const group of schema.data.groups) rawNames.set(group.id, group.name);
+  for (const ticket of everything) if (!rawNames.has(ticket.group_id)) rawNames.set(ticket.group_id, ticket.group);
   const groupIds = [...new Set([...team.groupIds, ...everything.filter(isOpenTicket).map((ticket) => ticket.group_id)])];
-  const groups = groupIds.map((id) => ({ id, name: groupNames.get(id) ?? `Setor #${id}` })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  const groupId = input.groupId !== undefined && groupIds.includes(input.groupId) ? input.groupId : null;
-  const inGroup = (ticket: ZammadExpandedTicket) => groupId === null || ticket.group_id === groupId;
-  const selectedGroups = groupId === null ? groupIds : [groupId];
+  const sectors = buildSectorTree(groupIds.map((id) => ({ id, name: rawNames.get(id) ?? `Setor #${id}` })));
+  const selection = normalizeSelection(sectors, { groupId: input.groupId, area: input.area });
+  const chosen = selectedGroupIds(sectors, selection);
+  const inGroup = (ticket: ZammadExpandedTicket) => chosen === null || chosen.includes(ticket.group_id);
+  const selectedGroups = chosen ?? groupIds;
 
   const tickets = everything.filter(inGroup);
   const open = tickets.filter(isOpenTicket);
   const closed = tickets.filter((ticket) => !isOpenTicket(ticket));
   const memberIndex = raw.data.members
     .map((member, index) => ({ member, index }))
-    .filter(({ member }) => groupId === null || (team.memberGroups[member.id] ?? []).includes(groupId));
+    .filter(({ member }) => chosen === null || (team.memberGroups[member.id] ?? []).some((id) => chosen.includes(id)));
   const members = memberIndex.map(({ member }) => member);
-  const perMemberOpen = memberIndex.map(({ index }) => (raw.data.perMember[index] ?? []).filter((ticket) => isOpenTicket(ticket) && inGroup(ticket)));
+  const perMemberOpen = memberIndex.map(({ index }) => (raw.data.perMember[index] ?? []).filter((ticket) => isOpenTicket(ticket) && inGroup(ticket) && real(ticket)));
   const assigned = perMemberOpen.flat();
 
   // Números de agora: "Aguardando decisão" segue o critério da Fila (com ou sem responsável).
@@ -245,7 +251,7 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   let rows: TicketIntervalRow[] = [];
   let available = true;
   try {
-    rows = await listIntervalsByGroups(selectedGroups, previousSince);
+    rows = (await listIntervalsByGroups(selectedGroups, previousSince)).filter((row) => !testIds.has(row.ticketId));
   } catch {
     available = false;
     console.warn("[colabora] banco dos cronometros indisponivel (inicio do gestor)");
@@ -329,7 +335,7 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
     success: true,
     data: {
       data: {
-        filters: { groups, groupId, days, basis },
+        filters: { sectors, selection, days, basis },
         kpis,
         deadlines,
         flow: { ...flow, openNow: open.length },
@@ -375,6 +381,11 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
   const uncounted: QueueBucket[] = includeClosed ? [] : ["finalizado"];
   const loads = loadsOf(snapshot.data);
 
+  // Setores agrupados pelo principal (shared/sector-tree.ts), a partir dos nomes crus do Zammad ("Pai::Filho").
+  const rawGroup = new Map<number, string>();
+  for (const ticket of byId.values()) rawGroup.set(ticket.group_id, ticket.group);
+  const treeOf = (chips: SectorChip[]) => buildSectorTree(chips.map((chip) => ({ id: chip.id, name: rawGroup.get(chip.id) ?? chip.name })));
+
   let pool: QueueRow[];
   let sectors: SectorChip[];
   let filteredCounts = counts;
@@ -382,8 +393,9 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
   if (bucket === OPEN_TAB) {
     pool = all.filter((row) => row.bucket !== "finalizado");
     sectors = sectorChips(pool);
-    if (input.groupId !== undefined) {
-      pool = pool.filter((row) => row.groupId === input.groupId);
+    const chosen = selectedGroupIds(treeOf(sectors), { groupId: input.groupId, area: input.area });
+    if (chosen !== null) {
+      pool = pool.filter((row) => chosen.includes(row.groupId));
       filteredCounts = countBuckets(pool);
     }
     // Faixa de prazo (dos gráficos do Início): só os chamados em atendimento naquela faixa.
@@ -408,7 +420,7 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
   const [items, allocation] = await Promise.all([completeRows(requester, shown, byId, withTags), allocationFor(shown, loads)]);
   return {
     success: true,
-    data: { bucket, items, sectors, allocation, counts, filteredCounts, uncounted, flowStateIds: flowStateIdsOf(options) },
+    data: { bucket, items, sectors, sectorTree: treeOf(sectors), allocation, counts, filteredCounts, uncounted, flowStateIds: flowStateIdsOf(options) },
   };
 }
 

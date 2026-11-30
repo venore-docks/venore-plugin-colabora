@@ -3,11 +3,13 @@ import { Check, Layers, Tag } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getQueueBoardHandler } from "../../features/get-manager-dashboard/handler";
 import type { QueueRow as QueueRowData, QueueBoardData } from "../../features/get-manager-dashboard/types";
-import { formatGroupName } from "../../shared/format";
 import { hrefWith, parseQueueSort, parseSectorFilter, sortQueue, type QueueSort } from "../../shared/manager-stats";
 import { OPEN_STAGES, OPEN_TAB, QUEUE_BUCKETS, STAGES, STAGE_GROUPS, bucketParam, parseBucket, pendingDecisions, type QueueBucket, type StageBucket } from "../../shared/queue-buckets";
 import { describeTags } from "../../shared/tag-labels";
 import { DEADLINE_LABELS, parseDeadlineFilter } from "../../shared/manager-insights";
+import { normalizeSelection, parseArea, selectedGroupIds } from "../../shared/sector-tree";
+import { SectorFilter } from "./sector-filter";
+import { sectorFilterLinks } from "./sector-filter-links";
 import { FLOW_BADGE, FLOW_EDGE } from "../public/palette";
 import { surfaceFor, type SurfaceKey, type Surface } from "../../shared/routes";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
@@ -79,13 +81,14 @@ function SortLinks({ surface, params, sort }: { surface: Surface; params: Record
 function OpenOverview({
   data,
   surface,
-  sectorId,
+  sectorParams,
   ordem,
   nothingOpen,
 }: {
   data: QueueBoardData;
   surface: Surface;
-  sectorId: number | undefined;
+  // Setor escolhido (?setor= exato ou ?area= principal inteiro); vazio = todos.
+  sectorParams: { setor?: number; area?: string };
   ordem: QueueSort | undefined;
   nothingOpen: boolean;
 }) {
@@ -95,9 +98,9 @@ function OpenOverview({
       <EmptyState
         icon={<Layers className="size-6" />}
         title="Nenhum chamado aberto"
-        description={sectorId !== undefined ? "Nenhum chamado aberto neste setor." : "Não há chamados abertos nos seus setores agora."}
+        description={sectorParams.setor !== undefined || sectorParams.area !== undefined ? "Nenhum chamado aberto neste setor." : "Não há chamados abertos nos seus setores agora."}
         action={
-          sectorId !== undefined ? (
+          sectorParams.setor !== undefined || sectorParams.area !== undefined ? (
             <Link href={hrefWith(surface.queue, { ordem })} className="text-sm font-medium text-primary hover:underline">
               Limpar filtro
             </Link>
@@ -137,7 +140,7 @@ function OpenOverview({
             </ul>
             {total > rows.length && (
               <Link
-                href={hrefWith(surface.queue, { etapa: bucketParam(stage.key), setor: sectorId, ordem })}
+                href={hrefWith(surface.queue, { etapa: bucketParam(stage.key), ...sectorParams, ordem })}
                 className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 Ver todos os {total} em {stage.label}
@@ -176,6 +179,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
   }
 
   const sectorId = parseSectorFilter(query?.setor);
+  const area = parseArea(query?.area);
   const sort = parseQueueSort(query?.ordem);
   const tagFilter = query?.tag?.trim() || undefined;
   const limit = parseLimit(query?.mais);
@@ -185,6 +189,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
   const result = await getQueueBoardHandler({
     bucket: requested,
     groupId: requested === OPEN_TAB ? sectorId : undefined,
+    area: requested === OPEN_TAB ? area : undefined,
     sort,
     deadline,
   });
@@ -204,7 +209,14 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
         <BlockedNotice title="Fila" message={result.error.message} />
       ) : (
         (() => {
-          const { items, counts, uncounted, bucket, sectors } = result.data;
+          const { items, counts, uncounted, bucket, sectors, sectorTree } = result.data;
+          // Setor escolhido: um grupo exato ou um setor principal inteiro (shared/sector-tree.ts).
+          const selection = normalizeSelection(sectorTree, { groupId: sectorId, area });
+          // Setor que não aparece nesta aba continua valendo (a lista fica vazia), como antes.
+          const chosen = selectedGroupIds(sectorTree, selection) ?? (sectorId !== undefined ? [sectorId] : area !== undefined ? [] : null);
+          const sectorParams = { setor: selection.groupId ?? (selection.area === undefined ? sectorId : undefined), area: selection.area ?? (selection.groupId === undefined && sectorId === undefined ? area : undefined) };
+          const chipCount = new Map(sectors.map((chip) => [chip.id, chip.count]));
+          const countOf = (ids: number[]) => ids.reduce((sum, id) => sum + (chipCount.get(id) ?? 0), 0);
           const isOverview = bucket === OPEN_TAB;
           const bucketInfo = QUEUE_BUCKETS.find((entry) => entry.key === bucket);
           const nothingPending = pendingDecisions(counts) === 0;
@@ -215,9 +227,9 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
           const tag = tagFilter && tagCount.has(tagFilter) ? tagFilter : undefined;
           const filtered: QueueRowData[] = isOverview
             ? items
-            : items.filter((item) => (sectorId === undefined || item.groupId === sectorId) && (tag === undefined || item.tags.includes(tag)));
+            : items.filter((item) => (chosen === null || chosen.includes(item.groupId)) && (tag === undefined || item.tags.includes(tag)));
           const sorted = isOverview ? filtered : sortQueue(filtered, sort);
-          const filteredBy = sectorId !== undefined || tag !== undefined;
+          const filteredBy = chosen !== null || tag !== undefined;
           const etapa = bucketParam(bucket);
           const openTotal = result.data.filteredCounts.abertos;
           // Navegação por etapa: "Em aberto" no topo e os grupos (de quem é a vez). A contagem de "Finalizado" não é
@@ -248,27 +260,21 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
               <div className="mt-5 min-w-0 space-y-5 md:mt-0">
               <div className="space-y-3">
                 {bucketInfo && <p className="text-sm text-muted-foreground">{bucketInfo.hint}</p>}
-                {sectors.length > 1 && (
-                  <nav aria-label="Filtrar por setor" className="flex flex-wrap gap-1.5">
-                    <SectorChip href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, tag, ordem, prazo })} active={sectorId === undefined}>
-                      Todos os setores · {isOverview ? counts.abertos : items.length}
-                    </SectorChip>
-                    {sectors.map((chip) => (
-                      <SectorChip
-                        key={chip.id}
-                        href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, setor: chip.id, tag, ordem, prazo })}
-                        active={chip.id === sectorId}
-                      >
-                        {formatGroupName(chip.name)} · {chip.count}
-                      </SectorChip>
-                    ))}
-                  </nav>
-                )}
+                {(sectorTree.length > 1 || sectorTree.some((node) => node.children.length > 0)) &&
+                  (() => {
+                    const links = sectorFilterLinks(
+                      sectorTree,
+                      selection,
+                      (next) => hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, setor: next.groupId, area: next.area, tag, ordem, prazo }),
+                      countOf,
+                    );
+                    return <SectorFilter all={links.all} areas={links.areas} sub={links.sub} />;
+                  })()}
                 {prazo && (
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="inline-flex items-center gap-1.5 rounded-md border bg-muted px-2.5 py-1 font-medium text-foreground">{DEADLINE_LABELS[prazo]}</span>
                     <span className="text-muted-foreground">só os chamados em atendimento</span>
-                    <Link href={hrefWith(surface.queue, { setor: sectorId, ordem })} className="font-medium text-primary hover:underline">
+                    <Link href={hrefWith(surface.queue, { ...sectorParams, ordem })} className="font-medium text-primary hover:underline">
                       Limpar
                     </Link>
                   </p>
@@ -279,11 +285,11 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                       <Tag className="size-3" aria-hidden />
                       Tags:
                     </span>
-                    <SectorChip href={hrefWith(surface.queue, { etapa, setor: sectorId, ordem })} active={tag === undefined}>
+                    <SectorChip href={hrefWith(surface.queue, { etapa, ...sectorParams, ordem })} active={tag === undefined}>
                       Todas
                     </SectorChip>
                     {tagOptions.map((option) => (
-                      <SectorChip key={option.name} href={hrefWith(surface.queue, { etapa, setor: sectorId, tag: option.name, ordem })} active={option.name === tag}>
+                      <SectorChip key={option.name} href={hrefWith(surface.queue, { etapa, ...sectorParams, tag: option.name, ordem })} active={option.name === tag}>
                         <span aria-hidden className={cn("me-1.5 size-1.5 rounded-full", FLOW_BADGE[option.color].dot)} />
                         {option.label} · {tagCount.get(option.name)}
                       </SectorChip>
@@ -298,12 +304,12 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                         ? `${sorted.length} de ${items.length} ${items.length === 1 ? "chamado" : "chamados"}`
                         : `${items.length} ${items.length === 1 ? "chamado" : "chamados"}`}
                   </p>
-                  <SortLinks surface={surface} params={{ etapa: isOverview ? undefined : etapa, setor: sectorId, tag, prazo }} sort={sort} />
+                  <SortLinks surface={surface} params={{ etapa: isOverview ? undefined : etapa, ...sectorParams, tag, prazo }} sort={sort} />
                 </div>
               </div>
 
               {isOverview ? (
-                <OpenOverview data={result.data} surface={surface} sectorId={sectorId} ordem={ordem} nothingOpen={openTotal === 0} />
+                <OpenOverview data={result.data} surface={surface} sectorParams={sectorParams} ordem={ordem} nothingOpen={openTotal === 0} />
               ) : sorted.length === 0 && !filteredBy && nothingPending && PENDING_BUCKETS.includes(bucket) ? (
                 <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center">
                   <span className="grid size-12 place-items-center rounded-full bg-success/15 text-success">
@@ -342,7 +348,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                   {sorted.length > limit && (
                     <div className="flex justify-center">
                       <Link
-                        href={hrefWith(surface.queue, { etapa, setor: sectorId, tag, ordem, mais: limit + PAGE_SIZE })}
+                        href={hrefWith(surface.queue, { etapa, ...sectorParams, tag, ordem, mais: limit + PAGE_SIZE })}
                         scroll={false}
                         className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
