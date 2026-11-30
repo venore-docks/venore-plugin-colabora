@@ -15,7 +15,7 @@ export async function getAppViewerHandler(): Promise<GetAppViewerResult> {
       isStaff: isStaff(role),
       isSupervisor: isSupervisor(role),
       name,
-      viewingAs: requester.data.viewAs ? { name, email: requester.data.email } : null,
+      viewingAs: requester.data.viewAs ? { name, email: requester.data.email, acting: requester.data.viewAs.mode === "act" } : null,
     },
   };
 }

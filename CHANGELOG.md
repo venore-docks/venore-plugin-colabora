@@ -2,6 +2,24 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.16.0
+
+### Novidades
+- **Cronômetro de cada etapa, registrado.** Cada mudança de estado, setor ou responsável de um chamado vira um **evento** no banco do Colabora (tabelas `ticket_events` e `ticket_intervals`, que já existiam desde a v1.13.0; sem migration nova) e o tempo em cada estado é gravado em **horas corridas e em horas úteis** (calendário do Zammad). A fonte é o histórico do Zammad; gravar de novo o mesmo evento não duplica.
+  - **Quando registra:** a cada leitura de um chamado pela equipe (a tela do chamado) e pelo botão **Atualizar registros** do painel do setor. Banco fora do ar não derruba a tela.
+- **Tempos do setor** (gestor/admin; link "Tempos por etapa" na Equipe, `/colabora/tempos` e `/colabora/app/tempos`):
+  - **Por etapa:** quantos chamados passaram, tempo **médio por chamado**, o maior e o total, com barra proporcional.
+  - **Há mais tempo na etapa atual:** os 5 chamados parados há mais tempo, com link.
+  - **Trabalho por responsável:** tempo em Em andamento e quantos chamados.
+  - **Filtros:** setor (só os que a pessoa gerencia), 7/30/90 dias e **horas úteis** (padrão) ou **tempo corrido**.
+  - **Atualizar registros:** registra, em lotes (até 40 por clique), o histórico dos chamados abertos do setor que ainda não têm tempo gravado; mostra quantos faltam.
+
+### Atenção
+- Os tempos só existem a partir do que foi registrado. Chamados que ninguém abriu desde a v1.16.0 aparecem como "sem registro" até o clique em **Atualizar registros**. Chamados encerrados antes disso não entram (o botão cobre só os abertos).
+- O histórico do Zammad traz nomes; os ids de estado, setor e responsável vêm de `id_from`/`id_to` quando o Zammad os manda e, senão, de mapas por nome. Se algum nome não casar, o intervalo fica sem responsável ou sem setor (e some do filtro por setor). Vale conferir com chamados reais.
+- Escrita **não testada contra o Zammad real**: a leitura do histórico e o recorte de intervalos foram testados com recortes e com Postgres em memória (PGlite).
+- O webhook do Zammad (etapa 5 do plano) vai tornar o registro imediato, sem depender de alguém abrir o chamado.
+
 ## v1.15.0
 
 ### Novidades

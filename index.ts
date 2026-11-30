@@ -14,6 +14,8 @@ export { listAgentTicketsHandler as listAgentTickets } from "./features/list-age
 export { agentUpdateTicketHandler as agentUpdateTicket } from "./features/agent-update-ticket/handler";
 export { getAppViewerHandler as getAppViewer } from "./features/get-app-viewer/handler";
 export { getTeamOverviewHandler as getTeamOverview } from "./features/get-team-overview/handler";
+export { getSectorTimersHandler as getSectorTimers } from "./features/get-sector-timers/handler";
+export { syncSectorTimersHandler as syncSectorTimers } from "./features/sync-sector-timers/handler";
 export { getAdminOverviewHandler as getAdminOverview } from "./features/admin-overview/handler";
 export {
   getViewAsStatusHandler as getViewAsStatus,
@@ -66,8 +68,10 @@ export type { CreateChildTicketInput, CreateChildTicketResult } from "./features
 export type { ChildFormData, GetChildFormInput, GetChildFormResult } from "./features/get-child-form/types";
 export type { ListAgentTicketsInput, ListAgentTicketsResult } from "./features/list-agent-tickets/types";
 export type { GetTeamOverviewResult, TeamMember, TeamOverview } from "./features/get-team-overview/types";
+export type { GetSectorTimersResult, SectorTimersInput, SectorTimersView } from "./features/get-sector-timers/types";
+export type { SyncSectorTimersInput, SyncSectorTimersOutcome, SyncSectorTimersResult } from "./features/sync-sector-timers/types";
 export type { AppViewer, GetAppViewerResult } from "./features/get-app-viewer/types";
-export type { ViewAsPerson, ViewAsStatus } from "./features/view-as/types";
+export type { ViewAsActive, ViewAsMode, ViewAsPerson, ViewAsStatus } from "./features/view-as/types";
 export type { AgentUpdateInput, AgentUpdateOutcome, AgentUpdateResult } from "./features/agent-update-ticket/types";
 export type { AttachmentStream, DownloadAttachmentInput, DownloadAttachmentResult } from "./features/download-attachment/types";
 export type { AdminField, AdminOverview, AdminSector, ConnectionStatus, GetAdminOverviewResult } from "./features/admin-overview/types";

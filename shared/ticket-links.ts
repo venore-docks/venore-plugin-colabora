@@ -1,6 +1,7 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { ZammadExpandedTicket } from "../contracts/zammad";
+import { writeAs } from "./act-as";
 import type { Requester } from "./requester";
 import { failure } from "./results";
 import { zammadRequest } from "./zammad-client";
@@ -58,13 +59,13 @@ function linkBody(type: "parent" | "child", parentId: number, child: { id: numbe
 // Vincula `child` como filho de `parentId`. A direção do `link_type` no /links/add não é documentada com
 // clareza; por isso, depois de vincular, conferimos na lista do pai e invertemos se o filho tiver entrado como pai.
 export async function linkChild(requester: Requester, parentId: number, child: { id: number; number: string }): Promise<OperationResult<null>> {
-  const added = await zammadRequest("links/add", { method: "POST", onBehalfOf: requester.email, body: linkBody("child", parentId, child) });
+  const added = await zammadRequest("links/add", { method: "POST", onBehalfOf: writeAs(requester), body: linkBody("child", parentId, child) });
   if (!added.success) return added;
   const entry = (await listLinks(requester, parentId)).find((link) => Number(link.link_object_value) === child.id);
   if (entry?.link_type === "child") return { success: true, data: null };
   if (entry?.link_type === "parent") {
-    await zammadRequest("links/remove", { method: "POST", onBehalfOf: requester.email, body: linkBody("child", parentId, child) });
-    const fixed = await zammadRequest("links/add", { method: "POST", onBehalfOf: requester.email, body: linkBody("parent", parentId, child) });
+    await zammadRequest("links/remove", { method: "POST", onBehalfOf: writeAs(requester), body: linkBody("child", parentId, child) });
+    const fixed = await zammadRequest("links/add", { method: "POST", onBehalfOf: writeAs(requester), body: linkBody("parent", parentId, child) });
     if (!fixed.success) return fixed;
     return { success: true, data: null };
   }

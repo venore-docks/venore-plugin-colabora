@@ -3,8 +3,7 @@ import { cache } from "react";
 import type { OperationResult } from "@venore/plugin-sdk";
 import { getCurrentUser } from "@venore/plugin-sdk/auth";
 import { authorizeActor } from "@venore/plugin-sdk/rbac";
-import type { ZammadUser } from "../contracts/zammad";
-import { COLABORA_PERMISSIONS } from "./permissions";
+import type { ZammadUser } from "../contracts/zammad";import { COLABORA_PERMISSIONS } from "./permissions";
 import { failure } from "./results";
 import { findZammadUserByEmail } from "./schema";
 import { readViewAs, userHasAnyPermission } from "./view-as";
@@ -22,8 +21,8 @@ export type Requester = {
   avatarMediaId: string | null;
   image: string | null;
   zammadUser: ZammadUser;
-  /** Preenchido só no "ver como": o admin que está vendo. */
-  viewAs: { adminActorId: string } | null;
+  /** Preenchido só no "ver como": o admin que está vendo e o modo ("read" = só leitura; "act" = agir como). */
+  viewAs: { adminActorId: string; adminName: string; adminEmail: string; mode: "read" | "act" } | null;
 };
 
 // Quem pede administra o Colabora? (o admin enxerga todos os setores, como prévia). No "ver como" vale a
@@ -41,7 +40,7 @@ export const VIEW_AS_READ_ONLY = "Você está no modo “ver como”, que é só
 // cache porque depende de `write`.
 export async function resolveRequester(options: { write?: boolean } = {}): Promise<OperationResult<Requester>> {
   const resolved = await resolveRequesterOnce();
-  if (resolved.success && options.write && resolved.data.viewAs) return failure("view_as_read_only", VIEW_AS_READ_ONLY);
+  if (resolved.success && options.write && resolved.data.viewAs?.mode === "read") return failure("view_as_read_only", VIEW_AS_READ_ONLY);
   return resolved;
 }
 
@@ -79,6 +78,17 @@ const resolveRequesterOnce = cache(async (): Promise<OperationResult<Requester>>
 
   return {
     success: true,
-    data: { ...who, zammadUser: found.data, viewAs: target ? { adminActorId: authz.actorId } : null },
+    data: {
+      ...who,
+      zammadUser: found.data,
+      viewAs: target
+        ? {
+            adminActorId: authz.actorId,
+            adminName: current.data.name ?? current.data.email ?? authz.actorId,
+            adminEmail: current.data.email?.trim() ?? "",
+            mode: target.mode,
+          }
+        : null,
+    },
   };
 });

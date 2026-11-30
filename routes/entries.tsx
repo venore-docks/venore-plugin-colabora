@@ -5,6 +5,7 @@ import { MyTicketsView } from "./views/my-tickets-view";
 import { NewTicketView } from "./views/new-ticket-view";
 import { normalizeQuery } from "./views/query";
 import { QueueView } from "./views/queue-view";
+import { SectorTimersPageView } from "./views/sector-timers-view";
 import { TeamAgentView } from "./views/team-agent-view";
 import { TeamView } from "./views/team-view";
 import { TicketView } from "./views/ticket-view";
@@ -25,6 +26,7 @@ function entriesFor(surfaceKey: SurfaceKey) {
     Assigned: async ({ searchParams }: { searchParams: SearchParams }) => <AssignedView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
     Queue: async ({ searchParams }: { searchParams: SearchParams }) => <QueueView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
     Team: async ({ searchParams }: { searchParams: SearchParams }) => <TeamView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
+    Timers: async ({ searchParams }: { searchParams: SearchParams }) => <SectorTimersPageView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
     TeamAgent: async ({ params }: { params: Promise<{ agentId: string }> }) => {
       const { agentId } = await params;
       return <TeamAgentView surfaceKey={surfaceKey} agentId={Number(agentId)} />;

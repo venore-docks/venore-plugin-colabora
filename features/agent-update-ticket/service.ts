@@ -1,5 +1,6 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import type { ZammadExpandedTicket } from "../../contracts/zammad";
+import { actAsMayTouch } from "../../shared/act-as-server";
 import { UNASSIGNED_OWNER_ID, canAllocate, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket } from "../../shared/access-rules";
 import { composeReplyBody } from "../../shared/answers";
 import { businessDaySeconds } from "../../shared/business-hours";
@@ -20,6 +21,7 @@ import {
   validateReason,
 } from "../../shared/flow";
 import { loadAgentOptions, loadTicketForViewer } from "../../shared/own-ticket";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
@@ -204,9 +206,14 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
     const owned = await searchOpenTicketsByOwner(requester, ownerId);
     if (!owned.success) return finish(owned);
     for (const other of inProgressToPause(owned.data, ticket.id)) {
+      // "Agir como": os outros chamados do agente podem ser reais — esses ficam como estão (só chamado de teste é tocado).
+      if (!(await actAsMayTouch(requester, other.id))) {
+        console.warn(`[colabora] act-as: chamado ${other.id} nao pausado (fora do escopo de teste)`);
+        continue;
+      }
       const paused = await zammadRequest(`tickets/${other.id}`, {
         method: "PUT",
-        onBehalfOf: requester.email,
+        onBehalfOf: writeAs(requester),
         body: { state_id: pauseState.id, [PAUSE_REASON_FIELD]: AUTO_PAUSE_REASON },
       });
       if (!paused.success) {
@@ -217,7 +224,7 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
     }
   }
 
-  const updated = await zammadRequest(`tickets/${ticket.id}`, { method: "PUT", onBehalfOf: requester.email, body });
+  const updated = await zammadRequest(`tickets/${ticket.id}`, { method: "PUT", onBehalfOf: writeAs(requester), body });
   if (!updated.success) {
     await resume(requester, pausedTickets, resumeId);
     pausedTickets = [];
@@ -247,7 +254,7 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
 async function resume(requester: Requester, tickets: readonly ZammadExpandedTicket[], inProgressStateId: number | undefined): Promise<void> {
   if (!inProgressStateId) return;
   for (const other of tickets) {
-    await zammadRequest(`tickets/${other.id}`, { method: "PUT", onBehalfOf: requester.email, body: { state_id: inProgressStateId } });
+    await zammadRequest(`tickets/${other.id}`, { method: "PUT", onBehalfOf: writeAs(requester), body: { state_id: inProgressStateId } });
   }
 }
 

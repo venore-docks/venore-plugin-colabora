@@ -2,14 +2,15 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, LogOut, Search, UserRound } from "lucide-react";
+import { Eye, LogOut, Search, ShieldAlert, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, Input, cn } from "@venore/plugin-sdk/ui";
-import type { ViewAsPerson } from "../../index";
+import type { ViewAsActive, ViewAsMode, ViewAsPerson } from "../../index";
 import { searchViewAsAction, startViewAsAction, stopViewAsAction } from "../public/actions";
 
-// Faixa do "ver como" (enquanto ligado) e o seletor de pessoa (só para admin do Colabora).
-export function ViewAsControls({ target, canPick, homeHref }: { target: ViewAsPerson | null; canPick: boolean; homeHref: string }) {
+// Faixa do "ver como" (enquanto ligado) e o seletor de pessoa (só para admin do Colabora). No "agir como", a faixa é
+// fixa no topo (sticky) e em destaque: as ações são reais.
+export function ViewAsControls({ target, canPick, canAct, homeHref }: { target: ViewAsActive | null; canPick: boolean; canAct: boolean; homeHref: string }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
 
@@ -23,6 +24,32 @@ export function ViewAsControls({ target, canPick, homeHref }: { target: ViewAsPe
         router.refresh();
       });
     });
+  }
+
+  if (target?.mode === "act") {
+    const until = new Date(target.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return (
+      <div
+        role="alert"
+        className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-destructive bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-md"
+      >
+        <p className="flex min-w-0 items-center gap-2">
+          <ShieldAlert className="size-5 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            Agindo como <strong className="font-semibold">{target.name ?? target.email}</strong> (você: {target.adminName}). Ações são reais e
+            registradas.
+            <span className="opacity-90"> · até {until}</span>
+          </span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {canPick && <ViewAsPicker label="Trocar" homeHref={homeHref} canAct={canAct} />}
+          <Button size="sm" variant="outline" className="bg-background text-foreground" disabled={busy} onClick={stop}>
+            <LogOut className="size-4" />
+            Sair do agir como
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (target) {
@@ -39,7 +66,7 @@ export function ViewAsControls({ target, canPick, homeHref }: { target: ViewAsPe
           </span>
         </p>
         <div className="flex flex-wrap gap-2">
-          {canPick && <ViewAsPicker label="Trocar" homeHref={homeHref} />}
+          {canPick && <ViewAsPicker label="Trocar" homeHref={homeHref} canAct={canAct} />}
           <Button size="sm" variant="outline" className="bg-background" disabled={busy} onClick={stop}>
             <LogOut className="size-4" />
             Sair do ver como
@@ -52,15 +79,16 @@ export function ViewAsControls({ target, canPick, homeHref }: { target: ViewAsPe
   if (!canPick) return null;
   return (
     <div className="flex justify-end">
-      <ViewAsPicker label="Ver como…" homeHref={homeHref} />
+      <ViewAsPicker label="Ver como…" homeHref={homeHref} canAct={canAct} />
     </div>
   );
 }
 
-function ViewAsPicker({ label, homeHref }: { label: string; homeHref: string }) {
+function ViewAsPicker({ label, homeHref, canAct }: { label: string; homeHref: string; canAct: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<ViewAsMode>("read");
   // Resultado guardado junto com o termo buscado: só vale enquanto o campo ainda mostra esse termo.
   const [found, setFound] = useState<{ term: string; people: ViewAsPerson[]; error: string | null } | null>(null);
   const [searching, startSearch] = useTransition();
@@ -85,13 +113,14 @@ function ViewAsPicker({ label, homeHref }: { label: string; homeHref: string }) 
 
   function pick(person: ViewAsPerson) {
     startStart(async () => {
-      const result = await startViewAsAction(person.id);
+      const result = await startViewAsAction(person.id, mode);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
       setOpen(false);
-      toast.success(`Vendo como ${result.data.name ?? result.data.email}.`);
+      const who = result.data.name ?? result.data.email;
+      toast.success(result.data.mode === "act" ? `Agindo como ${who}. As ações são reais.` : `Vendo como ${who}.`);
       // Navegar e refazer a leitura na MESMA transição (a pessoa anterior não pode aparecer até recarregar a página).
       startStart(() => {
         router.push(homeHref);
@@ -112,10 +141,31 @@ function ViewAsPicker({ label, homeHref }: { label: string; homeHref: string }) 
         <DialogHeader>
           <DialogTitle>Ver o Colabora como outra pessoa</DialogTitle>
           <DialogDescription>
-            Você vê exatamente o que ela vê: setores liberados, chamados e o papel no atendimento. É só leitura — nada é aberto,
-            respondido ou alterado em nome dela. Vale por até 2 horas.
+            Você vê exatamente o que ela vê: setores liberados, chamados e o papel no atendimento. Vale por até 2 horas.
           </DialogDescription>
         </DialogHeader>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-sm font-medium text-foreground">Modo</legend>
+          <label className="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 has-[:checked]:border-primary">
+            <input type="radio" name="view-as-mode" className="mt-1" checked={mode === "read"} onChange={() => setMode("read")} />
+            <span className="text-sm">
+              <span className="block font-medium text-foreground">Somente leitura</span>
+              <span className="block text-muted-foreground">Nada é aberto, respondido ou alterado em nome dela.</span>
+            </span>
+          </label>
+          {canAct && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 has-[:checked]:border-destructive">
+              <input type="radio" name="view-as-mode" className="mt-1" checked={mode === "act"} onChange={() => setMode("act")} />
+              <span className="text-sm">
+                <span className="block font-medium text-foreground">Agir como</span>
+                <span className="block text-muted-foreground">
+                  Suas ações vão ao Zammad em nome dela, com as permissões dela — só em chamados com a tag “teste”. Tudo fica
+                  registrado na auditoria e numa nota interna do chamado.
+                </span>
+              </span>
+            </label>
+          )}
+        </fieldset>
         <label className="relative block">
           <span className="sr-only">Buscar pessoa por nome ou e-mail</span>
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

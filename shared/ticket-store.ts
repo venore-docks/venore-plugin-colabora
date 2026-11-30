@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
 import { colPluginNotes, colTicketEvents, colTicketIntervals } from "../database/schema";
 
@@ -69,6 +69,24 @@ export async function listTicketIntervals(ticketIds: readonly number[]): Promise
     .from(colTicketIntervals)
     .where(inArray(colTicketIntervals.ticketId, [...ticketIds]))
     .orderBy(asc(colTicketIntervals.ticketId), asc(colTicketIntervals.startedAt));
+}
+
+
+// Intervalos dos setores (grupos do Zammad) que terminaram desde `since` ou ainda estão abertos (o estado atual).
+export async function listIntervalsByGroups(groupIds: readonly number[], since: Date): Promise<TicketIntervalRow[]> {
+  if (groupIds.length === 0) return [];
+  return db
+    .select()
+    .from(colTicketIntervals)
+    .where(and(inArray(colTicketIntervals.groupId, [...groupIds]), or(isNull(colTicketIntervals.endedAt), gte(colTicketIntervals.endedAt, since))))
+    .orderBy(asc(colTicketIntervals.ticketId), asc(colTicketIntervals.startedAt));
+}
+
+// Quais destes chamados já têm intervalos registrados (para saber o que ainda falta sincronizar).
+export async function listRegisteredTicketIds(ticketIds: readonly number[]): Promise<number[]> {
+  if (ticketIds.length === 0) return [];
+  const rows = await db.selectDistinct({ ticketId: colTicketIntervals.ticketId }).from(colTicketIntervals).where(inArray(colTicketIntervals.ticketId, [...ticketIds]));
+  return rows.map((row) => row.ticketId);
 }
 
 export type PluginNoteInput = {

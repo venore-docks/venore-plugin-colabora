@@ -3,7 +3,7 @@ import { signViewAs, verifyViewAs } from "./view-as-token";
 
 const SECRET = "segredo-de-teste";
 const NOW = 1_800_000_000;
-const payload = { by: "admin-1", target: "user-2", exp: NOW + 60 };
+const payload = { by: "admin-1", target: "user-2", exp: NOW + 60, mode: "read" as const };
 
 describe("token do ver como", () => {
   it("aceita o token assinado, para quem o criou, antes de expirar", () => {
@@ -27,7 +27,24 @@ describe("token do ver como", () => {
   });
 
   it("recusa ver a si mesmo", () => {
-    const token = signViewAs({ by: "admin-1", target: "admin-1", exp: NOW + 60 }, SECRET);
+    const token = signViewAs({ ...payload, target: "admin-1" }, SECRET);
     expect(verifyViewAs(token, SECRET, "admin-1", NOW)).toBeNull();
+  });
+
+  it("agir como: o modo vem do token assinado e expira junto (2 h)", () => {
+    const act = { ...payload, mode: "act" as const };
+    const token = signViewAs(act, SECRET);
+    expect(verifyViewAs(token, SECRET, "admin-1", NOW)?.mode).toBe("act");
+    expect(verifyViewAs(token, SECRET, "admin-1", NOW + 61)).toBeNull();
+    // Trocar "read" por "act" sem a assinatura não passa.
+    const [, signature] = signViewAs(payload, SECRET).split(".");
+    const forged = `${Buffer.from(JSON.stringify(act)).toString("base64url")}.${signature}`;
+    expect(verifyViewAs(forged, SECRET, "admin-1", NOW)).toBeNull();
+  });
+
+  it("token antigo, sem modo, vale como só leitura", () => {
+    const { by, target, exp } = payload;
+    const token = signViewAs({ by, target, exp } as typeof payload, SECRET);
+    expect(verifyViewAs(token, SECRET, "admin-1", NOW)?.mode).toBe("read");
   });
 });

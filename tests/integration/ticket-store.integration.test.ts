@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyMigrations } from "./mocks";
 import {
   addPluginNote,
+  listIntervalsByGroups,
+  listRegisteredTicketIds,
   interruptedNote,
   listPluginNotes,
   listTicketEvents,
@@ -85,6 +87,34 @@ describe("intervalos (derivados, trocados por inteiro)", () => {
     await expect(replaceTicketIntervals(888, [twice, twice])).rejects.toThrow();
     // A transação desfez tudo: nada ficou pela metade.
     expect(await listTicketIntervals([888])).toEqual([]);
+  });
+});
+
+describe("leitura por setor (painel de tempos)", () => {
+  const row = (ticketId: number, groupId: number, startedAt: string, endedAt: string | null, eventId: string) => ({
+    ticketId,
+    stateId: 8,
+    stateName: "Em andamento",
+    groupId,
+    agentId: 7,
+    startedAt: at(startedAt),
+    endedAt: endedAt ? at(endedAt) : null,
+    eventId,
+  });
+
+  it("traz os intervalos do setor que terminaram desde a data ou ainda estão abertos", async () => {
+    await replaceTicketIntervals(910, [row(910, 31, "2026-10-01T09:00", "2026-10-01T10:00", "history:910a")]);
+    await replaceTicketIntervals(911, [row(911, 31, "2026-11-20T09:00", "2026-11-20T10:00", "history:911a"), row(911, 31, "2026-11-20T10:00", null, "history:911b")]);
+    await replaceTicketIntervals(912, [row(912, 32, "2026-11-20T09:00", null, "history:912a")]);
+    const found = await listIntervalsByGroups([31], at("2026-11-01T00:00"));
+    expect(found.map((interval) => interval.eventId)).toEqual(["history:911a", "history:911b"]);
+    expect((await listIntervalsByGroups([31, 32], at("2026-11-01T00:00"))).map((interval) => interval.ticketId)).toEqual([911, 911, 912]);
+    expect(await listIntervalsByGroups([], at("2026-11-01T00:00"))).toEqual([]);
+  });
+
+  it("diz quais chamados já têm registro", async () => {
+    expect((await listRegisteredTicketIds([910, 911, 999])).sort()).toEqual([910, 911]);
+    expect(await listRegisteredTicketIds([])).toEqual([]);
   });
 });
 

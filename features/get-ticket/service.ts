@@ -34,6 +34,7 @@ import { loadTicketTags } from "../../shared/ticket-tags";
 import type { Requester } from "../../shared/requester";
 import { requesterRepliedAfterAgent } from "../../shared/requester-reply";
 import { buildStageTimers } from "../../shared/stage-timers";
+import { syncTicketTimers } from "../../shared/timer-sync";
 import { describeState, isAwaitingYou } from "../../shared/ticket-state";
 import { priorityLabel } from "../../shared/ticket-options";
 import type { GetTicketInput, GetTicketResult } from "./types";
@@ -237,7 +238,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     // Tags são da equipe (marcas internas do fluxo): o solicitante não as vê.
     mode === "agent" ? loadTicketTags(requester, [ticket]).then((found) => found.get(ticket.id) ?? []) : Promise.resolve([] as string[]),
     // Histórico do Zammad (exige papel de agente): só na visão da equipe.
-    mode === "agent" ? loadHistory(requester, ticket.id, estimateChoices) : Promise.resolve(null),
+    mode === "agent" ? loadHistory(requester, ticket, estimateChoices) : Promise.resolve(null),
     // Notas do plugin (banco do Colabora): só a equipe; banco indisponível não derruba a tela.
     mode === "agent" ? loadPluginNotes(ticket.id) : Promise.resolve([]),
   ]);
@@ -318,9 +319,16 @@ async function loadPluginNotes(ticketId: number): Promise<{ text: string; create
 }
 
 // Histórico do chamado (ver shared/ticket-history.ts). Falha de leitura não derruba a tela: a seção some.
-async function loadHistory(requester: Requester, ticketId: number, estimateChoices: EstimateOption[] | null): Promise<TicketHistoryEntry[] | null> {
-  const result = await zammadRequest<RawHistory>(`ticket_history/${ticketId}`, { onBehalfOf: requester.email });
+async function loadHistory(requester: Requester, ticket: ZammadExpandedTicket, estimateChoices: EstimateOption[] | null): Promise<TicketHistoryEntry[] | null> {
+  const result = await zammadRequest<RawHistory>(`ticket_history/${ticket.id}`, { onBehalfOf: requester.email });
   if (!result.success) return null;
+  // Registro dos cronômetros (v1.16.0): cada leitura da equipe grava os eventos novos e recalcula os intervalos. Banco
+  // fora do ar não derruba a tela.
+  try {
+    await syncTicketTimers(requester, ticket, result.data);
+  } catch {
+    console.warn(`[colabora] nao registrou os cronometros do chamado ${ticket.id}`);
+  }
   const estimateLabels = Object.fromEntries((estimateChoices ?? []).map((option) => [option.value, option.label]));
   return toTicketHistory(result.data, { estimateField: ESTIMATE_FIELD, estimateLabels });
 }

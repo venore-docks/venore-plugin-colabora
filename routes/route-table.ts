@@ -38,6 +38,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/fila", Component: asPluginPage(portalEntries.Queue) },
     { pattern: "colabora/equipe", Component: asPluginPage(portalEntries.Team) },
     { pattern: "colabora/equipe/:agentId", Component: asPluginPage(portalEntries.TeamAgent) },
+    { pattern: "colabora/tempos", Component: asPluginPage(portalEntries.Timers) },
     { pattern: "colabora/chamado/:ticketId", Component: asPluginPage(portalEntries.Ticket) },
     // Endereços antigos (/chamados…): redirecionam.
     { pattern: "chamados", Component: asPluginPage(legacyPortal.Home) },
@@ -55,6 +56,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/app/fila", Component: asPluginPage(appEntries.Queue), ...app },
     { pattern: "colabora/app/equipe", Component: asPluginPage(appEntries.Team), ...app },
     { pattern: "colabora/app/equipe/:agentId", Component: asPluginPage(appEntries.TeamAgent), ...app },
+    { pattern: "colabora/app/tempos", Component: asPluginPage(appEntries.Timers), ...app },
     { pattern: "colabora/app/chamado/:ticketId", Component: asPluginPage(appEntries.Ticket), ...app },
     // App instalado antes do Colabora (start_url /ext/zammad/app): redireciona.
     { pattern: "zammad/app", Component: asPluginPage(legacyApp.Home) },

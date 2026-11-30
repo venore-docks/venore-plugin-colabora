@@ -1,5 +1,6 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { canManageTicketState, loadOwnTicket, resolveStateId } from "../../shared/own-ticket";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { describeState } from "../../shared/ticket-state";
@@ -32,7 +33,7 @@ export async function changeTicketState(requester: Requester, input: ChangeTicke
   if (!stateId.success) return finish(stateId);
   const updated = await zammadRequest(`tickets/${ticket.data.id}`, {
     method: "PUT",
-    onBehalfOf: requester.email,
+    onBehalfOf: writeAs(requester),
     body: { state_id: stateId.data },
   });
   if (!updated.success) return finish(updated);

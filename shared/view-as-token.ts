@@ -4,7 +4,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 //   by      quem está vendo (id do admin no portal) — o token só vale para essa sessão
 //   target  quem está sendo visto (id do usuário no portal)
 //   exp     expira em (epoch, segundos)
-export type ViewAsPayload = { by: string; target: string; exp: number };
+//   mode    "read" (só leitura, padrão) | "act" ("agir como": as escritas vão em nome do alvo). Token sem o campo
+//           (anterior à v1.16.0) vale como leitura.
+export type ViewAsMode = "read" | "act";
+export type ViewAsPayload = { by: string; target: string; exp: number; mode: ViewAsMode };
 
 export const VIEW_AS_TTL_SECONDS = 2 * 60 * 60;
 
@@ -32,8 +35,8 @@ export function verifyViewAs(token: string, secret: string, actorId: string, now
     return null;
   }
   if (!payload || typeof payload !== "object") return null;
-  const { by, target, exp } = payload as Record<string, unknown>;
+  const { by, target, exp, mode } = payload as Record<string, unknown>;
   if (typeof by !== "string" || typeof target !== "string" || typeof exp !== "number") return null;
   if (by !== actorId || exp <= nowSeconds || target === by) return null;
-  return { by, target, exp };
+  return { by, target, exp, mode: mode === "act" ? "act" : "read" };
 }

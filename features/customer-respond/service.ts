@@ -2,6 +2,7 @@ import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { composeReplyBody } from "../../shared/answers";
 import { CUSTOMER_ACTIONS, FLOW_STEPS, flowStepOf, isCustomerAction, validateReason } from "../../shared/flow";
 import { loadOwnTicket } from "../../shared/own-ticket";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { zammadRequest } from "../../shared/zammad-client";
@@ -36,7 +37,7 @@ export async function customerRespond(requester: Requester, input: CustomerRespo
   const text = reason || (input.action === "approve" ? "Aprovado." : info.label);
   const created = await zammadRequest<{ id: number }>("ticket_articles", {
     method: "POST",
-    onBehalfOf: requester.email,
+    onBehalfOf: writeAs(requester),
     timeoutMs: 45000,
     body: {
       ticket_id: ticket.data.id,

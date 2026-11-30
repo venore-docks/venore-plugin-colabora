@@ -6,7 +6,7 @@ import { ViewAsControls } from "./view-as-controls";
 export async function ViewAsBar({ showPicker, homeHref }: { showPicker: boolean; homeHref: string }) {
   const status = await getViewAsStatus();
   if (!status.success) return null;
-  const { canViewAs, target } = status.data;
+  const { canViewAs, canActAs, target } = status.data;
   if (!target && !(canViewAs && showPicker)) return null;
-  return <ViewAsControls target={target} canPick={canViewAs} homeHref={homeHref} />;
+  return <ViewAsControls target={target} canPick={canViewAs} canAct={canActAs} homeHref={homeHref} />;
 }

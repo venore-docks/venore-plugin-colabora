@@ -7,6 +7,7 @@ import { assigneesFor } from "../../shared/directory";
 import { flowStepOf } from "../../shared/flow";
 import { resolveForm } from "../../shared/form";
 import { loadAgentOptions } from "../../shared/own-ticket";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { linkChild } from "../../shared/ticket-links";
@@ -86,7 +87,7 @@ export async function createChildTicket(requester: Requester, input: CreateChild
     internal: false,
   };
 
-  const created = await zammadRequest<CreatedTicketResponse>("tickets", { method: "POST", body: payload, onBehalfOf: requester.email, timeoutMs: 45000 });
+  const created = await zammadRequest<CreatedTicketResponse>("tickets", { method: "POST", body: payload, onBehalfOf: writeAs(requester), timeoutMs: 45000 });
   if (!created.success) return finish(created);
   const child = { id: created.data.id, number: String(created.data.number) };
 

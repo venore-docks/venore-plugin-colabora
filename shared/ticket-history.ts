@@ -13,6 +13,9 @@ import { describeState } from "./ticket-state";
 //     assets: { User: { "<id>": { firstname, lastname } } } }
 
 export type RawHistoryItem = {
+  id?: number | null;
+  id_from?: number | null;
+  id_to?: number | null;
   history_type?: string | null;
   history_object?: string | null;
   history_attribute?: string | null;

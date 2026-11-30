@@ -88,6 +88,17 @@ export async function TeamView({ surfaceKey, query }: { surfaceKey: SurfaceKey; 
                 </span>
               </Link>
 
+              <Link
+                href={surface.timers}
+                className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span className="min-w-0 space-y-0.5">
+                  <span className="block text-sm font-semibold text-foreground">Tempos por etapa</span>
+                  <span className="block text-xs text-muted-foreground">Quanto tempo os chamados do setor ficam em cada etapa.</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </Link>
+
               {sectorFilterUseful && (
                 <nav aria-label="Filtrar por setor" className="flex flex-wrap gap-2">
                   <Chip href={surface.team} active={sectorId === undefined}>

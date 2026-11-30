@@ -3,8 +3,9 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
-import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, CustomerRespondInput, TicketAttachment, ViewAsPerson } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
+import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
+import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, CustomerRespondInput, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
 // Toda action passa pelo handler do barrel (autorização + conta no Zammad lá dentro). Servem às DUAS
@@ -185,9 +186,10 @@ export async function searchViewAsAction(query: string): Promise<ZammadActionRes
   return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
 }
 
-export async function startViewAsAction(targetId: string): Promise<ZammadActionResult<ViewAsPerson>> {
+// `mode`: "read" (padrão, só leitura) | "act" ("agir como" — o servidor confere a permissão e o alvo).
+export async function startViewAsAction(targetId: string, mode: ViewAsMode = "read"): Promise<ZammadActionResult<ViewAsPerson & { mode: ViewAsMode }>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
-  const result = await startViewAs(String(targetId ?? ""));
+  const result = await startViewAs(String(targetId ?? ""), mode === "act" ? "act" : "read");
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateEverything();
   return { ok: true, data: result.data };
@@ -200,6 +202,17 @@ export async function stopViewAsAction(): Promise<ZammadActionResult<null>> {
 }
 
 // App do agente: estado, prioridade, assumir/devolver (vão juntos num único envio).
+// "Atualizar registros" do painel de tempos do setor (gestor/admin): registra o histórico dos chamados abertos que
+// ainda não têm tempo gravado. Revalida só as telas de tempos (as listas não mudam).
+export async function syncSectorTimersAction(input: SyncSectorTimersInput): Promise<ZammadActionResult<SyncSectorTimersOutcome>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await syncSectorTimers(input);
+  if (!result.success) return { ok: false, error: result.error.message };
+  revalidatePath(PORTAL_SURFACE.timers);
+  revalidatePath(APP_SURFACE.timers);
+  return { ok: true, data: result.data };
+}
+
 export async function agentUpdateTicketAction(input: AgentUpdateInput): Promise<ZammadActionResult<AgentUpdateOutcome>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await agentUpdateTicket(input);

@@ -27,7 +27,7 @@ testes, CHANGELOG e (quando houver) migration.
 | 3 | Banco do plugin (schema `colabora`): eventos, intervalos, notas do plugin | v1.13.0 |
 | 4 | Horas úteis pelo calendário do Zammad (Calendários como fonte opcional de feriados) | |
 | 5 | Webhook `/api/colabora/webhook/zammad` (HMAC, `COLABORA_WEBHOOK_SECRET`) e conferência pelo histórico | |
-| 6 | Relógios: esforço, prazo, risco, contador regressivo, idade útil e corrida | |
+| 6 | Relógios: esforço, prazo, risco, contador regressivo, idade útil e corrida | parcial: tempo por etapa registrado e painel do setor em v1.16.0 (de 30/11/2026); faltam prazo/risco/contador regressivo |
 | 7 | Metas e avisos (aba "Metas" no admin) | |
 | 8 | Pai com filhos: pausar e retomar o pai (configuração, desligada) | |
 | 9 | Conta de serviço no Zammad (lista do que é preciso) | |

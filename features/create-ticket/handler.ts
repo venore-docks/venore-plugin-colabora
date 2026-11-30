@@ -1,3 +1,4 @@
+import { runActAs } from "../../shared/act-as-server";
 import { requesterIsColaboraAdmin, resolveRequester } from "../../shared/requester";
 import { loadAudienceViewer } from "../../shared/wizard-config";
 import { createTicket } from "./service";
@@ -7,5 +8,7 @@ export async function createTicketHandler(input: CreateTicketInput): Promise<Cre
   const requester = await resolveRequester({ write: true });
   if (!requester.success) return requester;
   const viewer = await loadAudienceViewer(requester.data.actorId, await requesterIsColaboraAdmin(requester.data));
-  return createTicket(requester.data, input, viewer);
+  return runActAs(requester.data, { kind: "create-ticket", ticketId: null, input: { groupId: input.groupId, title: input.title, attachments: input.attachments } }, () =>
+    createTicket(requester.data, input, viewer),
+  );
 }

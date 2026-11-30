@@ -8,7 +8,7 @@ export type AppViewer = {
   isStaff: boolean;
   isSupervisor: boolean;
   name: string;
-  /** "Ver como" ligado: a pessoa vista (as telas são as dela, só leitura). */
-  viewingAs: { name: string; email: string } | null;
+  /** "Ver como" ligado: a pessoa vista (as telas são as dela). `acting` = "agir como" (escritas valem); senão só leitura. */
+  viewingAs: { name: string; email: string; acting: boolean } | null;
 };
 export type GetAppViewerResult = OperationResult<AppViewer>;

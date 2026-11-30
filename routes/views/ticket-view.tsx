@@ -57,7 +57,7 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
           {/* Portal: no desktop as propriedades estão na barra contextual (ticket-sidebar.tsx) e aqui fica só a
               conversa; no celular e no app, empilhadas acima dela. */}
           <div className={surfaceKey === "portal" ? "lg:hidden" : undefined}>
-            <TicketProperties ticket={ticket} surfaceKey={surfaceKey} readOnly={Boolean(viewer.viewingAs)} />
+            <TicketProperties ticket={ticket} surfaceKey={surfaceKey} readOnly={Boolean(viewer.viewingAs && !viewer.viewingAs.acting)} />
           </div>
 
           {agent && ticket.customerWaiting && (
@@ -104,8 +104,8 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
 
           <Conversation messages={ticket.messages} />
 
-          {viewer.viewingAs ? (
-            // "Ver como" é só leitura: no lugar da caixa de resposta, o aviso.
+          {viewer.viewingAs && !viewer.viewingAs.acting ? (
+            // "Ver como" só leitura: no lugar da caixa de resposta, o aviso. ("Agir como" segue para a caixa normal.)
             <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
               Aqui {viewer.viewingAs.name} responderia ao chamado. No “ver como” nada é enviado em nome de outra pessoa.
             </p>

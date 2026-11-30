@@ -89,6 +89,12 @@ O Colabora é a referência dessa regra.
   Concluído. Prioridade (`canSetPriority`), tempo previsto, prazo e "Mudar estado manualmente" são só de gestor/admin, na
   tela E no servidor. Cronômetro por etapa: `shared/stage-timers.ts` (puro, do histórico do Zammad; gestor vê tudo,
   responsável só `WORKER_STEPS`, solicitante nada: o dado nem sai do servidor).
+- **Cronômetros registrados (v1.16.0)**: `shared/timer-sync.ts` lê o histórico do Zammad e grava eventos
+  (`timer-events.ts`, puro) e intervalos corridos+úteis (`intervals.ts`, puro) no banco; roda a cada leitura da
+  equipe (`get-ticket`) e em "Atualizar registros" (`features/sync-sector-timers`). Sem responsável é o usuário 1
+  (`null` no evento = "não informado", herda o anterior). Painel do setor: `features/get-sector-timers` +
+  `shared/sector-timers.ts` (puro) + `routes/views/sector-timers-view.tsx`. O cronômetro ao vivo da tela do chamado
+  (`stage-timers.ts`) segue calculado do histórico; o painel do setor lê SÓ o que foi registrado.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.

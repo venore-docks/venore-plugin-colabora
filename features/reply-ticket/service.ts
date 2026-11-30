@@ -4,6 +4,7 @@ import { composeReplyBody, validateAttachments, validateReply } from "../../shar
 import { articleVisibleText, cleanSenderName, makeExcerpt } from "../../shared/html-text";
 import { loadAgentOptions, loadArticles, loadTicketForViewer, resolveStateId } from "../../shared/own-ticket";
 import { getPerson } from "../../shared/people";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { canMoveTo, customerCanReply, customerReplyBlockedMessage, flowStepOf } from "../../shared/flow";
@@ -97,7 +98,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
     delete article.ticket_id;
     const updated = await zammadRequest(`tickets/${ticket.id}`, {
       method: "PUT",
-      onBehalfOf: requester.email,
+      onBehalfOf: writeAs(requester),
       timeoutMs: 45000,
       body: { state_id: waitingState.id, article },
     });
@@ -107,7 +108,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
 
   const created = await zammadRequest<{ id: number }>("ticket_articles", {
     method: "POST",
-    onBehalfOf: requester.email,
+    onBehalfOf: writeAs(requester),
     timeoutMs: 45000,
     body: payload,
   });
@@ -122,7 +123,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
     if (stateId.success) {
       const updated = await zammadRequest(`tickets/${ticket.id}`, {
         method: "PUT",
-        onBehalfOf: requester.email,
+        onBehalfOf: writeAs(requester),
         body: { state_id: stateId.data },
       });
       reopened = updated.success;

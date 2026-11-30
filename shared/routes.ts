@@ -27,6 +27,8 @@ export type Surface = {
   team: string;
   /** Chamados de um agente da equipe (gestor, admin). */
   teamAgent: (agentId: number) => string;
+  /** Tempo por etapa do setor (gestor, admin). */
+  timers: string;
   /** A conversa de um chamado. */
   detail: (ticketId: number) => string;
 };
@@ -41,6 +43,7 @@ function makeSurface(key: SurfaceKey, base: string): Surface {
     queue: `${base}/fila`,
     team: `${base}/equipe`,
     teamAgent: (agentId) => `${base}/equipe/${agentId}`,
+    timers: `${base}/tempos`,
     detail: (ticketId) => `${base}/chamado/${ticketId}`,
   };
 }

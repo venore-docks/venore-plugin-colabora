@@ -15,7 +15,7 @@ export async function TicketSidebar({ params }: { params: Promise<{ ticketId: st
   if (!result.success || !viewer.success) return null;
   return (
     <div className="hidden lg:block">
-      <TicketProperties ticket={result.data} surfaceKey="portal" readOnly={Boolean(viewer.data.viewingAs)} />
+      <TicketProperties ticket={result.data} surfaceKey="portal" readOnly={Boolean(viewer.data.viewingAs && !viewer.data.viewingAs.acting)} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "../../shared/answers";
 import { isSectorVisible, type AudienceViewer } from "../../shared/audience";
 import { buildSectorForms, resolveForm } from "../../shared/form";
+import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
@@ -91,7 +92,7 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   const created = await zammadRequest<CreatedTicketResponse>("tickets", {
     method: "POST",
     body: payload,
-    onBehalfOf: requester.email,
+    onBehalfOf: writeAs(requester),
     timeoutMs: 45000,
   });
   if (!created.success) return finish(created);
