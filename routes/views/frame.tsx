@@ -7,6 +7,7 @@ import { AppShell } from "../app/shell";
 import { navItemsFor, type NavKey } from "./nav";
 import { ViewAsBar } from "./view-as-bar";
 import { LinkPending } from "../public/link-pending";
+import { NavigationDim, NavigationProgress } from "../public/navigation-progress";
 import { SCROLL_TAB_CLASS, ScrollTabs } from "./scroll-tabs";
 
 // Moldura de toda tela do Colabora. Mesma API nas duas superfícies; só o desenho muda:
@@ -35,7 +36,9 @@ export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, bac
   const surface = surfaceFor(surfaceKey);
   if (surfaceKey === "app") {
     return (
-      <AppShell
+      <div data-colabora-root className="contents">
+        <NavigationProgress />
+        <AppShell
         title={title}
         subtitle={subtitle}
         backHref={backHref}
@@ -43,11 +46,12 @@ export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, bac
         // Telas de detalhe (active=null) ficam sem a barra de abas: a resposta ocupa o rodapé.
         nav={viewer && active ? { active, items: navItemsFor(surface, viewer), counts } : undefined}
       >
-        <div className="space-y-4">
+        <NavigationDim className="space-y-4">
           <ViewAsBar showPicker={active === "home"} homeHref={surface.home} />
           {children}
-        </div>
+        </NavigationDim>
       </AppShell>
+      </div>
     );
   }
 
@@ -67,7 +71,8 @@ export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, bac
       </Button>
     ) : null;
   return (
-    <div className="w-full max-w-5xl space-y-6 pt-2 pb-8">
+    <div data-colabora-root className="w-full max-w-5xl space-y-6 pt-2 pb-8">
+      <NavigationProgress />
       <header className="space-y-5">
         {backHref && (
           <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -112,8 +117,10 @@ export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, bac
           </ScrollTabs>
         )}
       </header>
-      <ViewAsBar showPicker={active === "home"} homeHref={surface.home} />
-      {children}
+      <NavigationDim className="space-y-6">
+        <ViewAsBar showPicker={active === "home"} homeHref={surface.home} />
+        {children}
+      </NavigationDim>
     </div>
   );
 }

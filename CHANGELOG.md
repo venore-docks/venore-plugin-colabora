@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.19.1
+
+### Mudanças
+- **Carregamento mais claro e sem clique repetido.** Ao clicar numa aba, chip ou número, aparece uma barra fina no topo da página, o conteúdo atual fica esmaecido e um traço corre na base do link clicado (no lugar do ícone girando). Enquanto a próxima tela não chega, novos cliques e Enter/Espaço dentro do Colabora são ignorados; a trava solta sozinha depois de 10 s. Leitor de tela ouve "Carregando…". Com "reduzir movimento", as animações ficam mais lentas.
+
 ## v1.19.0
 
 ### Novidades
