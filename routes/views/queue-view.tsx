@@ -7,6 +7,7 @@ import { formatGroupName } from "../../shared/format";
 import { hrefWith, parseQueueSort, parseSectorFilter, sortQueue, type QueueSort } from "../../shared/manager-stats";
 import { OPEN_STAGES, OPEN_TAB, QUEUE_BUCKETS, STAGES, STAGE_GROUPS, bucketParam, parseBucket, pendingDecisions, type QueueBucket, type StageBucket } from "../../shared/queue-buckets";
 import { describeTags } from "../../shared/tag-labels";
+import { DEADLINE_LABELS, parseDeadlineFilter } from "../../shared/manager-insights";
 import { FLOW_BADGE, FLOW_EDGE } from "../public/palette";
 import { surfaceFor, type SurfaceKey, type Surface } from "../../shared/routes";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
@@ -153,7 +154,8 @@ function OpenOverview({
 // Fila do gestor. A aba inicial, "Em aberto", mostra TODOS os chamados abertos agrupados por etapa; as demais abas são
 // uma etapa cada (Novo … Finalizado — ver shared/queue-buckets.ts), nos setores do gestor/admin. Cada linha traz a
 // decisão da etapa (analisar, autorizar, não autorizar, atribuir). O agente comum NÃO vê a fila.
-// Filtros por URL: ?etapa=<etapa>&setor=<id do grupo>&ordem=idade|prioridade&tag=<tag>&mais=<linhas>.
+// Filtros por URL: ?etapa=<etapa>&setor=<id do grupo>&ordem=idade|prioridade&tag=<tag>&mais=<linhas>&prazo=<faixa>
+// (prazo: vem dos gráficos do Início; vale em "Em aberto").
 export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
   const entered = await enterSurface(surface.queue);
@@ -178,12 +180,15 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
   const tagFilter = query?.tag?.trim() || undefined;
   const limit = parseLimit(query?.mais);
   const requested = parseBucket(query?.etapa) ?? OPEN_TAB;
+  const deadline = requested === OPEN_TAB ? parseDeadlineFilter(query?.prazo) : undefined;
   // Só a aba pedida é completada (solicitante e, nas etapas, tags). Em "Em aberto" o setor e a ordem valem no servidor.
   const result = await getQueueBoardHandler({
     bucket: requested,
     groupId: requested === OPEN_TAB ? sectorId : undefined,
     sort,
+    deadline,
   });
+  const prazo = deadline;
   const ordem = sort === "idade" ? undefined : sort;
 
   return (
@@ -245,19 +250,28 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                 {bucketInfo && <p className="text-sm text-muted-foreground">{bucketInfo.hint}</p>}
                 {sectors.length > 1 && (
                   <nav aria-label="Filtrar por setor" className="flex flex-wrap gap-1.5">
-                    <SectorChip href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, tag, ordem })} active={sectorId === undefined}>
+                    <SectorChip href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, tag, ordem, prazo })} active={sectorId === undefined}>
                       Todos os setores · {isOverview ? counts.abertos : items.length}
                     </SectorChip>
                     {sectors.map((chip) => (
                       <SectorChip
                         key={chip.id}
-                        href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, setor: chip.id, tag, ordem })}
+                        href={hrefWith(surface.queue, { etapa: isOverview ? undefined : etapa, setor: chip.id, tag, ordem, prazo })}
                         active={chip.id === sectorId}
                       >
                         {formatGroupName(chip.name)} · {chip.count}
                       </SectorChip>
                     ))}
                   </nav>
+                )}
+                {prazo && (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border bg-muted px-2.5 py-1 font-medium text-foreground">{DEADLINE_LABELS[prazo]}</span>
+                    <span className="text-muted-foreground">só os chamados em atendimento</span>
+                    <Link href={hrefWith(surface.queue, { setor: sectorId, ordem })} className="font-medium text-primary hover:underline">
+                      Limpar
+                    </Link>
+                  </p>
                 )}
                 {tagOptions.length > 0 && (
                   <nav aria-label="Filtrar por tag" className="flex flex-wrap items-center gap-1.5">
@@ -284,7 +298,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                         ? `${sorted.length} de ${items.length} ${items.length === 1 ? "chamado" : "chamados"}`
                         : `${items.length} ${items.length === 1 ? "chamado" : "chamados"}`}
                   </p>
-                  <SortLinks surface={surface} params={{ etapa: isOverview ? undefined : etapa, setor: sectorId, tag }} sort={sort} />
+                  <SortLinks surface={surface} params={{ etapa: isOverview ? undefined : etapa, setor: sectorId, tag, prazo }} sort={sort} />
                 </div>
               </div>
 

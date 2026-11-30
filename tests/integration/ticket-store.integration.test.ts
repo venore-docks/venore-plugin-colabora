@@ -7,6 +7,7 @@ import { applyMigrations } from "./mocks";
 import {
   addPluginNote,
   listIntervalsByGroups,
+  listOpenIntervals,
   listRegisteredTicketIds,
   interruptedNote,
   listPluginNotes,
@@ -115,6 +116,12 @@ describe("leitura por setor (painel de tempos)", () => {
   it("diz quais chamados já têm registro", async () => {
     expect((await listRegisteredTicketIds([910, 911, 999])).sort()).toEqual([910, 911]);
     expect(await listRegisteredTicketIds([])).toEqual([]);
+  });
+
+  it("traz só o intervalo em aberto (o estado atual registrado) de cada chamado", async () => {
+    const open = await listOpenIntervals([910, 911, 912, 999]);
+    expect(open.map((interval) => interval.eventId).sort()).toEqual(["history:911b", "history:912a"]);
+    expect(await listOpenIntervals([])).toEqual([]);
   });
 });
 

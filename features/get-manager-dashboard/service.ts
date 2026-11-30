@@ -9,9 +9,16 @@ import { flowStepOf, type FlowStep } from "../../shared/flow";
 import { loadAgentOptions } from "../../shared/own-ticket";
 import { OPEN_STAGES, OPEN_TAB, bucketOf, countBuckets, type QueueBucket } from "../../shared/queue-buckets";
 import { describeState } from "../../shared/ticket-state";
-import { assigneesFor } from "../../shared/directory";
+import { assigneesFor, teamFor } from "../../shared/directory";
 import { loadManagerSnapshot } from "../../shared/manager-snapshot";
-import { isUrgentPriority, pickLeastLoaded, rankLoads, sectorChips, sortQueue, summarizeManager, ageMs, type KpiTicket, type SectorChip } from "../../shared/manager-stats";
+import { isUrgentPriority, pickLeastLoaded, sectorChips, sortQueue, summarizeManager, ageMs, type KpiTicket, type SectorChip } from "../../shared/manager-stats";
+import { attentionItems, deadlineBucketOf, deadlineSummary, DEFAULT_PERIOD, flowSeries, leadTimeSeconds, stageBars, stageLoads, type AttentionReason } from "../../shared/manager-insights";
+import { loadBusinessCalendar } from "../../shared/calendar";
+import { businessDaySeconds } from "../../shared/business-hours";
+import { coverageCandidates } from "../../shared/history-coverage";
+import { aggregateSectorTimers } from "../../shared/sector-timers";
+import { listIntervalsByGroups, type TicketIntervalRow } from "../../shared/ticket-store";
+import { pendingHistory } from "../../shared/timer-sync";
 import { getPeople } from "../../shared/people";
 import type { Requester } from "../../shared/requester";
 import { priorityLabel } from "../../shared/ticket-options";
@@ -20,7 +27,8 @@ import { isAwaitingDecision, isAwaitingRequester, isCustomerWaiting, isOpenTicke
 import type {
   AllocationOptions,
   AssigneeOption,
-  GetManagerDashboardResult,
+  ManagerDashboardInput,
+  ManagerDashboardOutcomeResult,
   GetQueueBoardInput,
   GetQueueBoardResult,
   GetTeamLoadsResult,
@@ -34,7 +42,8 @@ async function loadEstimateOptions(): Promise<EstimateOption[]> {
   return (schema.success ? estimateOptions(schema.data.attributes) : null) ?? [];
 }
 
-const QUEUE_TOP = 5;
+// "Precisa de você": linhas na primeira tela.
+const ATTENTION_TOP = 5;
 // "Em aberto": linhas por etapa na primeira tela (o resto vem na aba da etapa).
 const OVERVIEW_PER_STAGE = 10;
 // Aba Finalizado: só os mais recentes (é consulta; o resto continua no histórico de cada pessoa).
@@ -161,32 +170,180 @@ async function allocationFor(rows: QueueRow[], loads: Map<number, { open: number
   return { byGroup, suggestedByGroup };
 }
 
-export async function getManagerDashboard(requester: Requester): Promise<GetManagerDashboardResult> {
-  const [snapshot, options] = await Promise.all([loadSnapshot(requester), loadAgentOptions()]);
-  if (!snapshot.success) return snapshot;
-  const { now, members, perMember } = snapshot.data;
-  const loads = loadsOf(snapshot.data);
-  const assigned = perMember.flat().filter(isOpenTicket);
-  // "Aguardando decisão" = os mesmos chamados do grupo "Decisão do gestor" da Fila (Novo, Em análise, Autorizado,
-  // Reavaliação), COM ou SEM responsável: o mesmo critério da Fila, então os números e o "mais antigo" batem.
-  const seen = new Set<number>();
-  const decision = [...snapshot.data.queue, ...assigned].filter((ticket) => {
-    if (seen.has(ticket.id) || !isAwaitingDecision(ticket)) return false;
-    seen.add(ticket.id);
-    return true;
-  });
-  const kpis = summarizeManager(decision.map(toKpiTicket), assigned.map(toKpiTicket), now);
-  const agents = rankLoads(members.map((member) => ({ id: member.id, name: member.name, ...(loads.get(member.id) ?? { open: 0, waiting: 0, awaitingRequester: 0 }) })));
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-  // Os mais antigos aguardando decisão: só deles buscamos solicitante, tags e opções de alocação.
-  const oldest = [...decision].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).slice(0, QUEUE_TOP);
-  const estimates = await loadEstimateOptions();
-  const bare = oldest.flatMap((ticket) => toRow(ticket, now, new Map(), estimates, hasFlow(options)) ?? []);
-  const [queueTop, allocation] = await Promise.all([
-    completeRows(requester, bare, new Map(oldest.map((ticket) => [ticket.id, ticket]))),
-    allocationFor(bare, loads),
+function deadlineOf(ticket: ZammadExpandedTicket): string | null {
+  const value = (ticket as unknown as Record<string, unknown>)[DEADLINE_FIELD];
+  if (typeof value !== "string" || !value) return null;
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? null : instant.toISOString();
+}
+
+function ownerOf(ticket: ZammadExpandedTicket): number | null {
+  return isUnassigned(ticket.owner_id) ? null : ticket.owner_id;
+}
+
+// Quando o chamado ENTROU em Finalizado: o registro do banco (início do intervalo atual em Finalizado) e, sem ele, a
+// data de encerramento do Zammad (`close_at`) ou a última atualização.
+function closedAtOf(ticket: ZammadExpandedTicket): Date {
+  const raw = (ticket as unknown as Record<string, unknown>).close_at;
+  const at = typeof raw === "string" ? Date.parse(raw) : Number.NaN;
+  return new Date(Number.isNaN(at) ? ticket.updated_at : raw as string);
+}
+
+// Início do gestor (v1.18.0): os números de agora (leitura da equipe em cache) e o histórico registrado no banco do
+// Colabora. As regras ficam em shared/manager-insights.ts (puro); aqui só se junta e filtra. O banco indisponível não
+// derruba a tela: os blocos de histórico mostram que estão indisponíveis.
+export async function getManagerDashboard(requester: Requester, input: ManagerDashboardInput = {}): Promise<ManagerDashboardOutcomeResult> {
+  const days = input.days ?? DEFAULT_PERIOD;
+  const basis = input.basis ?? "uteis";
+  const [raw, options, team, schema, calendar] = await Promise.all([
+    loadManagerSnapshot(requester, { includeClosed: true }),
+    loadAgentOptions(),
+    teamFor(requester),
+    loadSchema(),
+    loadBusinessCalendar(),
   ]);
-  return { success: true, data: { kpis, agents, queueTop, allocation, flowStateIds: flowStateIdsOf(options) } };
+  if (!raw.success) return raw;
+  const now = new Date();
+  const nowMs = now.getTime();
+
+  // Setores: os que a pessoa gerencia e os que aparecem nos chamados que ela enxerga.
+  const everything = [...new Map([...raw.data.unassigned, ...raw.data.perMember.flat()].map((ticket) => [ticket.id, ticket])).values()];
+  const groupNames = new Map<number, string>();
+  if (schema.success) for (const group of schema.data.groups) groupNames.set(group.id, formatGroupName(group.name));
+  for (const ticket of everything) if (!groupNames.has(ticket.group_id)) groupNames.set(ticket.group_id, formatGroupName(ticket.group));
+  const groupIds = [...new Set([...team.groupIds, ...everything.filter(isOpenTicket).map((ticket) => ticket.group_id)])];
+  const groups = groupIds.map((id) => ({ id, name: groupNames.get(id) ?? `Setor #${id}` })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const groupId = input.groupId !== undefined && groupIds.includes(input.groupId) ? input.groupId : null;
+  const inGroup = (ticket: ZammadExpandedTicket) => groupId === null || ticket.group_id === groupId;
+  const selectedGroups = groupId === null ? groupIds : [groupId];
+
+  const tickets = everything.filter(inGroup);
+  const open = tickets.filter(isOpenTicket);
+  const closed = tickets.filter((ticket) => !isOpenTicket(ticket));
+  const memberIndex = raw.data.members
+    .map((member, index) => ({ member, index }))
+    .filter(({ member }) => groupId === null || (team.memberGroups[member.id] ?? []).includes(groupId));
+  const members = memberIndex.map(({ member }) => member);
+  const perMemberOpen = memberIndex.map(({ index }) => (raw.data.perMember[index] ?? []).filter((ticket) => isOpenTicket(ticket) && inGroup(ticket)));
+  const assigned = perMemberOpen.flat();
+
+  // Números de agora: "Aguardando decisão" segue o critério da Fila (com ou sem responsável).
+  const decision = open.filter(isAwaitingDecision);
+  const kpis = summarizeManager(decision.map(toKpiTicket), assigned.map(toKpiTicket), nowMs);
+  const deadlines = deadlineSummary(
+    open.map((ticket) => ({ step: flowStepOf(ticket.state), ownerId: ownerOf(ticket), deadline: deadlineOf(ticket) })),
+    now,
+    calendar,
+  );
+  const loads = stageLoads(members, perMemberOpen);
+
+  // Histórico registrado (duas janelas: a atual e a anterior, para comparar o tempo até finalizar).
+  const since = new Date(nowMs - days * DAY_MS);
+  const previousSince = new Date(nowMs - 2 * days * DAY_MS);
+  let rows: TicketIntervalRow[] = [];
+  let available = true;
+  try {
+    rows = await listIntervalsByGroups(selectedGroups, previousSince);
+  } catch {
+    available = false;
+    console.warn("[colabora] banco dos cronometros indisponivel (inicio do gestor)");
+  }
+
+  // Finalizados: do banco (intervalo atual em Finalizado) e, para quem ainda não tem registro, da leitura do Zammad.
+  const finishedAt = new Map<number, Date>();
+  const stepSince = new Map<number, Date>();
+  for (const row of rows) {
+    if (row.endedAt !== null) continue;
+    if (flowStepOf(row.stateName) === "finalizado") finishedAt.set(row.ticketId, row.startedAt);
+    else stepSince.set(row.ticketId, row.startedAt);
+  }
+  for (const ticket of closed) if (flowStepOf(ticket.state) === "finalizado" && !finishedAt.has(ticket.id)) finishedAt.set(ticket.id, closedAtOf(ticket));
+  const openIds = new Set(open.map((ticket) => ticket.id));
+  for (const id of openIds) finishedAt.delete(id);
+
+  const createdAt = new Map(tickets.map((ticket) => [ticket.id, new Date(ticket.created_at)]));
+  const flow = flowSeries(
+    tickets.map((ticket) => new Date(ticket.created_at)),
+    [...finishedAt.values()],
+    { now, days, timezone: calendar.timezone },
+  );
+  const leadItems = (from: Date, to: Date) =>
+    [...finishedAt.entries()].flatMap(([id, at]) => {
+      const created = createdAt.get(id);
+      return created && at.getTime() >= from.getTime() && at.getTime() < to.getTime() ? [{ createdAt: created, finishedAt: at }] : [];
+    });
+  const current = leadItems(since, new Date(nowMs + 1));
+  const leadTime = {
+    currentS: leadTimeSeconds(current, basis, calendar),
+    previousS: leadTimeSeconds(leadItems(previousSince, since), basis, calendar),
+    finished: current.length,
+    // "1 dia" na unidade escolhida: a jornada útil do calendário ou 24 h.
+    daySeconds: basis === "uteis" ? businessDaySeconds(calendar) : 86_400,
+  };
+  const stages = available ? stageBars(aggregateSectorTimers(rows, { now, calendar, basis, since }).steps) : null;
+
+  // Precisa de você: o motivo de cada chamado; só os primeiros ganham solicitante, tags e opções de alocação.
+  const byId = new Map(open.map((ticket) => [ticket.id, ticket]));
+  const attention = attentionItems(
+    open.map((ticket) => ({
+      id: ticket.id,
+      state: ticket.state ?? "",
+      step: flowStepOf(ticket.state),
+      ownerId: ownerOf(ticket),
+      deadline: deadlineOf(ticket),
+      priority: ticket.priority ?? "",
+      createdAt: ticket.created_at,
+      updatedAt: ticket.updated_at,
+      customerWaiting: isCustomerWaiting(ticket),
+    })),
+    { now, calendar, stepSince },
+  );
+  const byReason: Partial<Record<AttentionReason, number>> = {};
+  for (const item of attention) byReason[item.reason] = (byReason[item.reason] ?? 0) + 1;
+  const top = attention.slice(0, ATTENTION_TOP);
+  const ownerNames = new Map(raw.data.members.map((member) => [member.id, member.name]));
+  const estimates = await loadEstimateOptions();
+  const bare = top.flatMap((item) => {
+    const ticket = byId.get(item.id);
+    const row = ticket ? toRow(ticket, nowMs, ownerNames, estimates, hasFlow(options)) : null;
+    return row ? [row] : [];
+  });
+  const loadMap = loadsOf({ now: nowMs, members: raw.data.members, queue: [], unassignedClosed: [], perMember: raw.data.perMember.map((list) => list.filter(isOpenTicket)) });
+  const [completed, allocation] = await Promise.all([completeRows(requester, bare, byId), allocationFor(bare, loadMap)]);
+  const reasons = new Map(top.map((item) => [item.id, item]));
+  const items = completed.map((row) => ({ ...row, reason: reasons.get(row.id)?.reason ?? "decisao", waitMs: reasons.get(row.id)?.waitMs ?? 0 }));
+
+  // O que falta registrar (o handler registra depois de responder; a tela mostra quantos faltam).
+  let pendingTickets: ZammadExpandedTicket[] = [];
+  if (available) {
+    try {
+      pendingTickets = await pendingHistory(coverageCandidates(everything, selectedGroups, now));
+    } catch {
+      available = false;
+    }
+  }
+
+  return {
+    success: true,
+    data: {
+      data: {
+        filters: { groups, groupId, days, basis },
+        kpis,
+        deadlines,
+        flow: { ...flow, openNow: open.length },
+        leadTime,
+        stages: available ? stages : null,
+        loads,
+        attention: { total: attention.length, byReason, items },
+        allocation,
+        flowStateIds: flowStateIdsOf(options),
+        history: { available, pending: pendingTickets.length },
+      },
+      pendingTickets,
+    },
+  };
 }
 
 // A fila do gestor. Duas formas, uma por chamada (`input.bucket`):
@@ -227,6 +384,13 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
     sectors = sectorChips(pool);
     if (input.groupId !== undefined) {
       pool = pool.filter((row) => row.groupId === input.groupId);
+      filteredCounts = countBuckets(pool);
+    }
+    // Faixa de prazo (dos gráficos do Início): só os chamados em atendimento naquela faixa.
+    if (input.deadline !== undefined) {
+      const calendar = await loadBusinessCalendar();
+      const at = new Date(now);
+      pool = pool.filter((row) => deadlineBucketOf(row, at, calendar) === input.deadline);
       filteredCounts = countBuckets(pool);
     }
     shown = OPEN_STAGES.flatMap((stage) => sortQueue(pool.filter((row) => row.bucket === stage.key), sort).slice(0, OVERVIEW_PER_STAGE));

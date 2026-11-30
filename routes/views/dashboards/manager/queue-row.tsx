@@ -32,12 +32,15 @@ export function QueueRow({
   options,
   suggestedId,
   flowStateIds = {},
+  signal,
 }: {
   ticket: QueueRowData;
   href: string;
   options: AssigneeOption[];
   suggestedId: number | null;
   flowStateIds?: Partial<Record<FlowStepKey, number>>;
+  // Por que o chamado está na lista "Precisa de você" (o único sinal colorido da linha).
+  signal?: { text: string; tone: "danger" | "warning" | "muted" };
 }) {
   // Estado desconhecido (balde "outros") também não oferece alocação: só "Abrir".
   const inFlow = (ticket.step !== null || ticket.bucket === "outros") && Object.keys(flowStateIds).length > 0;
@@ -54,6 +57,12 @@ export function QueueRow({
           <span className="truncate">{ticket.title}</span>
         </Link>
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+          {signal && (
+            <>
+              <span className={cn("font-medium", signal.tone === "danger" && "text-destructive", signal.tone === "warning" && "text-warning", signal.tone === "muted" && "text-foreground")}>{signal.text}</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
           {meta && <span className="truncate">{meta}</span>}
           {meta && <span aria-hidden>·</span>}
           <AgeBadge ms={ticket.ageMs} />

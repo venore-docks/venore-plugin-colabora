@@ -89,6 +89,16 @@ export async function listRegisteredTicketIds(ticketIds: readonly number[]): Pro
   return rows.map((row) => row.ticketId);
 }
 
+// O intervalo em aberto (o estado atual REGISTRADO) de cada um destes chamados. Comparado com o Zammad, diz quais
+// registros ficaram para trás (ex.: o solicitante finalizou e ninguém abriu o chamado depois).
+export async function listOpenIntervals(ticketIds: readonly number[]): Promise<TicketIntervalRow[]> {
+  if (ticketIds.length === 0) return [];
+  return db
+    .select()
+    .from(colTicketIntervals)
+    .where(and(inArray(colTicketIntervals.ticketId, [...ticketIds]), isNull(colTicketIntervals.endedAt)));
+}
+
 export type PluginNoteInput = {
   ticketId: number;
   kind: "interrupted";

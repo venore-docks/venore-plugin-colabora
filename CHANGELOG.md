@@ -2,6 +2,23 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.18.0
+
+### Novidades
+- **Início do gestor com gráficos** (gráficos do shadcn/Recharts, cores do tema, claro e escuro). Filtros na URL: setor, período (7, **30** ou 90 dias) e horas úteis ou corridas (`?setor=&periodo=&tempo=`).
+  - **Quatro números clicáveis:** aguardando decisão (com o mais antigo), **prazo vencido** (e quantos vencem em até 2 dias úteis), **entraram × finalizados** no período e **tempo até finalizar** (mediana, comparada com o período anterior).
+  - **A equipe está dando conta?** Barras de entraram e finalizados por dia (7 dias) ou por semana.
+  - **O que está atrasado?** Rosca com os prazos dos chamados em atendimento (vencido, vence em breve, no prazo, sem prazo). Cada faixa abre a Fila filtrada.
+  - **Onde os chamados param?** Tempo médio por etapa. Só o gargalo da equipe fica em vermelho; as etapas que dependem do solicitante (Aguardando solicitante, Concluído, Não autorizado) aparecem em cinza claro.
+  - **Quem está sobrecarregado?** Abertos de cada agente divididos por estado, com a média da equipe. Quem está sem chamado vira uma linha de texto.
+  - **Precisa de você:** um motivo por chamado, o mais grave primeiro (prazo vencido, sem responsável, sua decisão, pausa há mais de 1 dia útil, solicitante respondeu), com a ação na linha.
+- **Fila: filtro de prazo** (`?prazo=vencido|em_breve|no_prazo|sem_prazo`), usado pelos gráficos do Início.
+
+### Mudanças
+- **Registro do histórico mais completo.** O "Atualizar registros" e o Início do gestor passam a pegar também os chamados encerrados nos últimos 90 dias e os que têm registro **desatualizado** (ex.: o solicitante aprovou, o Zammad finalizou e ninguém abriu o chamado depois). O Início registra uns poucos sozinho depois de responder (sem atrasar a tela).
+- **Leitura da equipe única:** a busca do Zammad já traz abertos e encerrados, e o modo "só abertos" passou a filtrar essa mesma leitura. A aba Finalizado e o Início não custam buscas a mais.
+- Dependência `recharts >=3` declarada (o core já a tem).
+
 ## v1.17.0
 
 ### Mudanças

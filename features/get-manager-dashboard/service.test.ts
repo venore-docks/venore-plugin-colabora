@@ -12,6 +12,11 @@ vi.mock("../../shared/ticket-search", () => ({
   searchTicketsByOwner: (...args: unknown[]) => searchTicketsByOwner(...args),
   searchOpenTicketsByOwner: (...args: unknown[]) => searchOpenTicketsByOwner(...args),
 }));
+const listIntervalsByGroups = vi.fn(async () => [] as unknown[]);
+const pendingHistory = vi.fn(async () => [] as unknown[]);
+vi.mock("../../shared/ticket-store", () => ({ listIntervalsByGroups: (...args: unknown[]) => listIntervalsByGroups(...(args as [])) }));
+vi.mock("../../shared/timer-sync", () => ({ pendingHistory: (...args: unknown[]) => pendingHistory(...(args as [])) }));
+vi.mock("../../shared/calendar", async () => ({ loadBusinessCalendar: async () => (await import("../../shared/business-hours")).FALLBACK_CALENDAR }));
 vi.mock("../../shared/ticket-tags", () => ({ loadTicketTags: (...args: unknown[]) => loadTicketTags(...args) }));
 vi.mock("../../shared/directory", () => ({
   teamFor: async () => ({ groupIds: [1], members: [{ id: 5, name: "Ana Agente" }], memberGroups: {} }),
@@ -101,13 +106,13 @@ describe("fila do gestor — Em aberto", () => {
     expect(result.data.counts.abertos).toBe(12);
   });
 
-  it("sem tags (uma leitura por chamado) e sem buscar os encerrados dos agentes", async () => {
+  it("sem tags (uma leitura por chamado) e uma busca por responsável", async () => {
     setup([ticket("Novo", 1)], [ticket("Em andamento", 5)]);
     await getQueueBoard(requester);
     expect(loadTicketTags).not.toHaveBeenCalled();
-    // sem responsável: 1 busca; do agente: só os abertos
-    expect(searchTicketsByOwner).toHaveBeenCalledTimes(1);
-    expect(searchOpenTicketsByOwner).toHaveBeenCalledTimes(1);
+    // sem responsável + o agente (a mesma busca traz abertos e encerrados)
+    expect(searchTicketsByOwner).toHaveBeenCalledTimes(2);
+    expect(searchOpenTicketsByOwner).not.toHaveBeenCalled();
   });
 
   it("o filtro de setor muda as linhas e os totais das etapas, mas não os números das abas", async () => {
@@ -138,8 +143,8 @@ describe("fila do gestor — cache das leituras", () => {
     await getQueueBoard(requester, { bucket: "novo" });
     await getQueueBoard(requester, { groupId: 2, sort: "prioridade" });
     await getManagerDashboard(requester);
-    expect(searchTicketsByOwner).toHaveBeenCalledTimes(1);
-    expect(searchOpenTicketsByOwner).toHaveBeenCalledTimes(1);
+    await getQueueBoard(requester, { bucket: "finalizado" });
+    expect(searchTicketsByOwner).toHaveBeenCalledTimes(2);
   });
 
   it("uma escrita do plugin no Zammad descarta o cache", async () => {
@@ -149,24 +154,26 @@ describe("fila do gestor — cache das leituras", () => {
     expect(listeners.length).toBeGreaterThan(0);
     for (const listener of listeners) listener();
     await getQueueBoard(requester);
-    expect(searchTicketsByOwner).toHaveBeenCalledTimes(2);
+    expect(searchTicketsByOwner).toHaveBeenCalledTimes(4);
   });
 
-  it("a aba Finalizado lê os encerrados dos agentes e tem cache próprio", async () => {
+  it("a aba Finalizado usa a mesma leitura (a busca já traz os encerrados)", async () => {
     setup([ticket("Novo", 1)], [ticket("Finalizado", 5)]);
     await getQueueBoard(requester);
-    await getQueueBoard(requester, { bucket: "finalizado" });
-    await getQueueBoard(requester, { bucket: "finalizado" });
-    // abertos: 1 (sem responsável); finalizado: 2 (sem responsável + agente) — uma vez só
-    expect(searchTicketsByOwner).toHaveBeenCalledTimes(3);
+    const finished = await getQueueBoard(requester, { bucket: "finalizado" });
+    if (!finished.success) throw new Error("falhou");
+    expect(finished.data.items).toHaveLength(1);
+    expect(searchTicketsByOwner).toHaveBeenCalledTimes(2);
   });
 
   it("uma busca de agente que falhou não vai para o cache", async () => {
     setup([ticket("Novo", 1)], []);
-    searchOpenTicketsByOwner.mockImplementation(async () => ({ success: false, error: { code: "x", message: "timeout" } }));
+    searchTicketsByOwner.mockImplementation(async (_requester: unknown, ownerId: number) =>
+      ownerId === 1 ? { success: true, data: [] } : { success: false, error: { code: "x", message: "timeout" } },
+    );
     await getQueueBoard(requester);
     await getQueueBoard(requester);
-    expect(searchTicketsByOwner).toHaveBeenCalledTimes(2);
+    expect(searchTicketsByOwner).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -201,10 +208,52 @@ describe("fila do gestor — abas de etapa", () => {
 });
 
 describe("Início do gestor", () => {
-  it("Não autorizado espera o solicitante: não entra nos mais antigos da fila", async () => {
+  it("Não autorizado espera o solicitante: não entra no Precisa de você", async () => {
     setup([ticket("Novo", 1), ticket("Não autorizado", 1)], []);
     const result = await getManagerDashboard(requester);
     if (!result.success) throw new Error("falhou");
-    expect(result.data.queueTop.map((row) => row.bucket)).toEqual(["novo"]);
+    expect(result.data.data.attention.items.map((row) => [row.bucket, row.reason])).toEqual([["novo", "decisao"]]);
+  });
+
+  it("conta entraram × finalizados e o tempo até finalizar pela leitura do Zammad quando o banco não tem registro", async () => {
+    const now = Date.now();
+    const iso = (offsetDays: number) => new Date(now - offsetDays * 86_400_000).toISOString();
+    const done = { ...ticket("Finalizado", 5, 1, iso(5)), close_at: iso(2), updated_at: iso(2) } as ZammadExpandedTicket;
+    setup([ticket("Novo", 1, 1, iso(1))], [done, ticket("Em andamento", 5, 1, iso(3))]);
+    const result = await getManagerDashboard(requester, { days: 7 });
+    if (!result.success) throw new Error("falhou");
+    const { flow, leadTime, kpis, history } = result.data.data;
+    expect(flow).toMatchObject({ entered: 3, finished: 1, openNow: 2 });
+    expect(leadTime.finished).toBe(1);
+    expect(leadTime.currentS).toBeGreaterThan(0);
+    expect(kpis.queue).toBe(1);
+    expect(history).toEqual({ available: true, pending: 0 });
+  });
+
+  it("o banco fora do ar não derruba a tela: só os blocos do histórico ficam indisponíveis", async () => {
+    setup([ticket("Novo", 1)], []);
+    listIntervalsByGroups.mockRejectedValueOnce(new Error("db down"));
+    const result = await getManagerDashboard(requester);
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.data.stages).toBeNull();
+    expect(result.data.data.history.available).toBe(false);
+    expect(result.data.data.kpis.queue).toBe(1);
+  });
+
+  it("filtro de setor fora dos setores da pessoa é ignorado", async () => {
+    setup([ticket("Novo", 1, 1)], []);
+    const result = await getManagerDashboard(requester, { groupId: 99 });
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.data.filters.groupId).toBeNull();
+  });
+});
+
+describe("fila do gestor — filtro de prazo", () => {
+  it("só os chamados em atendimento na faixa pedida", async () => {
+    const late = { ...ticket("Em andamento", 5), prazo_entrega: "2020-01-01T12:00:00Z" } as unknown as ZammadExpandedTicket;
+    setup([ticket("Novo", 1)], [late, ticket("Em andamento", 5)]);
+    const result = await getQueueBoard(requester, { deadline: "vencido" });
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.items.map((row) => row.id)).toEqual([late.id]);
   });
 });

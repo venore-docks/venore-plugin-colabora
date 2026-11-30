@@ -111,7 +111,7 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                   <strong className="font-semibold text-foreground">{data.tickets}</strong> {data.tickets === 1 ? "chamado com tempo registrado" : "chamados com tempo registrado"} nos últimos {days} dias
                   {" · "}
                   {data.open} {data.open === 1 ? "aberto" : "abertos"}
-                  {data.unregistered > 0 ? `, ${data.unregistered} ainda sem registro` : ""}.
+                  {data.unregistered > 0 ? ` · ${data.unregistered} com registro a atualizar` : ""}.
                 </p>
                 <SyncTimersButton groupId={data.groupId ?? undefined} pending={data.unregistered} />
               </div>

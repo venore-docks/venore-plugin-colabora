@@ -1,6 +1,9 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { FlowStepKey, TicketStateColor } from "../../contracts/types";
-import type { AgentLoadRow, ManagerKpis, QueueSort, SectorChip } from "../../shared/manager-stats";
+import type { ZammadExpandedTicket } from "../../contracts/zammad";
+import type { AttentionReason, DeadlineBucket, DeadlineSummary, FlowSeries, Period, StageBar, StageLoads } from "../../shared/manager-insights";
+import type { ManagerKpis, QueueSort, SectorChip } from "../../shared/manager-stats";
+import type { TimeBasis } from "../../shared/sector-timers";
 import type { QueueBucket, StageBucket } from "../../shared/queue-buckets";
 
 // Quem pode receber um chamado e quanto já tem (null = carga desconhecida: fora da equipe lida).
@@ -41,18 +44,38 @@ export type AllocationOptions = {
   suggestedByGroup: Record<number, number | null>;
 };
 
+// Filtros do Início do gestor (?setor=, ?periodo=7|30|90, ?tempo=uteis|corrido).
+export type ManagerDashboardInput = { groupId?: number; days?: Period; basis?: TimeBasis };
+
+export type AttentionRow = QueueRow & { reason: AttentionReason; waitMs: number };
+
 export type ManagerDashboardData = {
+  filters: { groups: { id: number; name: string }[]; groupId: number | null; days: Period; basis: TimeBasis };
   kpis: ManagerKpis;
-  agents: AgentLoadRow[];
-  // Os mais antigos da fila (até 5).
-  queueTop: QueueRow[];
+  // Prazos dos chamados em atendimento (shared/manager-insights.ts).
+  deadlines: DeadlineSummary;
+  // Entraram × finalizados na janela, e quantos estão abertos agora.
+  flow: FlowSeries & { openNow: number };
+  // Mediana da abertura a Finalizado: na janela e na janela anterior, do mesmo tamanho.
+  leadTime: { currentS: number | null; previousS: number | null; finished: number; daySeconds: number };
+  // Tempo médio por etapa (null = banco indisponível).
+  stages: StageBar[] | null;
+  loads: StageLoads;
+  // "Precisa de você": os primeiros (até 5) e o total.
+  attention: { total: number; byReason: Partial<Record<AttentionReason, number>>; items: AttentionRow[] };
   allocation: AllocationOptions;
   flowStateIds: Partial<Record<FlowStepKey, number>>;
+  // Histórico do banco: disponível e quantos chamados ainda estão sem registro ou com registro desatualizado.
+  history: { available: boolean; pending: number };
 };
+
+// O resultado e, à parte, os chamados com histórico pendente (o handler os registra depois de responder).
+export type ManagerDashboardOutcome = { data: ManagerDashboardData; pendingTickets: ZammadExpandedTicket[] };
 
 // `bucket`: a aba pedida (ausente = "abertos", todos os chamados abertos por etapa). `groupId` e `sort` valem em
 // "abertos": o filtro de setor e a ordem das linhas dentro de cada etapa.
-export type GetQueueBoardInput = { bucket?: QueueBucket; groupId?: number; sort?: QueueSort };
+// `deadline` vale em "abertos": só os chamados em atendimento naquela faixa de prazo (vem dos gráficos do Início).
+export type GetQueueBoardInput = { bucket?: QueueBucket; groupId?: number; sort?: QueueSort; deadline?: DeadlineBucket };
 
 export type QueueBoardData = {
   // A aba mostrada e as linhas DELA (só essas vêm com solicitante e tags).
@@ -73,5 +96,6 @@ export type QueueBoardData = {
 export type TeamLoads = Record<number, { open: number; waiting: number }>;
 
 export type GetManagerDashboardResult = OperationResult<ManagerDashboardData>;
+export type ManagerDashboardOutcomeResult = OperationResult<ManagerDashboardOutcome>;
 export type GetQueueBoardResult = OperationResult<QueueBoardData>;
 export type GetTeamLoadsResult = OperationResult<TeamLoads>;

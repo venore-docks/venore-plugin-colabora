@@ -8,7 +8,9 @@ import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import { aggregateSectorTimers } from "../../shared/sector-timers";
 import { isOpenTicket } from "../../shared/ticket-state";
-import { listIntervalsByGroups, listRegisteredTicketIds, type TicketIntervalRow } from "../../shared/ticket-store";
+import { coverageCandidates } from "../../shared/history-coverage";
+import { listIntervalsByGroups, type TicketIntervalRow } from "../../shared/ticket-store";
+import { pendingHistory } from "../../shared/timer-sync";
 import type { GetSectorTimersResult, SectorTimersInput } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,13 +39,14 @@ export async function getSectorTimers(requester: Requester, input: SectorTimersI
   }
   const aggregated = aggregateSectorTimers(rows, { now, calendar, basis: input.basis, since });
 
-  // A leitura em cache da equipe dá número, título e o que está aberto no setor (e, daí, o que falta registrar).
-  const snapshot = await loadManagerSnapshot(requester);
-  const open = snapshot.success ? [...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter((ticket) => isOpenTicket(ticket) && selected.includes(ticket.group_id)) : [];
-  const unique = [...new Map(open.map((ticket) => [ticket.id, ticket])).values()];
-  let registered = new Set<number>();
+  // A leitura em cache da equipe dá número, título e o que está aberto no setor (e, daí, o que falta registrar: sem
+  // registro ou com registro desatualizado, abertos e encerrados nos últimos 90 dias).
+  const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
+  const all = snapshot.success ? coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()], selected, now) : [];
+  const unique = all.filter(isOpenTicket);
+  let pending = 0;
   try {
-    registered = new Set(await listRegisteredTicketIds(unique.map((ticket) => ticket.id)));
+    pending = (await pendingHistory(all)).length;
   } catch {
     console.warn("[colabora] nao leu quais chamados ja tem registro de tempo");
   }
@@ -65,7 +68,7 @@ export async function getSectorTimers(requester: Requester, input: SectorTimersI
         return { ticketId: item.ticketId, number: ticket ? String(ticket.number) : null, title: ticket?.title ?? null, step: item.step, label: item.label, seconds: item.seconds };
       }),
       open: unique.length,
-      unregistered: unique.filter((ticket) => !registered.has(ticket.id)).length,
+      unregistered: pending,
     },
   };
 }

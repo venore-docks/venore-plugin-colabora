@@ -8,7 +8,8 @@ import { loadAgentOptions } from "./own-ticket";
 import type { Requester } from "./requester";
 import { loadSchema } from "./schema";
 import type { RawHistory } from "./ticket-history";
-import { listTicketEvents, listTicketIntervals, replaceTicketIntervals, saveTicketEvents } from "./ticket-store";
+import { ticketsToSync } from "./history-coverage";
+import { listOpenIntervals, listTicketEvents, listTicketIntervals, replaceTicketIntervals, saveTicketEvents } from "./ticket-store";
 import { historyToEvents } from "./timer-events";
 import { zammadRequest } from "./zammad-client";
 
@@ -71,6 +72,57 @@ export async function syncTicketTimers(requester: Requester, ticket: ZammadExpan
     ),
   );
   return { events: inserted, recomputed: true };
+}
+
+// Dos candidatos (shared/history-coverage.ts), os que ainda não têm registro ou cujo registro ficou para trás.
+// Falha do banco sobe como exceção: quem chama decide (a tela mostra "indisponível", nunca cai).
+export async function pendingHistory<T extends ZammadExpandedTicket>(candidates: readonly T[]): Promise<T[]> {
+  const registered = await listOpenIntervals(candidates.map((ticket) => ticket.id));
+  return ticketsToSync(candidates, registered);
+}
+
+const BATCH = 4;
+
+// Registra até `max` chamados, de 4 em 4 (o Zammad leva ~0,3–0,8 s por histórico). Idempotente.
+export async function syncTicketsHistory(requester: Requester, tickets: readonly ZammadExpandedTicket[], max: number): Promise<{ synced: number; failed: number }> {
+  const run = tickets.slice(0, max);
+  let synced = 0;
+  let failed = 0;
+  for (let index = 0; index < run.length; index += BATCH) {
+    const results = await Promise.all(
+      run.slice(index, index + BATCH).map(async (ticket) => {
+        try {
+          return await syncTicketTimersById(requester, ticket);
+        } catch {
+          return false;
+        }
+      }),
+    );
+    for (const ok of results) {
+      if (ok) synced += 1;
+      else failed += 1;
+    }
+  }
+  return { synced, failed };
+}
+
+// Registro automático depois que o Início do gestor responde (v1.18.0): poucos por vez e um só por gestor ao mesmo
+// tempo, para não somar leituras ao Zammad a cada atualização da página. O que sobrar vai na próxima visita (ou no
+// botão "Atualizar registros").
+const AUTO_MAX = 12;
+const running = ((globalThis as typeof globalThis & { __colaboraHistorySync?: Set<number> }).__colaboraHistorySync ??= new Set<number>());
+
+export async function autoSyncHistory(requester: Requester, tickets: readonly ZammadExpandedTicket[]): Promise<void> {
+  const key = requester.zammadUser.id;
+  if (running.has(key) || tickets.length === 0) return;
+  running.add(key);
+  try {
+    await syncTicketsHistory(requester, tickets, AUTO_MAX);
+  } catch {
+    console.warn("[colabora] registro automatico do historico falhou");
+  } finally {
+    running.delete(key);
+  }
 }
 
 // Lê o histórico do chamado no Zammad (em nome da pessoa) e registra. Falha de leitura = erro para quem chamou decidir.

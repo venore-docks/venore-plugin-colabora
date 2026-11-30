@@ -103,6 +103,13 @@ O Colabora é a referência dessa regra.
   (`null` no evento = "não informado", herda o anterior). Painel do setor: `features/get-sector-timers` +
   `shared/sector-timers.ts` (puro) + `routes/views/sector-timers-view.tsx`. O cronômetro ao vivo da tela do chamado
   (`stage-timers.ts`) segue calculado do histórico; o painel do setor lê SÓ o que foi registrado.
+- **Início do gestor com gráficos (v1.18.0)**: regras puras em `shared/manager-insights.ts` (prazos, entraram × finalizados,
+  tempo até finalizar, gargalo por etapa, carga por estado, "Precisa de você"); o serviço é `getManagerDashboard` (junta a
+  leitura da equipe e o banco) e os gráficos são componentes cliente em `routes/views/dashboards/manager/charts/` com
+  `ChartContainer` do core (`recharts` é peer). Prazo só vale com responsável em `DEADLINE_STEPS`. Finalizado = intervalo
+  atual em Finalizado no banco; sem registro, `close_at`/`updated_at` do Zammad. A leitura da equipe é UMA (abertos +
+  encerrados); "só abertos" filtra. Registro pendente = sem registro OU estado/setor/responsável diferente do Zammad
+  (`shared/history-coverage.ts`); o handler registra até 12 com `after()` e "Atualizar registros" até 40 por clique.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.

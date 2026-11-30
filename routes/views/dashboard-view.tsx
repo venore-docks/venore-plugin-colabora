@@ -7,13 +7,14 @@ import { CustomerDashboard } from "./dashboards/customer-dashboard";
 import { ManagerDashboard } from "./dashboards/manager-dashboard";
 import { PanelSkeleton } from "./dashboards/panel-skeleton";
 import { ColaboraFrame } from "./frame";
+import type { ViewQuery } from "./query";
 
 // Início do Colabora: o dashboard do papel de quem entrou.
 //   colaborador  → dashboard do colaborador (abrir chamado em destaque, meus chamados)
 //   agente       → dashboard do agente, e o do colaborador (enxuto) abaixo
 //   gestor/admin → dashboard do gestor, e o do colaborador (enxuto) abaixo
 // Agentes e gestores também são colaboradores (têm a permissão de colaborador), então sempre podem abrir chamado.
-export async function DashboardView({ surfaceKey }: { surfaceKey: SurfaceKey }) {
+export async function DashboardView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
   const entered = await enterSurface(surface.home);
   if (!entered.ok) {
@@ -39,7 +40,7 @@ export async function DashboardView({ surfaceKey }: { surfaceKey: SurfaceKey }) 
         {viewer.isSupervisor ? (
           <>
             <Suspense fallback={<PanelSkeleton label="Gestão da equipe" />}>
-              <ManagerDashboard surfaceKey={surfaceKey} viewer={viewer} />
+              <ManagerDashboard surfaceKey={surfaceKey} viewer={viewer} query={query} />
             </Suspense>
             <Suspense fallback={<PanelSkeleton label="Meus chamados" kpis={0} rows={2} />}>
               <CustomerDashboard surfaceKey={surfaceKey} viewer={viewer} compact />

@@ -5,7 +5,8 @@ import { UNASSIGNED_OWNER_ID } from "./access-rules";
 import { teamFor } from "./directory";
 import type { Requester } from "./requester";
 import { SwrCache } from "./snapshot-cache";
-import { searchOpenTicketsByOwner, searchTicketsByOwner } from "./ticket-search";
+import { searchTicketsByOwner } from "./ticket-search";
+import { isOpenTicket } from "./ticket-state";
 import { onZammadWrite } from "./zammad-client";
 
 // A leitura mais cara do Colabora: os chamados da fila e de CADA agente da equipe do gestor (1 + N buscas no Zammad,
@@ -16,7 +17,9 @@ import { onZammadWrite } from "./zammad-client";
 //   - até 5 min depois, entrega o que tem na hora e atualiza em segundo plano;
 //   - toda escrita do plugin no Zammad (atribuir, autorizar, responder…) descarta o cache;
 //   - mudança feita direto no Zammad aparece em até esse tempo.
-// Por gestor (os grupos que ele enxerga definem o que o Zammad devolve) e por modo (só abertos, ou com encerrados).
+// Por gestor (os grupos que ele enxerga definem o que o Zammad devolve). Uma leitura só (v1.18.0): a busca já traz
+// abertos e encerrados (os 100 mais recentes de cada responsável) e o modo "só abertos" filtra essa mesma leitura. Assim
+// a aba Finalizado e o Início do gestor (que conta os finalizados) não custam buscas a mais.
 
 const MAX_MEMBERS = 40;
 const STALE_MS = 5 * 60 * 1000;
@@ -55,13 +58,12 @@ export function clearManagerSnapshots(): void {
   cache.invalidate();
 }
 
-async function fetchSnapshot(requester: Requester, includeClosed: boolean): Promise<OperationResult<ManagerSnapshotRaw>> {
+async function fetchSnapshot(requester: Requester): Promise<OperationResult<ManagerSnapshotRaw>> {
   const team = await teamFor(requester);
   const members = team.members.slice(0, MAX_MEMBERS).map((member) => ({ id: member.id, name: member.name }));
-  const byMember = includeClosed ? searchTicketsByOwner : searchOpenTicketsByOwner;
   const [unassigned, ...perMember] = await Promise.all([
     searchTicketsByOwner(requester, UNASSIGNED_OWNER_ID),
-    ...members.map((member) => byMember(requester, member.id)),
+    ...members.map((member) => searchTicketsByOwner(requester, member.id)),
   ]);
   if (!unassigned.success) return unassigned;
   return {
@@ -75,7 +77,8 @@ async function fetchSnapshot(requester: Requester, includeClosed: boolean): Prom
   };
 }
 
-export function loadManagerSnapshot(requester: Requester, options: { includeClosed?: boolean } = {}): Promise<OperationResult<ManagerSnapshotRaw>> {
-  const includeClosed = Boolean(options.includeClosed);
-  return cache.get(`${requester.zammadUser.id}:${includeClosed ? "all" : "open"}`, () => fetchSnapshot(requester, includeClosed));
+export async function loadManagerSnapshot(requester: Requester, options: { includeClosed?: boolean } = {}): Promise<OperationResult<ManagerSnapshotRaw>> {
+  const all = await cache.get(String(requester.zammadUser.id), () => fetchSnapshot(requester));
+  if (!all.success || options.includeClosed) return all;
+  return { success: true, data: { ...all.data, perMember: all.data.perMember.map((tickets) => tickets.filter(isOpenTicket)) } };
 }

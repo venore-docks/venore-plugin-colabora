@@ -17,7 +17,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // As telas de lista recebem `query` (?filtro=, ?setor=…) já normalizado (ver views/query.ts).
 function entriesFor(surfaceKey: SurfaceKey) {
   return {
-    Home: () => <DashboardView surfaceKey={surfaceKey} />,
+    Home: async ({ searchParams }: { searchParams: SearchParams }) => <DashboardView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
     Mine: async ({ searchParams }: { searchParams: SearchParams }) => <MyTicketsView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
     New: async ({ searchParams }: { searchParams: Promise<{ setor?: string }> }) => {
       const { setor } = await searchParams;
