@@ -10,6 +10,8 @@ import { TicketStateButton } from "../public/ticket-actions";
 import { AllocationControls } from "./allocation-controls";
 import { AttendanceControls } from "./attendance-controls";
 import { ChildTickets, ParentLink } from "./child-tickets";
+import { StageTimersPanel } from "./stage-timers";
+import { elapsedSince } from "../../shared/format";
 import { TicketHistory } from "./ticket-history";
 
 // Propriedades do chamado. No portal em desktop vão para a BARRA CONTEXTUAL (ticket-sidebar.tsx); no celular e
@@ -19,6 +21,7 @@ import { TicketHistory } from "./ticket-history";
 export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: TicketDetail; surfaceKey: SurfaceKey; readOnly: boolean }) {
   const agent = ticket.agent;
   const urgent = agent && isUrgentPriority(ticket.priorityLabel);
+  const overdue = !ticket.closed && ticket.deadline !== null && Date.parse(ticket.deadline.iso) < new Date().getTime();
   const people = agent
     ? [ticket.requester.name, ticket.owner ? `com ${ticket.owner.name}` : "na fila"]
     : [ticket.owner ? `Com ${ticket.owner.name}` : "Aguardando um responsável"];
@@ -33,6 +36,12 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
             <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
               <Flag className="size-3.5" aria-hidden />
               {ticket.priorityLabel}
+            </span>
+          )}
+          {/* Prazo de entrega vencido (todos veem o prazo, então todos veem o atraso). Só Finalizado encerra. */}
+          {overdue && (
+            <span className="text-xs font-medium text-destructive">
+              Prazo vencido {elapsedSince(ticket.deadline!.iso)}
             </span>
           )}
           <span>
@@ -89,6 +98,8 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
       )}
 
       {agent && !readOnly && <ChildTickets ticket={ticket} surfaceKey={surfaceKey} />}
+
+      {ticket.stageTimers && <StageTimersPanel timers={ticket.stageTimers} />}
 
       {agent && <TicketHistory ticket={ticket} />}
     </div>

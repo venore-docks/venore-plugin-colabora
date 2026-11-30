@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, CircleX, MessageSquareWarning, PlayCircle, RotateCcw, Search, Send, ThumbsUp, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleX, Hourglass, MessageSquareWarning, Pause, PlayCircle, RotateCcw, Search, Send, ThumbsUp, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -17,7 +17,7 @@ import {
   Textarea,
   cn,
 } from "@venore/plugin-sdk/ui";
-import type { CustomerActionKey, CustomerActionOption, FieldOption, StaffFlowAction, TicketStateColor } from "../../contracts/types";
+import type { CustomerActionKey, CustomerActionOption, FieldOption, FlowStepKey, StaffFlowAction, TicketStateColor } from "../../contracts/types";
 import { REASON_MAX, validateReason } from "../../shared/flow";
 import { updateNotice } from "../../shared/update-notice";
 import { agentUpdateTicketAction, customerRespondAction } from "./actions";
@@ -234,28 +234,36 @@ export function CustomerDecisionPanel({
   );
 }
 
-const STAFF_ICONS: Record<TicketStateColor, ReactElement> = {
-  warning: <Search className="size-4" />,
-  success: <CircleCheck className="size-4" />,
-  danger: <CircleX className="size-4" />,
-  primary: <PlayCircle className="size-4" />,
-  info: <PlayCircle className="size-4" />,
-  neutral: <RotateCcw className="size-4" />,
+// Ícone pelo DESTINO da ação (não pela cor: Iniciar análise e Pausar são ambos "warning" e ganhavam a mesma lupa).
+const STAFF_ICONS: Partial<Record<FlowStepKey, ReactElement>> = {
+  em_analise: <Search className="size-4" />,
+  reavaliacao: <Search className="size-4" />,
+  autorizado: <CircleCheck className="size-4" />,
+  concluido: <CircleCheck className="size-4" />,
+  nao_autorizado: <CircleX className="size-4" />,
+  em_andamento: <PlayCircle className="size-4" />,
+  em_pausa: <Pause className="size-4" />,
+  aguardando_solicitante: <Hourglass className="size-4" />,
 };
+
+// Pausar e Aguardar solicitante são exceções do atendimento: nunca são o botão cheio (o caminho esperado é avançar).
+const SIDE_STEPS: FlowStepKey[] = ["em_pausa", "aguardando_solicitante"];
 
 // Próximo passo do fluxo para a EQUIPE (Iniciar análise, Autorizar, Não autorizar, Concluir…). A 1ª ação é a
 // principal; as demais, alternativas em contorno (a equipe usa todas com frequência, por isso não viram texto).
 export function StaffFlowButtons({ ticketId, actions, disabled }: { ticketId: number; actions: StaffFlowAction[]; disabled?: boolean }) {
   if (actions.length === 0) return null;
+  const mainTarget = actions.find((action) => !SIDE_STEPS.includes(action.target))?.target;
   return (
     <div className={cn("grid gap-2 @md:flex @md:flex-wrap")}>
-      {actions.map((action, index) => (
+      {actions.map((action) => (
         <FlowButton
           key={action.stateId}
-          label={action.reason === "required" ? `${action.label}…` : action.label}
+          // "…" em tudo que abre diálogo (texto ou motivo a preencher).
+          label={action.reason === "required" || action.choice ? `${action.label}…` : action.label}
           color={action.color}
-          icon={STAFF_ICONS[action.color]}
-          emphasis={index === 0 ? "primary" : "outline"}
+          icon={STAFF_ICONS[action.target]}
+          emphasis={action.target === mainTarget ? "primary" : "outline"}
           prompt={action.prompt}
           reason={action.reason}
           confirmTitle={`${action.label} este chamado?`}

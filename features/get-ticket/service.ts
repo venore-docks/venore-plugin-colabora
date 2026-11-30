@@ -22,7 +22,7 @@ import {
   type FlowStep,
 } from "../../shared/flow";
 import type { ZammadArticle, ZammadExpandedTicket } from "../../contracts/zammad";
-import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canWorkTicket, isUnassigned, type StaffRole, type ViewerMode } from "../../shared/access-rules";
+import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket, isUnassigned, type StaffRole, type ViewerMode } from "../../shared/access-rules";
 import { ESTIMATE_FIELD, estimateLabel, estimateOptions, type EstimateOption } from "../../shared/estimate";
 import { loadSchema } from "../../shared/schema";
 import { assigneesFor } from "../../shared/directory";
@@ -33,6 +33,7 @@ import { getPeople, getPerson } from "../../shared/people";
 import { loadTicketTags } from "../../shared/ticket-tags";
 import type { Requester } from "../../shared/requester";
 import { requesterRepliedAfterAgent } from "../../shared/requester-reply";
+import { buildStageTimers } from "../../shared/stage-timers";
 import { describeState, isAwaitingYou } from "../../shared/ticket-state";
 import { priorityLabel } from "../../shared/ticket-options";
 import type { GetTicketInput, GetTicketResult } from "./types";
@@ -129,7 +130,7 @@ async function buildAgentControls(
       const state = allStates.find((candidate) => flowStepOf(candidate.name) === action.target);
       // Pausar: o diálogo pede o motivo (opções do campo `motivo_pausa` do Zammad).
       const choice = action.target === "em_pausa" && extra.pauseReasons.length > 0 ? { field: PAUSE_REASON_FIELD, options: extra.pauseReasons } : null;
-      return state ? [{ stateId: state.id, label: action.label, prompt: action.prompt, color: action.color, reason: action.reason, done: action.done, choice }] : [];
+      return state ? [{ stateId: state.id, target: action.target, label: action.label, prompt: action.prompt, color: action.color, reason: action.reason, done: action.done, choice }] : [];
     });
     flowHint = staffHintFor(step, { ...actor, hasOwner: !isUnassigned(ticket.owner_id) });
     // Filho aberto bloqueia concluir o pai (o servidor também recusa, em agent-update-ticket).
@@ -145,6 +146,7 @@ async function buildAgentControls(
     canWork: work,
     canAllocate: allocate,
     canEdit: canEditTicket(mode, role, ticket.owner_id, meId),
+    canSetPriority: canSetPriority(mode, role),
     ownerId: isUnassigned(ticket.owner_id) ? null : ticket.owner_id,
     assignees: assignees.map((person) => ({ id: person.id, name: person.name })),
     stateId: ticket.state_id,
@@ -239,6 +241,11 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     // Notas do plugin (banco do Colabora): só a equipe; banco indisponível não derruba a tela.
     mode === "agent" ? loadPluginNotes(ticket.id) : Promise.resolve([]),
   ]);
+  // Cronômetros por etapa: só a equipe (o solicitante nunca os recebe). Gestor/admin, todos; responsável, os dele.
+  const stageTimers =
+    mode === "agent" && agent && history
+      ? buildStageTimers({ history, createdAt: ticket.created_at, currentStep: state.step, closed: state.closed, now: new Date(), scope: agent.canAllocate ? "all" : "own" })
+      : null;
   const unassigned = !ticket.owner_id || ticket.owner_id === 1;
   // Quem ABRIU o chamado decide sobre a entrega, mesmo sendo da equipe (gestor/agente que abriu o próprio
   // chamado vê o chamado na visão de equipe, mas continua sendo o solicitante).
@@ -255,6 +262,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     success: true,
     data: {
       history,
+      stageTimers,
       id: ticket.id,
       number: String(ticket.number),
       title: ticket.title,

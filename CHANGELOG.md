@@ -2,6 +2,28 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.15.0
+
+### Novidades
+- **Cronômetro por etapa** no chamado (seção recolhida "Cronômetros", com a etapa em curso no resumo, contando ao vivo). Calculado do histórico do Zammad, em tempo **corrido** (horas úteis vêm com a etapa 4 do plano). Quem vê o quê:
+  - **Gestor/admin:** todas as etapas por onde o chamado passou e o total do chamado.
+  - **Responsável:** só as etapas do trabalho dele (Atribuído, Em andamento, Em pausa, Aguardando solicitante), sem total.
+  - **Solicitante:** nenhum (o servidor nem envia o dado).
+- **Prazo vencido** aparece na linha de status do chamado ("Prazo vencido há 4 d") para todos que veem o prazo; some quando o chamado é finalizado.
+
+### Governança
+- **O papel é do chamado, não da conta.** Quem abriu o chamado e não é o responsável é o **solicitante** nele, seja qual for o papel global (admin, gestor de outro setor, agente): não vê painel de equipe, só acompanha e, em Concluído, aprova, pede ajustes ou rejeita. Antes a regra dependia do acesso a grupos do Zammad e deixava o painel aparecer para um admin no próprio chamado (`supervisesGroup` removido). O gestor do setor aloca e autoriza pela Fila; se o chamado está com a pessoa, ela o atende normalmente.
+- **Prioridade só do gestor/admin** (`canSetPriority`, também no servidor: "forbidden_priority"). O responsável vê a prioridade, o tempo previsto e o prazo, mas não os altera.
+- **"Mudar estado manualmente" só do gestor/admin.** O responsável usa os botões do fluxo (as mesmas transições, já validadas no servidor).
+
+### Correções
+- **Ícones do Próximo passo** pelo destino da ação: Pausar com pausa e Aguardar solicitante com ampulheta (antes Pausar herdava a lupa de "Iniciar análise" por ter a mesma cor). Toda ação que abre diálogo leva "…".
+- **Pausar e Aguardar solicitante nunca são o botão cheio**: o caminho esperado (Concluir, Iniciar atendimento, Retomar) é o principal.
+
+### Atenção
+- A regra nova muda o gestor que abre chamado no **próprio** setor: na tela do chamado ele passa a ser solicitante. Ele segue alocando e autorizando pela Fila.
+- Os cronômetros dependem do histórico do Zammad (`ticket_history`, papel de agente); sem ele a seção some. Relógio de prazo/SLA com pausa e horas úteis continua na etapa 6 do plano.
+
 ## v1.14.0
 
 ### Novidades

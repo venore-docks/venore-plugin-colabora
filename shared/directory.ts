@@ -76,15 +76,6 @@ export async function staffRoleFor(requester: Requester): Promise<StaffRole> {
   );
 }
 
-// A pessoa responde pelo grupo (acesso de dono: full/change, pelos papéis ou pelo próprio usuário)?
-// Falha de leitura = não (falha segura: sem controles de gestor).
-export async function supervisesGroup(requester: Requester, groupId: number): Promise<boolean> {
-  const [users, roles] = await Promise.all([loadDirUsers(), loadDirRoles()]);
-  if (!users || !roles) return false;
-  const me = users.find((user) => user.id === requester.zammadUser.id);
-  return me ? managedGroupIds(me, roles).includes(groupId) : false;
-}
-
 // Quem pode receber chamados deste grupo (para o gestor alocar).
 export async function assigneesFor(groupId: number): Promise<DirUser[]> {
   const [users, roles] = await Promise.all([loadDirUsers(), loadDirRoles()]);

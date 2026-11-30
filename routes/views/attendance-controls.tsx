@@ -136,6 +136,10 @@ export function AttendanceControls({
   // Só o estado atual na lista = nada a mudar por aqui (o seletor some; fica a prioridade).
   const canChangeState = manualStates.some((option) => option.id !== controls.stateId);
   const hasNextStep = allocationFirst || hasFlow || hasQuick || Boolean(controls.flowHint);
+  // Governança (v1.15.0): prioridade e estado manual são só do gestor/admin. O responsável trabalha pelos botões do
+  // fluxo (as mesmas transições, validadas no servidor) e vê prioridade, tempo previsto e prazo sem poder mudá-los.
+  const showManualState = controls.canAllocate && controls.canEdit && canChangeState;
+  const showFields = controls.canSetPriority || controls.canSetEstimate || showManualState;
 
   return (
     <section className="@container space-y-4 rounded-lg border bg-card p-4 @md:p-5" aria-label="Atendimento">
@@ -190,10 +194,10 @@ export function AttendanceControls({
       {/* Ajustes à vista, no mesmo bloco (sem "Mais opções"): responsável (quando já tem), prioridade, tempo
           previsto (só gestor) e estado manual. Um só "Salvar alterações" para os campos. */}
       {!allocationFirst && allocation && <div className={hasNextStep || hasFlow || hasQuick ? "border-t pt-4" : undefined}>{allocation}</div>}
-      {(controls.canEdit || controls.canSetEstimate) && (
+      {showFields && (
         <div className={hasNextStep || hasFlow || hasQuick || (allocation && !allocationFirst) ? "space-y-3 border-t pt-4" : "space-y-3"}>
           <div className="grid gap-3 @md:grid-cols-2">
-            {controls.canEdit && (
+            {controls.canSetPriority && (
               <label className="space-y-1.5 text-sm">
                 <span className="text-muted-foreground">Prioridade</span>
                 <Select value={String(priorityId)} onValueChange={(value) => setPriorityId(Number(value))}>
@@ -234,7 +238,7 @@ export function AttendanceControls({
                 <Input type="datetime-local" className="h-10" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
               </label>
             )}
-            {controls.canEdit && canChangeState && (
+            {showManualState && (
               <label className="space-y-1.5 text-sm">
                 <span className="text-muted-foreground">Mudar estado manualmente</span>
                 <Select value={String(stateId)} onValueChange={(value) => setStateId(Number(value))}>

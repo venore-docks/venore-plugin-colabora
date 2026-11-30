@@ -84,6 +84,8 @@ export type CustomerActionOption = {
 // Botão de atalho da EQUIPE: muda para `stateId` (com texto público opcional/obrigatório).
 export type StaffFlowAction = {
   stateId: number;
+  // Passo de destino: decide o ícone e o peso do botão (Pausar e Aguardar solicitante nunca são o botão cheio).
+  target: FlowStepKey;
   label: string;
   prompt: string;
   color: TicketStateColor;
@@ -162,6 +164,8 @@ export type AgentControls = {
   canWork: boolean;
   canAllocate: boolean;
   canEdit: boolean;
+  // Muda a prioridade (só gestor/admin, v1.15.0) e escolhe o estado à mão (também só eles; o responsável usa os botões).
+  canSetPriority: boolean;
   ownerId: number | null;
   // Quem pode receber este chamado (agentes do grupo). Só vem com canAllocate.
   assignees: { id: number; name: string }[];
@@ -219,7 +223,15 @@ export type TicketHistoryEntry = {
   byName: string | null;
 };
 
+// Cronômetro por etapa (v1.15.0), calculado do histórico do Zammad (tempo corrido; horas úteis vêm com a etapa 4 do
+// plano). `rows`: só as etapas por onde o chamado passou. O gestor vê todas e o total; o responsável, só as etapas do
+// trabalho dele (`scope: "own"`); o solicitante, nenhuma (o campo vem null).
+export type StageTimerRow = { step: FlowStepKey; label: string; seconds: number; running: boolean };
+export type StageTimers = { scope: "all" | "own"; rows: StageTimerRow[]; total: number | null };
+
 export type TicketDetail = {
+  // Cronômetros por etapa (só na visão da equipe; null = sem histórico ou fora do fluxo da FEM).
+  stageTimers: StageTimers | null;
   // Histórico (abertura e mudanças de estado, responsável, setor, prioridade, tempo previsto). Só na visão da
   // equipe; null quando o Zammad não o entrega (visão do solicitante, falha de leitura).
   history: TicketHistoryEntry[] | null;

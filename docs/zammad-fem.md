@@ -231,8 +231,9 @@ Colabora continua vendo tudo (prévia). Testado em `group-audience.test.ts`.
   modelados; ids inventados). Trocar pelo export real do Zammad assim que possível.
 
 ### 3.6 Papéis
-Gestor = papel com `report` **ou** nome `<Setor> - Administrador` (`SECTOR_MANAGER_ROLE`). Gestor que abriu
-chamado em grupo que ele não "possui" (full/change) vê o chamado como solicitante (`supervisesGroup`).
+Gestor = papel com `report` **ou** nome `<Setor> - Administrador` (`SECTOR_MANAGER_ROLE`). O papel é DO CHAMADO
+(v1.15.0): quem abriu o chamado e não é o responsável é o solicitante nele, seja qual for o papel global (admin,
+gestor de outro setor). Não vê painel de equipe nem cronômetros; só acompanha e, em Concluído, decide.
 
 ### 3.7 Histórico do chamado (v1.9.0)
 Na visão da equipe, a seção recolhida **Histórico** lista a abertura e cada mudança de estado, responsável, setor,

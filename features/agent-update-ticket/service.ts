@@ -1,6 +1,6 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import type { ZammadExpandedTicket } from "../../contracts/zammad";
-import { UNASSIGNED_OWNER_ID, canAllocate, canEditTicket, canSetEstimate, canWorkTicket } from "../../shared/access-rules";
+import { UNASSIGNED_OWNER_ID, canAllocate, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket } from "../../shared/access-rules";
 import { composeReplyBody } from "../../shared/answers";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { loadBusinessCalendar } from "../../shared/calendar";
@@ -105,6 +105,8 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
       changed.push("state");
     }
     if (input.priorityId !== undefined && input.priorityId !== ticket.priority_id) {
+      // Prioridade é do gestor/admin (v1.15.0): o responsável vê, mas não a muda.
+      if (!canSetPriority(mode, role)) return finish(failure("forbidden_priority", "Só o gestor ou o admin muda a prioridade."));
       if (!options.data.priorities.some((candidate) => candidate.id === input.priorityId)) {
         return finish(failure("invalid_priority", "Prioridade inválida."));
       }

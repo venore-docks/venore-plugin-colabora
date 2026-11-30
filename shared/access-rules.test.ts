@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAllocate, canCommentTicket, canEditTicket, canSeeQueue, canSetEstimate, canWorkTicket, isSupervisor, isUnassigned, staffRoleOf, viewerMode, type StaffRole } from "./access-rules";
+import { canAllocate, canCommentTicket, canEditTicket, canSeeQueue, canSetEstimate, canSetPriority, canWorkTicket, isSupervisor, isUnassigned, staffRoleOf, viewerMode, type StaffRole } from "./access-rules";
 
 const base = { customerId: 10, ownerId: 20, meId: 99, role: "customer" as StaffRole, asAgent: true };
 
@@ -29,6 +29,15 @@ describe("staffRoleOf (papéis reais do Zammad da FEM)", () => {
   });
 });
 
+describe("prioridade", () => {
+  it("só o gestor/admin muda; o agente não, nem o solicitante", () => {
+    expect(canSetPriority("agent", "manager")).toBe(true);
+    expect(canSetPriority("agent", "admin")).toBe(true);
+    expect(canSetPriority("agent", "agent")).toBe(false);
+    expect(canSetPriority("customer", "manager")).toBe(false);
+  });
+});
+
 describe("comentar e tempo previsto", () => {
   it("gestor comenta nos chamados dos agentes dele; agente só no que está com ele", () => {
     expect(canCommentTicket("agent", "manager", 77, 20)).toBe(true);
@@ -46,12 +55,20 @@ describe("comentar e tempo previsto", () => {
 });
 
 describe("viewerMode", () => {
-  it("gestor que abriu chamado em OUTRO setor é só o solicitante ali", () => {
-    const own = { ...base, customerId: 30, meId: 30, role: "manager" as StaffRole };
-    expect(viewerMode({ ...own, supervisesGroup: false })).toBe("customer");
-    expect(viewerMode({ ...own, supervisesGroup: true })).toBe("agent");
-    // Se o chamado está COM ele, atende normalmente.
-    expect(viewerMode({ ...own, ownerId: 30, supervisesGroup: false })).toBe("agent");
+  it("gestor ou admin que abriu o chamado e não é o responsável é só o solicitante nele", () => {
+    for (const role of ["manager", "admin"] as StaffRole[]) {
+      const own = { ...base, customerId: 30, meId: 30, role };
+      expect(viewerMode(own)).toBe("customer");
+      expect(viewerMode({ ...own, ownerId: null })).toBe("customer");
+      expect(viewerMode({ ...own, ownerId: 1 })).toBe("customer");
+      // Se o chamado está COM ele, atende normalmente.
+      expect(viewerMode({ ...own, ownerId: 30 })).toBe("agent");
+    }
+  });
+
+  it("gestor de um chamado aberto por outra pessoa continua supervisionando", () => {
+    expect(viewerMode({ ...base, meId: 50, role: "manager" })).toBe("agent");
+    expect(viewerMode({ ...base, meId: 50, role: "admin", ownerId: 1 })).toBe("agent");
   });
 
   it("solicitante vê o próprio chamado; chamado alheio não aparece", () => {

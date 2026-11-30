@@ -84,6 +84,11 @@ O Colabora é a referência dessa regra.
   (`shared/transition.ts`) avalia a tela `edit` com o estado de destino: motivo da pausa vem do diálogo; tempo previsto
   e prazo sem valor ganham 1 dia útil (`DEFAULT_ESTIMATE`, `defaultDeadline` pelo calendário do Zammad,
   `shared/calendar.ts`); qualquer outro vira erro claro. Nunca fixar no código quais campos cada estado exige.
+- **Papel é do chamado (v1.15.0)**: `viewerMode` (`shared/access-rules.ts`) — quem abriu o chamado e não é o responsável é
+  SEMPRE solicitante nele (admin, gestor de outro setor, agente), sem painel de equipe nem cronômetro; só decide em
+  Concluído. Prioridade (`canSetPriority`), tempo previsto, prazo e "Mudar estado manualmente" são só de gestor/admin, na
+  tela E no servidor. Cronômetro por etapa: `shared/stage-timers.ts` (puro, do histórico do Zammad; gestor vê tudo,
+  responsável só `WORKER_STEPS`, solicitante nada: o dado nem sai do servidor).
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.

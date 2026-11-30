@@ -47,16 +47,16 @@ export type AccessInput = {
   role: StaffRole;
   // A superfície pede visão de agente (o app); o portal comum nunca pede.
   asAgent: boolean;
-  // O supervisor responde pelo grupo do chamado? Falso quando um gestor abriu chamado em OUTRO setor:
-  // ali ele é só o solicitante (sem controles de gestor). Ausente = sim.
-  supervisesGroup?: boolean;
 };
 
+// O papel é DO CHAMADO, não da conta (v1.15.0): quem abriu o chamado e não é o responsável é o solicitante nele,
+// seja qual for o papel global (admin, gestor de outro setor, agente). Só acompanha e, em Concluído, decide. O
+// gestor do setor aloca e autoriza pela Fila; se o chamado está COM a pessoa, ela o atende normalmente.
 export function viewerMode(input: AccessInput): ViewerMode | null {
   if (input.asAgent && isStaff(input.role)) {
-    // Supervisor vê o que o Zammad deixar; agente, só o que está com ele (a fila não é dele).
     if (input.ownerId === input.meId) return "agent";
-    if (isSupervisor(input.role) && (input.supervisesGroup ?? true)) return "agent";
+    // Supervisor vê o que o Zammad deixar; agente, só o que está com ele (a fila não é dele).
+    if (isSupervisor(input.role) && input.customerId !== input.meId) return "agent";
   }
   if (input.customerId === input.meId) return "customer";
   return null;
@@ -81,6 +81,11 @@ export function canEditTicket(mode: ViewerMode | null, role: StaffRole, ownerId:
 // e orienta os chamados dos seus agentes (e os da fila) sem precisar assumi-los.
 export function canCommentTicket(mode: ViewerMode | null, role: StaffRole, ownerId: number | null | undefined, meId: number): boolean {
   return canWorkTicket(mode, ownerId, meId) || canAllocate(mode, role);
+}
+
+// Prioridade (v1.15.0): só o gestor/admin muda. O agente vê a prioridade, mas não a rebaixa para ganhar prazo.
+export function canSetPriority(mode: ViewerMode | null, role: StaffRole): boolean {
+  return canAllocate(mode, role);
 }
 
 // Tempo previsto: só o gestor/administrador do setor define (o agente e o solicitante só veem).
