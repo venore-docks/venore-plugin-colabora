@@ -55,18 +55,29 @@ export function toBusinessCalendar(raw: ZammadCalendar, extraHolidays: readonly 
   return { timezone: raw.timezone || "America/Sao_Paulo", businessHours, holidays };
 }
 
+// O formatador é caro de criar: um por fuso (os relógios ao vivo da tela fazem esta conta a cada segundo).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timezone: string): Intl.DateTimeFormat {
+  let formatter = formatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    formatters.set(timezone, formatter);
+  }
+  return formatter;
+}
+
 // Deslocamento do fuso (em minutos, local − UTC) num instante.
 function offsetMinutes(timezone: string, instant: number): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(new Date(instant));
+  const parts = formatterFor(timezone).formatToParts(new Date(instant));
   const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
   const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
   return Math.round((asUtc - Math.floor(instant / 1000) * 1000) / 60000);
@@ -162,4 +173,15 @@ export function businessDaySeconds(calendar: BusinessCalendar): number {
 function toMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
+}
+
+// O calendário vai ao navegador (relógios ao vivo): `holidays` vira lista, porque Set não atravessa servidor→cliente.
+export type SerializedCalendar = { timezone: string; businessHours: BusinessCalendar["businessHours"]; holidays: string[] };
+
+export function serializeCalendar(calendar: BusinessCalendar): SerializedCalendar {
+  return { timezone: calendar.timezone, businessHours: calendar.businessHours, holidays: [...calendar.holidays].sort() };
+}
+
+export function deserializeCalendar(calendar: SerializedCalendar): BusinessCalendar {
+  return { timezone: calendar.timezone, businessHours: calendar.businessHours, holidays: new Set(calendar.holidays) };
 }

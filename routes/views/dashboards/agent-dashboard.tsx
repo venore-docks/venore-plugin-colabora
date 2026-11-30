@@ -60,7 +60,7 @@ export async function AgentDashboard({ surfaceKey }: DashboardProps) {
           {needsReply.length > 0 ? (
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Precisam da sua resposta</h3>
-              <AgentTicketList tickets={needsReply} hrefFor={surface.detail} now={now} label="Precisam da sua resposta" />
+              <AgentTicketList tickets={needsReply} hrefFor={surface.detail} now={now} label="Precisam da sua resposta" calendar={result.data.calendar} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Ninguém esperando resposta sua.</p>
@@ -68,13 +68,13 @@ export async function AgentDashboard({ surfaceKey }: DashboardProps) {
           {awaitingRequester.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Aguardando solicitante</h3>
-              <AgentTicketList tickets={awaitingRequester} hrefFor={surface.detail} now={now} label="Aguardando solicitante" />
+              <AgentTicketList tickets={awaitingRequester} hrefFor={surface.detail} now={now} label="Aguardando solicitante" calendar={result.data.calendar} />
             </div>
           )}
           {inProgress.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Em andamento</h3>
-              <AgentTicketList tickets={inProgress} hrefFor={surface.detail} now={now} label="Em andamento" />
+              <AgentTicketList tickets={inProgress} hrefFor={surface.detail} now={now} label="Em andamento" calendar={result.data.calendar} />
             </div>
           )}
         </div>

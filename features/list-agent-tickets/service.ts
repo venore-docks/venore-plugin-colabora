@@ -1,4 +1,4 @@
-import type { TicketSummary } from "../../contracts/types";
+import type { TicketSummary, TimeBudget } from "../../contracts/types";
 import { formatGroupName } from "../../shared/format";
 import type { ZammadExpandedTicket } from "../../contracts/zammad";
 import { UNASSIGNED_OWNER_ID, canSeeQueue, isStaff, isSupervisor } from "../../shared/access-rules";
@@ -10,6 +10,11 @@ import { priorityLabel } from "../../shared/ticket-options";
 import { searchOpenTicketsByOwner } from "../../shared/ticket-search";
 import { loadTicketTags } from "../../shared/ticket-tags";
 import { describeState, isAwaitingRequester, isCustomerWaiting } from "../../shared/ticket-state";
+import { serializeCalendar } from "../../shared/business-hours";
+import { loadBusinessCalendar } from "../../shared/calendar";
+import { estimateOptions } from "../../shared/estimate";
+import { loadSchema } from "../../shared/schema";
+import { loadTicketBudgets } from "../../shared/ticket-budgets";
 import type { ListAgentTicketsInput, ListAgentTicketsResult } from "./types";
 
 export async function listAgentTickets(requester: Requester, input: ListAgentTicketsInput): Promise<ListAgentTicketsResult> {
@@ -30,12 +35,15 @@ export async function listAgentTickets(requester: Requester, input: ListAgentTic
     ownerId = input.agentId;
   }
 
-  const found = await searchOpenTicketsByOwner(requester, ownerId);
+  const [found, calendar, schema] = await Promise.all([searchOpenTicketsByOwner(requester, ownerId), loadBusinessCalendar(), loadSchema()]);
   if (!found.success) return found;
-  return { success: true, data: { tickets: await toSummaries(requester, found.data) } };
+  // Tempo e prazo de cada chamado em atendimento (v1.19.0): uma leitura do banco para a lista toda.
+  const estimates = (schema.success ? estimateOptions(schema.data.attributes) : null) ?? [];
+  const budgets = await loadTicketBudgets(found.data, { calendar, estimates, now: new Date() });
+  return { success: true, data: { tickets: await toSummaries(requester, found.data, budgets), calendar: serializeCalendar(calendar) } };
 }
 
-async function toSummaries(requester: Requester, tickets: ZammadExpandedTicket[]): Promise<TicketSummary[]> {
+async function toSummaries(requester: Requester, tickets: ZammadExpandedTicket[], budgets: ReadonlyMap<number, TimeBudget>): Promise<TicketSummary[]> {
   const [people, tags] = await Promise.all([getPeople(tickets.map((ticket) => ticket.customer_id)), loadTicketTags(requester, tickets)]);
   return tickets.map((ticket) => {
     const state = describeState(ticket.state ?? "");
@@ -54,6 +62,7 @@ async function toSummaries(requester: Requester, tickets: ZammadExpandedTicket[]
       priorityLabel: priorityLabel(ticket.priority ?? ""),
       requesterName: people.get(ticket.customer_id)?.name ?? null,
       tags: tags.get(ticket.id) ?? [],
+      budget: budgets.get(ticket.id) ?? null,
       createdAt: ticket.created_at,
       updatedAt: ticket.updated_at,
     };

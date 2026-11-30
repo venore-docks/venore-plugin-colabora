@@ -2,6 +2,23 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.19.0
+
+### Novidades
+- **Tempo e prazo ao vivo no chamado (equipe).** Um bloco aberto acima do "Próximo passo", nas etapas de atendimento (Atribuído, Em andamento, Em pausa, Aguardando solicitante):
+  - **Tempo previsto:** barra com o tempo trabalhado em **Em andamento**, em **horas úteis** do calendário (1 dia = uma jornada), contra o previsto. Conta a cada segundo enquanto o chamado está Em andamento e dentro do expediente; pausa e espera não consomem. Amarelo a partir de 80%, vermelho acima do previsto ("passou 1h 05m do previsto").
+  - **Prazo de entrega:** quanto falta em horas úteis; amarelo com 2 dias úteis ou menos e, vencido, "prazo estourou há …" em vermelho, contando.
+  - **Em risco:** aviso quando o trabalho que falta (previsto − trabalhado) não cabe nas horas úteis até o prazo.
+  - A etapa atual e há quanto tempo, no título do bloco.
+- **Agora no setor** (Início do gestor): cada agente com o chamado Em andamento agora, há quanto tempo, a barra do previsto e o prazo, contando na tela; quem não tem nada Em andamento aparece com há quanto tempo está parado e quantos estão em pausa. O resumo diz quantos estão em atendimento e soma os prazos estourados, acima do previsto e em risco de cada um.
+- **Listas com tempo e prazo:** linhas da Fila, de "Precisa de você", da página do agente (Equipe › agente, que também ganhou o "agora" dele) e dos Atribuídos a mim / Meu atendimento mostram o prazo (vence em / estourou há), o consumo do previsto e, nas listas do agente, a etapa e há quanto tempo.
+- **Fila: ordenar por "Prazo estourando"** (`?ordem=prazo`): o que estourou há mais tempo primeiro, depois o prazo mais próximo; sem prazo no fim.
+- **Tempo real:** Início do gestor, Fila e página do agente buscam os dados de novo a cada 60 s com a aba visível (a leitura da equipe segue 20 s em cache); entre uma busca e outra, os relógios contam no navegador.
+
+### Mudanças
+- Nas listas, o consumo do previsto vem dos intervalos registrados no banco (uma leitura para a lista toda); chamado sem registro mostra só o prazo até ser registrado.
+- O formatador de fuso das horas úteis é criado uma vez por fuso (a conta roda a cada segundo nas telas).
+
 ## v1.18.1
 
 ### Mudanças

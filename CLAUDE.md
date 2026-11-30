@@ -103,6 +103,14 @@ O Colabora é a referência dessa regra.
   (`null` no evento = "não informado", herda o anterior). Painel do setor: `features/get-sector-timers` +
   `shared/sector-timers.ts` (puro) + `routes/views/sector-timers-view.tsx`. O cronômetro ao vivo da tela do chamado
   (`stage-timers.ts`) segue calculado do histórico; o painel do setor lê SÓ o que foi registrado.
+- **Tempo e prazo (v1.19.0)**: `shared/time-budget.ts` (puro, servidor e navegador). Previsto = esforço em horas úteis
+  consumido SÓ em Em andamento; prazo em horas úteis até vencer e corrido depois; "em risco" = previsto − trabalhado > horas
+  úteis até o prazo. Só nas `BUDGET_STEPS` (= `DEADLINE_STEPS`). O servidor mede até `measuredAt` (`buildTimeBudget`: no
+  chamado pelo histórico, `effortFromHistory`; nas listas pelos intervalos do banco, `shared/ticket-budgets.ts`, uma leitura
+  por lista) e a tela soma só o que passou desde então (`liveBudget`, barato a cada segundo). O calendário vai ao navegador
+  serializado (`serializeCalendar`). Telas: `routes/views/time-budget.tsx` (`TimeBudgetPanel`, `BudgetInline`, `useNow`
+  começando em `measuredAt` para a hidratação bater, `LiveRefresh` 60 s) e `dashboards/manager/now-panel.tsx` (Agora no
+  setor, também na página do agente). Fila ordena por `?ordem=prazo`.
 - **Início do gestor com gráficos (v1.18.0)**: regras puras em `shared/manager-insights.ts` (prazos, entraram × finalizados,
   tempo até finalizar, gargalo por etapa, carga por estado, "Precisa de você"); o serviço é `getManagerDashboard` (junta a
   leitura da equipe e o banco) e os gráficos são componentes cliente em `routes/views/dashboards/manager/charts/` com

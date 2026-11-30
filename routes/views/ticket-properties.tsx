@@ -11,6 +11,7 @@ import { AllocationControls } from "./allocation-controls";
 import { AttendanceControls } from "./attendance-controls";
 import { ChildTickets, ParentLink } from "./child-tickets";
 import { StageTimersPanel } from "./stage-timers";
+import { TimeBudgetPanel } from "./time-budget";
 import { elapsedSince } from "../../shared/format";
 import { TicketHistory } from "./ticket-history";
 
@@ -85,6 +86,9 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
           readOnly={readOnly}
         />
       )}
+
+      {/* Tempo e prazo ao vivo (v1.19.0): aberto, logo acima do Próximo passo. Só a equipe recebe. */}
+      {ticket.timeBudget && ticket.timeCalendar && <TimeBudgetPanel budget={ticket.timeBudget} calendar={ticket.timeCalendar} />}
 
       {agent && (
         <AttendanceControls

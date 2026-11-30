@@ -91,7 +91,7 @@ export async function AssignedView({ surfaceKey, query }: { surfaceKey: SurfaceK
               <p className="text-sm text-muted-foreground">Nada por aqui neste filtro.</p>
             </div>
           ) : (
-            <AgentTicketList tickets={shown} hrefFor={surface.detail} now={now} label="Chamados atribuídos a você" />
+            <AgentTicketList tickets={shown} hrefFor={surface.detail} now={now} label="Chamados atribuídos a você" calendar={result.success ? result.data.calendar : undefined} />
           )}
         </div>
       )}

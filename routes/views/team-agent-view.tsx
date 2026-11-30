@@ -8,6 +8,9 @@ import { enterSurface } from "./context";
 import { LevelPill, LoadBar } from "./dashboards/manager/load-bar";
 import { ColaboraFrame } from "./frame";
 import { loadLevel, maxOpen } from "../../shared/manager-stats";
+import type { NowMember } from "../../features/get-manager-dashboard/types";
+import { NowPanel } from "./dashboards/manager/now-panel";
+import { LiveRefresh } from "./time-budget";
 
 // Equipe > um agente: resumo da carga dele e os chamados em aberto atribuídos a ele (só gestor/admin).
 export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: SurfaceKey; agentId: number }) {
@@ -35,10 +38,26 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
   const sectors = (member?.groupIds ?? []).map((id) => overview?.groups.find((group) => group.id === id)?.name).filter((name): name is string => Boolean(name));
   const level = member && overview ? loadLevel(member.open, overview.members) : "normal";
   const max = overview ? maxOpen(overview.members) : 1;
+  // Agora (v1.19.0): o chamado Em andamento desta pessoa e os sinais dos demais, com os relógios contando na tela.
+  const list = tickets.success ? tickets.data.tickets : [];
+  const working = list
+    .filter((ticket) => ticket.budget?.step === "em_andamento")
+    .sort((a, b) => (b.budget?.stepSince ?? b.updatedAt).localeCompare(a.budget?.stepSince ?? a.updatedAt))[0];
+  const nowMember: NowMember = {
+    id: agentId,
+    name: member?.name ?? "",
+    current: working?.budget ? { id: working.id, title: working.title, budget: working.budget } : null,
+    others: list.flatMap((ticket) => (ticket.id === working?.id || !ticket.budget ? [] : [ticket.budget])),
+    open: list.length,
+    paused: list.filter((ticket) => ticket.budget?.step === "em_pausa").length,
+    idleSince: null,
+  };
+  const measuredAt = list.find((ticket) => ticket.budget)?.budget?.measuredAt;
 
   return (
     <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="team" title={member?.name ?? "Chamados do agente"} subtitle="Equipe" backHref={surface.team}>
       <div className="space-y-6">
+        <LiveRefresh />
         {member && (
           // Regra de design: o resumo numa frase + a barra de carga, sem cartão nem tiles.
           <section className="space-y-2" aria-label="Resumo do agente">
@@ -54,6 +73,17 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
           </section>
         )}
 
+        {tickets.success && measuredAt && (
+          <NowPanel
+            members={[nowMember]}
+            calendar={tickets.data.calendar}
+            measuredAt={measuredAt}
+            agentHref={{}}
+            ticketHref={nowMember.current ? { [nowMember.current.id]: surface.detail(nowMember.current.id) } : {}}
+            compact
+          />
+        )}
+
         {!tickets.success ? (
           <BlockedNotice title="Equipe" message={tickets.error.message} />
         ) : tickets.data.tickets.length === 0 ? (
@@ -67,9 +97,10 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
               waiting
               waitingLabel="Aguardando resposta"
               showRequester
+              calendar={tickets.data.calendar}
             />
-            <TicketGroup title="Aguardando solicitante" tickets={tickets.data.tickets.filter((t) => t.awaitingRequester && !t.awaitingYou)} hrefFor={surface.detail} showRequester />
-            <TicketGroup title="Em andamento" tickets={tickets.data.tickets.filter((t) => !t.awaitingYou && !t.awaitingRequester)} hrefFor={surface.detail} showRequester />
+            <TicketGroup title="Aguardando solicitante" tickets={tickets.data.tickets.filter((t) => t.awaitingRequester && !t.awaitingYou)} hrefFor={surface.detail} showRequester calendar={tickets.data.calendar} />
+            <TicketGroup title="Em andamento" tickets={tickets.data.tickets.filter((t) => !t.awaitingYou && !t.awaitingRequester)} hrefFor={surface.detail} showRequester calendar={tickets.data.calendar} />
           </div>
         )}
       </div>

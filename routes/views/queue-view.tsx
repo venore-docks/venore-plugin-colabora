@@ -11,6 +11,7 @@ import { normalizeSelection, parseArea, selectedGroupIds } from "../../shared/se
 import { SectorFilter } from "./sector-filter";
 import { sectorFilterLinks } from "./sector-filter-links";
 import { FLOW_BADGE, FLOW_EDGE } from "../public/palette";
+import { LiveRefresh } from "./time-budget";
 import { surfaceFor, type SurfaceKey, type Surface } from "../../shared/routes";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
 import { enterSurface } from "./context";
@@ -35,6 +36,7 @@ const PENDING_BUCKETS: QueueBucket[] = ["novo", "analise", "reavaliacao", "autor
 const SORTS: { key: QueueSort; label: string }[] = [
   { key: "idade", label: "Mais antigos" },
   { key: "prioridade", label: "Prioridade" },
+  { key: "prazo", label: "Prazo estourando" },
 ];
 
 // Filtro secundário (setor), mais discreto que as abas de etapa.
@@ -135,6 +137,7 @@ function OpenOverview({
                   options={allocation.byGroup[ticket.groupId] ?? []}
                   suggestedId={allocation.suggestedByGroup[ticket.groupId] ?? null}
                   flowStateIds={flowStateIds}
+                  calendar={data.calendar}
                 />
               ))}
             </ul>
@@ -205,6 +208,8 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
       subtitle="Os pedidos dos seus setores, por etapa: analise, autorize e atribua a um agente."
       counts={result.success ? { queue: pendingDecisions(result.data.counts) } : undefined}
     >
+      {/* Tempo real (v1.19.0): os relógios contam na tela; os dados voltam a cada 60 s com a aba visível. */}
+      <LiveRefresh />
       {!result.success ? (
         <BlockedNotice title="Fila" message={result.error.message} />
       ) : (
@@ -342,6 +347,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                         options={result.data.allocation.byGroup[ticket.groupId] ?? []}
                         suggestedId={result.data.allocation.suggestedByGroup[ticket.groupId] ?? null}
                         flowStateIds={result.data.flowStateIds}
+                        calendar={result.data.calendar}
                       />
                     ))}
                   </ul>

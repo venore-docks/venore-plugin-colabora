@@ -8,5 +8,5 @@ export async function getAgentDashboard(requester: Requester, now: Date = new Da
   const assigned = await listAgentTickets(requester, { kind: "assigned" });
   if (!assigned.success) return assigned;
   const tickets = assigned.data.tickets;
-  return { success: true, data: { stats: computeAgentStats(tickets, now), ...splitForDashboard(tickets, 5) } };
+  return { success: true, data: { stats: computeAgentStats(tickets, now), ...splitForDashboard(tickets, 5), calendar: assigned.data.calendar } };
 }

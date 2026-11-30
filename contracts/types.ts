@@ -1,6 +1,7 @@
 // Tipos que a interface usa. Nada aqui depende de servidor: o wizard (cliente) importa daqui.
 
 import type { ZammadAttribute, ZammadWorkflow } from "./zammad";
+import type { SerializedCalendar } from "../shared/business-hours";
 
 export type FieldType = "select" | "multiselect" | "boolean" | "date" | "datetime" | "text" | "email" | "textarea" | "integer";
 export type FieldOption = { value: string; label: string };
@@ -115,6 +116,8 @@ export type TicketSummary = {
   requesterName: string | null;
   // Tags do Zammad (só nas listas da equipe; ausente nas do solicitante).
   tags?: string[];
+  // Tempo e prazo (só nas listas da equipe, nas etapas de atendimento; v1.19.0).
+  budget?: TimeBudget | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -229,7 +232,28 @@ export type TicketHistoryEntry = {
 export type StageTimerRow = { step: FlowStepKey; label: string; seconds: number; running: boolean };
 export type StageTimers = { scope: "all" | "own"; rows: StageTimerRow[]; total: number | null };
 
+// Tempo e prazo (v1.19.0): o consumo do tempo previsto (só Em andamento conta, em horas úteis) e o prazo de entrega,
+// medidos no servidor em `measuredAt`; a tela continua a conta ao vivo (shared/time-budget.ts, `liveBudget`).
+export type TimeBudget = {
+  measuredAt: string;
+  step: FlowStepKey;
+  // Início da etapa atual (null = desconhecido, ex.: chamado ainda sem registro no banco).
+  stepSince: string | null;
+  // Tempo previsto em segundos úteis e o rótulo do Zammad (null = não definido ou chave fora do padrão).
+  estimateS: number | null;
+  estimateLabel: string | null;
+  // Segundos úteis em Em andamento até `measuredAt` (null = sem registro: o consumo não é conhecido).
+  usedS: number | null;
+  // Prazo de entrega (ISO) e os segundos úteis que faltavam em `measuredAt` (0 = já venceu).
+  deadline: string | null;
+  deadlineLeftS: number | null;
+};
+
 export type TicketDetail = {
+  // Tempo e prazo (só a equipe; null fora das etapas de atendimento: Atribuído, Em andamento, Em pausa, Aguardando).
+  timeBudget: TimeBudget | null;
+  // Calendário de atendimento para os relógios ao vivo (só junto de `timeBudget`).
+  timeCalendar: SerializedCalendar | null;
   // Cronômetros por etapa (só na visão da equipe; null = sem histórico ou fora do fluxo da FEM).
   stageTimers: StageTimers | null;
   // Histórico (abertura e mudanças de estado, responsável, setor, prioridade, tempo previsto). Só na visão da

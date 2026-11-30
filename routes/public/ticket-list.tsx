@@ -3,6 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import type { TicketSummary } from "../../index";
 import { AwaitingBadge, LIST_CLASS, ROW_LINK_CLASS, StateBadge, formatDateTime } from "./shared";
+import type { SerializedCalendar } from "../../shared/business-hours";
+import { BudgetInline } from "../views/time-budget";
 
 // Lista de chamados, igual no portal e no app. Cada linha abre a conversa na MESMA superfície
 // (`hrefFor`); o Zammad não aparece. Regra de design: um cartão com divisórias, título + setor · data, selo
@@ -15,6 +17,7 @@ export function TicketGroup({
   muted = false,
   showRequester = false,
   waitingLabel,
+  calendar,
 }: {
   title: string;
   tickets: TicketSummary[];
@@ -24,6 +27,8 @@ export function TicketGroup({
   showRequester?: boolean;
   /** Texto do selo de espera quando quem espera não é quem está olhando (ex.: gestor vendo um agente). */
   waitingLabel?: string;
+  /** Calendário de atendimento: com ele, as linhas da equipe mostram etapa, prazo e previsto ao vivo (v1.19.0). */
+  calendar?: SerializedCalendar;
 }) {
   if (tickets.length === 0) return null;
   return (
@@ -42,6 +47,11 @@ export function TicketGroup({
                   {ticket.group}
                   {showRequester && ticket.requesterName ? ` · ${ticket.requesterName}` : ""} · {formatDateTime(ticket.updatedAt)}
                 </span>
+                {ticket.budget && calendar && (
+                  <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground">
+                    <BudgetInline budget={ticket.budget} calendar={calendar} withStep />
+                  </span>
+                )}
                 {/* Aguardando solicitante: a pergunta da equipe, para a pessoa saber o que responder sem abrir. */}
                 {waiting && ticket.question && <span className="line-clamp-2 text-xs text-foreground/80">“{ticket.question}”</span>}
               </span>

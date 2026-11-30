@@ -1,5 +1,6 @@
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { FlowStepKey, TicketStateColor } from "../../contracts/types";
+import type { FlowStepKey, TicketStateColor, TimeBudget } from "../../contracts/types";
+import type { SerializedCalendar } from "../../shared/business-hours";
 import type { ZammadExpandedTicket } from "../../contracts/zammad";
 import type { AttentionReason, DeadlineBucket, DeadlineSummary, FlowSeries, Period, StageBar, StageLoads } from "../../shared/manager-insights";
 import type { ManagerKpis, QueueSort, SectorChip } from "../../shared/manager-stats";
@@ -36,6 +37,21 @@ export type QueueRow = {
   // Prazo de entrega (ISO) e tempo previsto (rótulo do Zammad); null = não definido.
   deadline: string | null;
   estimateLabel: string | null;
+  // Tempo e prazo ao vivo (v1.19.0): só nas etapas de atendimento e nas linhas que vão para a tela.
+  budget: TimeBudget | null;
+};
+
+// "Agora no setor" (v1.19.0): o que cada agente está fazendo agora. `current` = o chamado Em andamento (um por agente;
+// havendo mais, o iniciado por último); `others` = tempo e prazo dos demais chamados dele nas etapas de atendimento
+// (para contar estourados, acima do previsto e em risco). `idleSince` = quando saiu do último Em andamento (registro).
+export type NowMember = {
+  id: number;
+  name: string;
+  current: { id: number; title: string; budget: TimeBudget } | null;
+  others: TimeBudget[];
+  open: number;
+  paused: number;
+  idleSince: string | null;
 };
 
 // Opções de alocação por setor (grupo do Zammad), sem repetir por chamado.
@@ -68,6 +84,10 @@ export type ManagerDashboardData = {
   flowStateIds: Partial<Record<FlowStepKey, number>>;
   // Histórico do banco: disponível e quantos chamados ainda estão sem registro ou com registro desatualizado.
   history: { available: boolean; pending: number };
+  now: NowMember[];
+  // Calendário de atendimento e o instante da leitura, para os relógios ao vivo.
+  calendar: SerializedCalendar;
+  measuredAt: string;
 };
 
 // O resultado e, à parte, os chamados com histórico pendente (o handler os registra depois de responder).
@@ -93,6 +113,7 @@ export type QueueBoardData = {
   uncounted: QueueBucket[];
   // Id de cada estado do fluxo no Zammad (para os botões Autorizar, Não autorizar, Em análise).
   flowStateIds: Partial<Record<FlowStepKey, number>>;
+  calendar: SerializedCalendar;
 };
 
 // Carga por agente (para a sugestão no detalhe do chamado).

@@ -1,7 +1,7 @@
 import { toTicketHistory, type RawHistory } from "../../shared/ticket-history";
 import { formatGroupName } from "../../shared/format";
 import { zammadRequest } from "../../shared/zammad-client";
-import type { AgentControls, CustomerActionOption, FieldOption, LinkedTicket, StaffFlowAction, TicketAttachmentInfo, TicketHistoryEntry, TicketMessage } from "../../contracts/types";
+import type { AgentControls, CustomerActionOption, FieldOption, LinkedTicket, StaffFlowAction, TicketAttachmentInfo, TicketHistoryEntry, TicketMessage, TimeBudget } from "../../contracts/types";
 import { DEADLINE_FIELD, deadlineToLocal } from "../../shared/deadline";
 import { listPluginNotes } from "../../shared/ticket-store";
 import { flattenOptions } from "../../shared/workflow";
@@ -34,6 +34,9 @@ import { loadTicketTags } from "../../shared/ticket-tags";
 import type { Requester } from "../../shared/requester";
 import { requesterRepliedAfterAgent } from "../../shared/requester-reply";
 import { buildStageTimers } from "../../shared/stage-timers";
+import { buildTimeBudget, effortFromHistory } from "../../shared/time-budget";
+import { loadBusinessCalendar } from "../../shared/calendar";
+import { serializeCalendar, type SerializedCalendar } from "../../shared/business-hours";
 import { syncTicketTimers } from "../../shared/timer-sync";
 import { describeState, isAwaitingYou } from "../../shared/ticket-state";
 import { priorityLabel } from "../../shared/ticket-options";
@@ -247,6 +250,24 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     mode === "agent" && agent && history
       ? buildStageTimers({ history, createdAt: ticket.created_at, currentStep: state.step, closed: state.closed, now: new Date(), scope: agent.canAllocate ? "all" : "own" })
       : null;
+  // Tempo e prazo (v1.19.0): só a equipe, nas etapas de atendimento. O consumo do previsto vem do histórico (só Em
+  // andamento, horas úteis); sem histórico, o prazo continua valendo e o consumo fica desconhecido.
+  let timeBudget: TimeBudget | null = null;
+  let timeCalendar: SerializedCalendar | null = null;
+  if (mode === "agent" && agent && !state.closed) {
+    const calendar = await loadBusinessCalendar();
+    const now = new Date();
+    timeBudget = buildTimeBudget({
+      step: state.step,
+      estimateKey: estimateValue,
+      estimateLabel: estimate?.label ?? null,
+      deadline: deadline?.iso ?? null,
+      effort: history ? effortFromHistory({ history, createdAt: ticket.created_at, currentStep: state.step, now, calendar }) : null,
+      now,
+      calendar,
+    });
+    if (timeBudget) timeCalendar = serializeCalendar(calendar);
+  }
   const unassigned = !ticket.owner_id || ticket.owner_id === 1;
   // Quem ABRIU o chamado decide sobre a entrega, mesmo sendo da equipe (gestor/agente que abriu o próprio
   // chamado vê o chamado na visão de equipe, mas continua sendo o solicitante).
@@ -264,6 +285,8 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     data: {
       history,
       stageTimers,
+      timeBudget,
+      timeCalendar,
       id: ticket.id,
       number: String(ticket.number),
       title: ticket.title,

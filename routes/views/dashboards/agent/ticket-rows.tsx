@@ -5,11 +5,14 @@ import type { TicketSummary } from "../../../../contracts/types";
 import { isStale, isUrgentPriority, waitingLabel } from "../../../../shared/agent-stats";
 import { LIST_CLASS, ROW_LINK_CLASS, StateBadge } from "../../../public/shared";
 import { TagInline } from "../../../public/tag-chips";
+import type { SerializedCalendar } from "../../../../shared/business-hours";
+import { BudgetInline } from "../../time-budget";
 
 // Linha de chamado do agente (regra de design: um sinal por item). Título (com bandeira se urgente) e
 // solicitante · setor · tempo (+ tags discretas); o tempo só ganha cor quando passou do prazo de retorno. Número fica no
 // detalhe. Usada no dashboard e em "Atribuídos a mim".
-export function AgentTicketRow({ ticket, href, now }: { ticket: TicketSummary; href: string; now: Date }) {
+// `calendar` (v1.19.0): com ele, a linha mostra a etapa atual e há quanto tempo, o prazo e o consumo do previsto, ao vivo.
+export function AgentTicketRow({ ticket, href, now, calendar }: { ticket: TicketSummary; href: string; now: Date; calendar?: SerializedCalendar }) {
   const urgent = isUrgentPriority(ticket.priorityLabel);
   const stale = isStale(ticket, now);
   return (
@@ -28,6 +31,7 @@ export function AgentTicketRow({ ticket, href, now }: { ticket: TicketSummary; h
                 {ticket.awaitingYou ? `esperando ${waitingLabel(ticket.updatedAt, now)}` : `atualizado ${waitingLabel(ticket.updatedAt, now)}`}
               </span>
             </span>
+            {ticket.budget && calendar && <BudgetInline budget={ticket.budget} calendar={calendar} withStep />}
             {(ticket.tags?.length ?? 0) > 0 && <span aria-hidden>·</span>}
             <TagInline tags={ticket.tags} stateLabel={ticket.stateLabel} />
           </span>
@@ -41,11 +45,23 @@ export function AgentTicketRow({ ticket, href, now }: { ticket: TicketSummary; h
   );
 }
 
-export function AgentTicketList({ tickets, hrefFor, now, label }: { tickets: TicketSummary[]; hrefFor: (ticketId: number) => string; now: Date; label: string }) {
+export function AgentTicketList({
+  tickets,
+  hrefFor,
+  now,
+  label,
+  calendar,
+}: {
+  tickets: TicketSummary[];
+  hrefFor: (ticketId: number) => string;
+  now: Date;
+  label: string;
+  calendar?: SerializedCalendar;
+}) {
   return (
     <ul className={LIST_CLASS} aria-label={label}>
       {tickets.map((ticket) => (
-        <AgentTicketRow key={ticket.id} ticket={ticket} href={hrefFor(ticket.id)} now={now} />
+        <AgentTicketRow key={ticket.id} ticket={ticket} href={hrefFor(ticket.id)} now={now} calendar={calendar} />
       ))}
     </ul>
   );

@@ -18,6 +18,8 @@ import { FlowChart } from "./manager/charts/flow-chart";
 import { LoadChart } from "./manager/charts/load-chart";
 import { StageChart } from "./manager/charts/stage-chart";
 import { QueueRow } from "./manager/queue-row";
+import { NowPanel } from "./manager/now-panel";
+import { LiveRefresh } from "../time-budget";
 import type { DashboardProps } from "./types";
 
 const MAX_AGENT_ROWS = 8;
@@ -149,6 +151,16 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
           ))}
         </nav>
       </div>
+
+      {/* Tempo real (v1.19.0): o que cada agente faz agora; os relógios contam na tela e os dados voltam a cada 60 s. */}
+      <LiveRefresh />
+      <NowPanel
+        members={data.now}
+        calendar={data.calendar}
+        measuredAt={data.measuredAt}
+        agentHref={Object.fromEntries(data.now.map((member) => [member.id, surface.teamAgent(member.id)]))}
+        ticketHref={Object.fromEntries(data.now.flatMap((member) => (member.current ? [[member.current.id, surface.detail(member.current.id)]] : [])))}
+      />
 
       <div className="grid grid-cols-1 divide-y overflow-hidden rounded-lg border bg-card lg:grid-cols-4 lg:divide-x lg:divide-y-0">
         <Stat
@@ -310,6 +322,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
                 suggestedId={data.allocation.suggestedByGroup[ticket.groupId] ?? null}
                 flowStateIds={data.flowStateIds}
                 signal={REASON_SIGNAL[ticket.reason](ticket)}
+                calendar={data.calendar}
               />
             ))}
           </ul>

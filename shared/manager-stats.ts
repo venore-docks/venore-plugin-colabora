@@ -96,18 +96,31 @@ export function summarizeManager(queue: KpiTicket[], assigned: KpiTicket[], now:
   };
 }
 
-export type QueueSort = "idade" | "prioridade";
+export type QueueSort = "idade" | "prioridade" | "prazo";
 
 export function parseQueueSort(value: string | undefined): QueueSort {
-  return value === "prioridade" ? "prioridade" : "idade";
+  return value === "prioridade" || value === "prazo" ? value : "idade";
 }
 
-export type SortableQueueItem = { id: number; ageMs: number; priorityId: number };
+export type SortableQueueItem = { id: number; ageMs: number; priorityId: number; deadline?: string | null };
 
 // idade: o mais antigo primeiro. prioridade: maior prioridade primeiro (id maior = mais urgente no Zammad), e
-// dentro dela o mais antigo.
+// dentro dela o mais antigo. prazo (v1.19.0): o prazo mais cedo primeiro, então o que já estourou (há mais tempo) vem
+// no topo; sem prazo no fim, do mais antigo ao mais novo.
 export function sortQueue<T extends SortableQueueItem>(items: T[], by: QueueSort): T[] {
-  return [...items].sort((a, b) => (by === "prioridade" ? b.priorityId - a.priorityId || b.ageMs - a.ageMs : b.ageMs - a.ageMs) || a.id - b.id);
+  const due = (item: T) => {
+    const at = item.deadline ? Date.parse(item.deadline) : Number.NaN;
+    return Number.isNaN(at) ? Number.POSITIVE_INFINITY : at;
+  };
+  const compare = (a: T, b: T): number => {
+    if (by === "prioridade") return b.priorityId - a.priorityId || b.ageMs - a.ageMs;
+    if (by === "prazo") {
+      const [x, y] = [due(a), due(b)];
+      if (x !== y) return x === Number.POSITIVE_INFINITY ? 1 : y === Number.POSITIVE_INFINITY ? -1 : x - y;
+    }
+    return b.ageMs - a.ageMs;
+  };
+  return [...items].sort((a, b) => compare(a, b) || a.id - b.id);
 }
 
 // ?setor=<id do grupo>: número válido ou undefined.

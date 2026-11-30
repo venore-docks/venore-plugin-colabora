@@ -1,6 +1,7 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import { formatGroupName } from "../../shared/format";
 import type { ZammadExpandedTicket } from "../../contracts/zammad";
+import type { TimeBudget } from "../../contracts/types";
 import { isUnassigned } from "../../shared/access-rules";
 import { DEADLINE_FIELD } from "../../shared/deadline";
 import { ESTIMATE_FIELD, estimateLabel, estimateOptions, type EstimateOption } from "../../shared/estimate";
@@ -14,7 +15,8 @@ import { loadManagerSnapshot } from "../../shared/manager-snapshot";
 import { isUrgentPriority, pickLeastLoaded, sectorChips, sortQueue, summarizeManager, ageMs, type KpiTicket, type SectorChip } from "../../shared/manager-stats";
 import { attentionItems, deadlineBucketOf, deadlineSummary, DEFAULT_PERIOD, flowSeries, leadTimeSeconds, stageBars, stageLoads, type AttentionReason } from "../../shared/manager-insights";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { businessDaySeconds } from "../../shared/business-hours";
+import { businessDaySeconds, serializeCalendar } from "../../shared/business-hours";
+import { loadTicketBudgets } from "../../shared/ticket-budgets";
 import { coverageCandidates } from "../../shared/history-coverage";
 import { buildSectorTree, normalizeSelection, selectedGroupIds } from "../../shared/sector-tree";
 import { aggregateSectorTimers } from "../../shared/sector-timers";
@@ -29,6 +31,7 @@ import type {
   AllocationOptions,
   AssigneeOption,
   ManagerDashboardInput,
+  NowMember,
   ManagerDashboardOutcomeResult,
   GetQueueBoardInput,
   GetQueueBoardResult,
@@ -111,6 +114,7 @@ function toRow(ticket: ZammadExpandedTicket, now: number, ownerNames: Map<number
   return {
     deadline: deadlineInstant && !Number.isNaN(deadlineInstant.getTime()) ? deadlineInstant.toISOString() : null,
     estimateLabel: estimateLabel(estimates, raw[ESTIMATE_FIELD]),
+    budget: null,
     id: ticket.id,
     number: String(ticket.number),
     title: ticket.title,
@@ -317,9 +321,13 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
     return row ? [row] : [];
   });
   const loadMap = loadsOf({ now: nowMs, members: raw.data.members, queue: [], unassignedClosed: [], perMember: raw.data.perMember.map((list) => list.filter(isOpenTicket)) });
+  // Tempo e prazo: uma leitura do banco para os chamados da equipe em atendimento (Agora no setor) e os da lista.
+  const budgetSource = new Map([...assigned, ...top.flatMap((item) => byId.get(item.id) ?? [])].map((ticket) => [ticket.id, ticket]));
+  const budgets = await loadTicketBudgets([...budgetSource.values()], { calendar, estimates, now });
   const [completed, allocation] = await Promise.all([completeRows(requester, bare, byId), allocationFor(bare, loadMap)]);
   const reasons = new Map(top.map((item) => [item.id, item]));
-  const items = completed.map((row) => ({ ...row, reason: reasons.get(row.id)?.reason ?? "decisao", waitMs: reasons.get(row.id)?.waitMs ?? 0 }));
+  const items = completed.map((row) => ({ ...row, budget: budgets.get(row.id) ?? null, reason: reasons.get(row.id)?.reason ?? "decisao", waitMs: reasons.get(row.id)?.waitMs ?? 0 }));
+  const nowMembers = nowInSector(members, perMemberOpen, budgets, rows);
 
   // O que falta registrar (o handler registra depois de responder; a tela mostra quantos faltam).
   let pendingTickets: ZammadExpandedTicket[] = [];
@@ -346,6 +354,9 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
         allocation,
         flowStateIds: flowStateIdsOf(options),
         history: { available, pending: pendingTickets.length },
+        now: nowMembers,
+        calendar: serializeCalendar(calendar),
+        measuredAt: now.toISOString(),
       },
       pendingTickets,
     },
@@ -365,7 +376,7 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
   const bucket = input.bucket ?? OPEN_TAB;
   const sort = input.sort ?? "idade";
   const includeClosed = bucket === "finalizado";
-  const [snapshot, options] = await Promise.all([loadSnapshot(requester, { includeClosed }), loadAgentOptions()]);
+  const [snapshot, options, calendar] = await Promise.all([loadSnapshot(requester, { includeClosed }), loadAgentOptions(), loadBusinessCalendar()]);
   if (!snapshot.success) return snapshot;
   const { now, queue, unassignedClosed, perMember, members } = snapshot.data;
 
@@ -400,7 +411,6 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
     }
     // Faixa de prazo (dos gráficos do Início): só os chamados em atendimento naquela faixa.
     if (input.deadline !== undefined) {
-      const calendar = await loadBusinessCalendar();
       const at = new Date(now);
       pool = pool.filter((row) => deadlineBucketOf(row, at, calendar) === input.deadline);
       filteredCounts = countBuckets(pool);
@@ -417,11 +427,61 @@ export async function getQueueBoard(requester: Requester, input: GetQueueBoardIn
   }
 
   const withTags = bucket !== OPEN_TAB && bucket !== "finalizado";
-  const [items, allocation] = await Promise.all([completeRows(requester, shown, byId, withTags), allocationFor(shown, loads)]);
+  const [completed, allocation, budgets] = await Promise.all([
+    completeRows(requester, shown, byId, withTags),
+    allocationFor(shown, loads),
+    bucket === "finalizado" ? Promise.resolve(new Map<number, TimeBudget>()) : loadTicketBudgets(shown.flatMap((row) => byId.get(row.id) ?? []), { calendar, estimates, now: new Date(now) }),
+  ]);
+  const items = completed.map((row) => ({ ...row, budget: budgets.get(row.id) ?? null }));
   return {
     success: true,
-    data: { bucket, items, sectors, sectorTree: treeOf(sectors), allocation, counts, filteredCounts, uncounted, flowStateIds: flowStateIdsOf(options) },
+    data: {
+      bucket,
+      items,
+      sectors,
+      sectorTree: treeOf(sectors),
+      allocation,
+      counts,
+      filteredCounts,
+      uncounted,
+      flowStateIds: flowStateIdsOf(options),
+      calendar: serializeCalendar(calendar),
+    },
   };
+}
+
+// Agora no setor (v1.19.0): por agente, o chamado Em andamento (o iniciado por último, se houver mais de um), o tempo e
+// prazo dos demais e, para quem não tem nada Em andamento, quando saiu do último (intervalos registrados).
+function nowInSector(
+  members: readonly { id: number; name: string }[],
+  perMember: readonly (readonly ZammadExpandedTicket[])[],
+  budgets: ReadonlyMap<number, TimeBudget>,
+  intervals: readonly TicketIntervalRow[],
+): NowMember[] {
+  return members.map((member, index) => {
+    const tickets = perMember[index] ?? [];
+    const startOf = (ticket: ZammadExpandedTicket) => budgets.get(ticket.id)?.stepSince ?? ticket.updated_at;
+    const working = tickets.filter((ticket) => flowStepOf(ticket.state) === "em_andamento").sort((a, b) => startOf(b).localeCompare(startOf(a)));
+    const currentTicket = working[0];
+    const currentBudget = currentTicket ? budgets.get(currentTicket.id) : undefined;
+    let idleSince: string | null = null;
+    if (!currentTicket) {
+      for (const row of intervals) {
+        if (row.agentId !== member.id || row.endedAt === null || flowStepOf(row.stateName) !== "em_andamento") continue;
+        const ended = row.endedAt.toISOString();
+        if (idleSince === null || ended > idleSince) idleSince = ended;
+      }
+    }
+    return {
+      id: member.id,
+      name: member.name,
+      current: currentTicket && currentBudget ? { id: currentTicket.id, title: currentTicket.title, budget: currentBudget } : null,
+      others: tickets.flatMap((ticket) => (ticket.id === currentTicket?.id ? [] : (budgets.get(ticket.id) ?? []))),
+      open: tickets.length,
+      paused: tickets.filter((ticket) => flowStepOf(ticket.state) === "em_pausa").length,
+      idleSince,
+    };
+  });
 }
 
 // O Zammad tem os estados do fluxo da FEM (não é um Zammad genérico).

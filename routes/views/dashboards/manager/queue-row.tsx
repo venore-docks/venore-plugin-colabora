@@ -7,6 +7,8 @@ import { ageTone } from "../../../../shared/manager-stats";
 import type { FlowStepKey } from "../../../../contracts/types";
 import { formatDateTime } from "../../../public/shared";
 import { TagInline } from "../../../public/tag-chips";
+import type { SerializedCalendar } from "../../../../shared/business-hours";
+import { BudgetInline } from "../../time-budget";
 import { DecisionActions } from "./decision-actions";
 import { QuickAssign } from "./quick-assign";
 
@@ -33,6 +35,7 @@ export function QueueRow({
   suggestedId,
   flowStateIds = {},
   signal,
+  calendar,
 }: {
   ticket: QueueRowData;
   href: string;
@@ -41,7 +44,10 @@ export function QueueRow({
   flowStateIds?: Partial<Record<FlowStepKey, number>>;
   // Por que o chamado está na lista "Precisa de você" (o único sinal colorido da linha).
   signal?: { text: string; tone: "danger" | "warning" | "muted" };
+  // Calendário de atendimento: com ele, a linha mostra o prazo e o consumo do previsto ao vivo (v1.19.0).
+  calendar?: SerializedCalendar;
 }) {
+  const live = Boolean(ticket.budget && calendar);
   // Estado desconhecido (balde "outros") também não oferece alocação: só "Abrir".
   const inFlow = (ticket.step !== null || ticket.bucket === "outros") && Object.keys(flowStateIds).length > 0;
   const meta = [formatGroupName(ticket.group), ticket.requesterName].filter(Boolean).join(" · ");
@@ -76,8 +82,14 @@ export function QueueRow({
               atribuído sem iniciar
             </span>
           )}
-          {ticket.deadline && <span title="Prazo de entrega">· prazo {formatDateTime(ticket.deadline)}</span>}
-          {ticket.estimateLabel && <span title="Tempo previsto">· {ticket.estimateLabel}</span>}
+          {live && ticket.budget && calendar ? (
+            <BudgetInline budget={ticket.budget} calendar={calendar} />
+          ) : (
+            <>
+              {ticket.deadline && <span title="Prazo de entrega">· prazo {formatDateTime(ticket.deadline)}</span>}
+              {ticket.estimateLabel && <span title="Tempo previsto">· {ticket.estimateLabel}</span>}
+            </>
+          )}
           {ticket.tags.length > 0 && <span aria-hidden>·</span>}
           <TagInline tags={ticket.tags} stateLabel={ticket.stateLabel} />
         </p>

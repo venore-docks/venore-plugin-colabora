@@ -120,7 +120,18 @@ describe("ordenação e filtro da fila", () => {
     expect(items.map((item) => item.id)).toEqual([1, 2, 3]);
   });
 
+  it("por prazo: o que estourou há mais tempo primeiro, sem prazo no fim (do mais antigo)", () => {
+    const withDeadlines = [
+      { id: 1, ageMs: 2 * H, priorityId: 3, deadline: "2026-12-03T20:00:00Z" },
+      { id: 2, ageMs: 9 * H, priorityId: 2, deadline: null },
+      { id: 3, ageMs: 5 * H, priorityId: 3, deadline: "2026-11-20T20:00:00Z" },
+      { id: 4, ageMs: 12 * H, priorityId: 3 },
+    ];
+    expect(sortQueue(withDeadlines, "prazo").map((item) => item.id)).toEqual([3, 1, 4, 2]);
+  });
+
   it("normaliza parâmetros da URL", () => {
+    expect(parseQueueSort("prazo")).toBe("prazo");
     expect(parseQueueSort("prioridade")).toBe("prioridade");
     expect(parseQueueSort("x")).toBe("idade");
     expect(parseQueueSort(undefined)).toBe("idade");
