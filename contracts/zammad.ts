@@ -72,6 +72,8 @@ export type ZammadExpandedTicket = {
   customer_id: number;
   created_at: string;
   updated_at: string;
+  // Quem fez a última mudança (avisos push, v1.20.0: ninguém é avisado do que ele mesmo fez).
+  updated_by_id?: number | null;
   last_contact_agent_at?: string | null;
   last_contact_customer_at?: string | null;
 };

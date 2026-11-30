@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { diffForPush, snapshotOf, startingSnapshot, ticketIdOfWrite, type PushArticle, type PushSnapshot, type PushTicket } from "./push-diff";
+
+const CUSTOMER = 50;
+const AGENT = 7;
+const MANAGER = 9;
+const ticket = (patch: Partial<PushTicket> = {}): PushTicket => ({
+  id: 10,
+  number: "1010",
+  title: "Impressora",
+  stateName: "Em andamento",
+  ownerId: AGENT,
+  customerId: CUSTOMER,
+  updatedById: MANAGER,
+  ...patch,
+});
+const before: PushSnapshot = { stateName: "Em andamento", ownerId: AGENT, lastArticleId: 3 };
+const article = (id: number, createdById: number, internal = false, text = `texto ${id}`): PushArticle => ({ id, createdById, internal, text });
+
+describe("diffForPush", () => {
+  it("sem retrato anterior não avisa", () => {
+    expect(diffForPush(null, ticket(), [article(4, AGENT)])).toEqual([]);
+  });
+
+  it("mudança de estado avisa o solicitante, com título por etapa", () => {
+    const [message] = diffForPush(before, ticket({ stateName: "Concluído" }), []);
+    expect(message).toMatchObject({ recipientId: CUSTOMER, kind: "state", title: "Chamado #1010 concluído: confirme se ficou resolvido", body: "Impressora" });
+    expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [])[0].title).toBe("Chamado #1010: Em pausa");
+  });
+
+  it("estado mudado pelo próprio solicitante (gatilho da decisão) não avisa ele", () => {
+    expect(diffForPush(before, ticket({ stateName: "Finalizado", updatedById: CUSTOMER }), [])).toEqual([]);
+  });
+
+  it("atribuição avisa o novo responsável, nunca quem se atribuiu nem a fila", () => {
+    expect(diffForPush({ ...before, ownerId: 1 }, ticket(), [])).toEqual([expect.objectContaining({ recipientId: AGENT, kind: "assigned" })]);
+    expect(diffForPush({ ...before, ownerId: 1 }, ticket({ updatedById: AGENT }), [])).toEqual([]);
+    expect(diffForPush(before, ticket({ ownerId: 1 }), [])).toEqual([]);
+  });
+
+  it("artigos novos: resposta pública ao solicitante, resposta do solicitante e nota interna ao responsável", () => {
+    const messages = diffForPush(before, ticket(), [article(3, AGENT), article(4, AGENT), article(5, CUSTOMER), article(6, MANAGER, true)]);
+    expect(messages.map((message) => [message.recipientId, message.kind])).toEqual([
+      [CUSTOMER, "reply"],
+      [AGENT, "customer_reply"],
+      [AGENT, "internal_note"],
+    ]);
+  });
+
+  it("nota interna do próprio responsável e resposta do responsável que é o solicitante não avisam", () => {
+    expect(diffForPush(before, ticket(), [article(4, AGENT, true)])).toEqual([]);
+    expect(diffForPush({ ...before, ownerId: CUSTOMER }, ticket({ ownerId: CUSTOMER }), [article(4, CUSTOMER)])).toEqual([]);
+  });
+
+  it("várias respostas seguidas viram um aviso com o texto da última, resumido", () => {
+    const long = "a".repeat(300);
+    const messages = diffForPush(before, ticket(), [article(4, AGENT), article(5, AGENT, false, long)]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].body).toHaveLength(140);
+  });
+});
+
+describe("ticketIdOfWrite", () => {
+  it("acha o chamado de PUT tickets/:id, POST ticket_articles e POST tickets", () => {
+    expect(ticketIdOfWrite({ path: "tickets/12", body: {}, data: {} })).toBe(12);
+    expect(ticketIdOfWrite({ path: "/ticket_articles", body: { ticket_id: 13 }, data: null })).toBe(13);
+    expect(ticketIdOfWrite({ path: "ticket_articles", body: {}, data: { ticket_id: "14" } })).toBe(14);
+    expect(ticketIdOfWrite({ path: "tickets", body: {}, data: { id: 15 } })).toBe(15);
+    expect(ticketIdOfWrite({ path: "tags/add", body: { o_id: 16 }, data: null })).toBeNull();
+  });
+});
+
+describe("retratos", () => {
+  it("chamado recém-aberto parte de 'sem responsável, só o 1º artigo'; antigo não tem partida", () => {
+    expect(startingSnapshot(true, [article(8, CUSTOMER), article(9, AGENT)])).toEqual({ stateName: null, ownerId: 1, lastArticleId: 8 });
+    expect(startingSnapshot(false, [article(8, CUSTOMER)])).toBeNull();
+  });
+
+  it("o novo retrato guarda o maior artigo visto", () => {
+    expect(snapshotOf(ticket(), [article(4, AGENT), article(9, AGENT)], before)).toEqual({ stateName: "Em andamento", ownerId: AGENT, lastArticleId: 9 });
+    expect(snapshotOf(ticket(), [], before).lastArticleId).toBe(3);
+  });
+});

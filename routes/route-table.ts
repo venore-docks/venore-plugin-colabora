@@ -9,6 +9,7 @@ import AdminTextsPage from "./admin/textos/page";
 import { getAppIcon } from "./api/app-icon";
 import { getAppManifest } from "./api/app-manifest";
 import { getTicketAttachment } from "./api/attachment";
+import { postZammadWebhook } from "./api/zammad-webhook";
 import { appMetadata } from "./app/metadata";
 import { appEntries, portalEntries } from "./entries";
 import { legacyApp, legacyPortal } from "./legacy";
@@ -71,5 +72,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     // Público (o navegador busca o manifest e o ícone sem cookies).
     { pattern: "app/manifest", handlers: { GET: getAppManifest } },
     { pattern: "app/icon", handlers: { GET: getAppIcon } },
+    // Webhook do Zammad (avisos push). Público, mas só aceita corpo assinado (COLABORA_WEBHOOK_SECRET).
+    { pattern: "webhook/zammad", handlers: { POST: postZammadWebhook } },
   ],
 };

@@ -82,3 +82,14 @@ export const colPluginNotes = colaboraSchema.table(
   },
   (table) => [index("col_plugin_notes_ticket_idx").on(table.ticketId, table.createdAt)],
 );
+
+// Último retrato de cada chamado que já gerou avisos push (v1.20.0): estado, responsável e o maior id de artigo visto.
+// O aviso sai da DIFERENÇA entre este retrato e o chamado atual (webhook do Zammad ou escrita feita pelo portal), e o
+// retrato é trocado logo em seguida: o mesmo evento recebido de novo não avisa duas vezes.
+export const colPushState = colaboraSchema.table("push_state", {
+  ticketId: integer("ticket_id").primaryKey(),
+  stateName: text("state_name"),
+  ownerId: integer("owner_id"),
+  lastArticleId: integer("last_article_id").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

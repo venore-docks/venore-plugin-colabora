@@ -6,6 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyMigrations } from "./mocks";
 import {
   addPluginNote,
+  getPushState,
+  savePushState,
   listIntervalsByGroups,
   listOpenIntervals,
   listRegisteredTicketIds,
@@ -133,5 +135,15 @@ describe("notas do plugin", () => {
     const notes = await listPluginNotes(601);
     expect(notes.map((note) => note.note)).toEqual(["Interrompido por #1002", "Interrompido por #1001"]);
     expect(await listPluginNotes(602)).toEqual([]);
+  });
+});
+
+describe("retrato dos avisos push", () => {
+  it("grava, troca por inteiro e lê por chamado", async () => {
+    expect(await getPushState(801)).toBeNull();
+    await savePushState({ ticketId: 801, stateName: "Novo", ownerId: 1, lastArticleId: 10 });
+    await savePushState({ ticketId: 801, stateName: "Em andamento", ownerId: 7, lastArticleId: 12 });
+    expect(await getPushState(801)).toMatchObject({ ticketId: 801, stateName: "Em andamento", ownerId: 7, lastArticleId: 12 });
+    expect(await getPushState(802)).toBeNull();
   });
 });

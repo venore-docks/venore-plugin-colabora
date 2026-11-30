@@ -72,8 +72,34 @@ agente comum (quem quiser ver usa o Zammad).
 - **Login:** a página de login é a do portal (mesma conta). O manifest usa `scope: "/"` para o login não
   abrir uma barra de endereço por cima do app.
 - **Exige no core:** rotas `standalone` com `generateMetadata` (core ≥ commit `78b2276`).
-- **Ainda não tem:** notificação push de "novo chamado atribuído" (a infra de push do core existe; falta
-  o webhook do Zammad) e modo offline (o core mostra a página `/offline`).
+- **Avisos push (v1.20.0):** ver "Avisos push" abaixo. **Ainda não tem:** modo offline (o core mostra a página `/offline`).
+
+### Avisos push (v1.20.0)
+
+A pessoa ativa em **"Ativar avisos"**, no pé do menu principal do portal (gaveta do menu no celular), ou no **sino** do
+cabeçalho do app. O aviso vai para a conta do portal com o mesmo e-mail da pessoa no Zammad, em todo aparelho onde ela
+ativou. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+), por isso o sino fica no app.
+
+| Quem recebe | Quando |
+|---|---|
+| Solicitante | Mudança de estado feita por outra pessoa (Concluído pede confirmação; Não autorizado; Aguardando a resposta dele) · resposta pública da equipe |
+| Responsável | Chamado atribuído a ele por outra pessoa · o solicitante respondeu · nota interna de outra pessoa |
+
+Ninguém é avisado do que ele mesmo fez. Tocar no aviso abre o chamado no app, com o ícone do app (Apps instaláveis).
+
+**De onde vem:** de toda escrita feita pelo portal (2,5 s depois, para os gatilhos do Zammad rodarem) e do **webhook do
+Zammad**, que pega o que muda direto no Zammad e pelos gatilhos. Os dois podem chegar juntos: o retrato do chamado na
+tabela `colabora.push_state` garante um aviso só. Chamado que nunca passou por aqui só grava o retrato (sem aviso),
+exceto se foi aberto há menos de 30 min. `shared/push-diff.ts` (regras, puro) e `shared/push-notify.ts`.
+
+**Configurar:**
+1. No servidor: as chaves VAPID do core (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `WEB_PUSH_CONTACT`; gerar
+   com `npx web-push generate-vapid-keys`) e `COLABORA_WEBHOOK_SECRET` (um texto aleatório longo). Sem as chaves VAPID o
+   botão não aparece e nada é enviado; sem o segredo o webhook responde 503 (os avisos das ações do portal continuam).
+2. No Zammad, **Webhook** novo: endpoint `https://<site>/api/colabora/webhook/zammad`, "Token de assinatura HMAC SHA1" =
+   o mesmo `COLABORA_WEBHOOK_SECRET`, verificação SSL ligada, corpo padrão.
+3. No Zammad, **Gatilho** novo: "Ação" = *atualizado* (e *criado*, se quiser), sem outra condição; execução = o
+   webhook acima. O plugin decide o que vira aviso.
 
 ## Administração (`/admin/colabora`)
 
@@ -163,6 +189,7 @@ Variáveis de ambiente do projeto (Vercel):
 ```
 ZAMMAD_URL=https://colabora.fem.edu.br
 ZAMMAD_API_TOKEN=<token de acesso>
+COLABORA_WEBHOOK_SECRET=<texto aleatório longo>   # webhook do Zammad (avisos push), opcional
 ```
 
 O token deve ser de um **usuário técnico** do Zammad (Perfil → Acesso por token) com as

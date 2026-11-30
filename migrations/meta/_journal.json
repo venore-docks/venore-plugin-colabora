@@ -8,6 +8,13 @@
       "when": 1795797386340,
       "tag": "0000_colabora_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796079012841,
+      "tag": "0001_push_state",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
+import type { ZammadWriteInfo } from "./push-diff";
 import { failure } from "./results";
 
 // Conexão com o Zammad por variáveis de ambiente — o token NUNCA vai para setting (settings são de
@@ -33,21 +34,25 @@ function logTiming(method: string, path: string, status: number | "erro", starte
 // Quem guarda leituras do Zammad em cache se registra aqui para ser avisado de toda ESCRITA bem-sucedida (qualquer
 // POST/PUT feito por este cliente): a pessoa que acabou de agir precisa ver a própria mudança na tela. A lista fica em
 // `globalThis` porque o Next pode carregar este módulo mais de uma vez no mesmo processo.
-type WriteListener = () => void;
+type WriteListener = (info: ZammadWriteInfo) => void;
 const registry = globalThis as typeof globalThis & { __colaboraWriteListeners?: WriteListener[] };
 
 export function onZammadWrite(listener: WriteListener): void {
   (registry.__colaboraWriteListeners ??= []).push(listener);
 }
 
-function notifyWrite(): void {
+function notifyWrite(info: ZammadWriteInfo): void {
   for (const listener of registry.__colaboraWriteListeners ?? []) {
     try {
-      listener();
+      listener(info);
     } catch {
       // um cache com defeito não pode derrubar a escrita
     }
   }
+  // Avisos push (v1.20.0): import preguiçoso porque push-notify usa este cliente.
+  void import("./push-notify")
+    .then((module) => module.scheduleFromWrite(info))
+    .catch(() => undefined);
 }
 
 export const NOT_CONFIGURED_MESSAGE =
@@ -114,7 +119,7 @@ export async function zammadRequest<T>(path: string, options: RequestOptions = {
     if (response.status === 403) return failure("forbidden", `O Zammad não permitiu esta ação (${human}).`);
     return failure("request_failed", `O Zammad respondeu com erro: ${human}`);
   }
-  if (method !== "GET") notifyWrite();
+  if (method !== "GET") notifyWrite({ method, path, body: options.body, data, onBehalfOf: options.onBehalfOf });
   return { success: true, data: data as T };
 }
 

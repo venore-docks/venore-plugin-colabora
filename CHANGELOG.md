@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.20.0
+
+### Novidades
+- **Avisos push no celular e no computador.** "Ativar avisos" no pé do menu principal do portal (gaveta no celular) e um sino no cabeçalho do app. O solicitante é avisado de mudança de estado e de resposta da equipe; o responsável, de chamado atribuído a ele, de resposta do solicitante e de nota interna. Ninguém recebe aviso do que ele mesmo fez. O aviso abre o chamado no app e usa o ícone do app.
+  - Vem de toda escrita feita pelo portal e do **webhook do Zammad** (`POST /api/colabora/webhook/zammad`, assinado com HMAC SHA1 = `COLABORA_WEBHOOK_SECRET`), que pega o que muda direto no Zammad e pelos gatilhos. Configuração no README ("Avisos push").
+  - Migration nova: tabela `colabora.push_state` (retrato por chamado, para não avisar duas vezes). Aplicada sozinha no deploy.
+  - Exige o core v0.9.33+ (ícone no aviso e variantes do botão de avisos).
+
 ## v1.19.1
 
 ### Mudanças

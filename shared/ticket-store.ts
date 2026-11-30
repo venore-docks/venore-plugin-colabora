@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
-import { colPluginNotes, colTicketEvents, colTicketIntervals } from "../database/schema";
+import { colPluginNotes, colPushState, colTicketEvents, colTicketIntervals } from "../database/schema";
 
 // Acesso ao banco do Colabora (schema `colabora`). Regras:
 //   - eventos: gravação IDEMPOTENTE pela chave natural (`event_id` único). Repetido não duplica; a contagem devolvida
@@ -127,4 +127,22 @@ export async function listPluginNotes(ticketId: number, limit = 20): Promise<Plu
 // Texto da anotação de pausa automática.
 export function interruptedNote(byNumber: string): string {
   return `Interrompido por #${byNumber}`;
+}
+
+// ---- Avisos push (v1.20.0): último retrato de cada chamado que já passou pelo aviso ------------------------------------
+
+export type PushStateRow = typeof colPushState.$inferSelect;
+export type PushStateInput = { ticketId: number; stateName: string | null; ownerId: number | null; lastArticleId: number };
+
+export async function getPushState(ticketId: number): Promise<PushStateRow | null> {
+  const rows = await db.select().from(colPushState).where(eq(colPushState.ticketId, ticketId)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function savePushState(input: PushStateInput): Promise<void> {
+  const values = { stateName: input.stateName, ownerId: input.ownerId, lastArticleId: input.lastArticleId, updatedAt: new Date() };
+  await db
+    .insert(colPushState)
+    .values({ ticketId: input.ticketId, ...values })
+    .onConflictDoUpdate({ target: colPushState.ticketId, set: values });
 }

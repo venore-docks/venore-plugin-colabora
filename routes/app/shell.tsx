@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { cn } from "@venore/plugin-sdk/ui";
+import { cn, PushToggle } from "@venore/plugin-sdk/ui";
+import { isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { NavItem, NavKey } from "../views/nav";
 import { LinkPending } from "../public/link-pending";
 
@@ -44,6 +45,9 @@ export function AppShell({
             <h1 className="truncate text-base leading-tight font-semibold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
           </div>
+          {/* Avisos push (v1.20.0): no app instalado não há menu principal, então o sino fica no cabeçalho. É aqui
+              que o iPhone consegue ativar (push no iOS só funciona com o app na tela de início). */}
+          {isWebPushEnabled() && <PushToggle variant="icon" />}
         </div>
       </header>
 

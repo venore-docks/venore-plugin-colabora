@@ -224,6 +224,12 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   do core). `/api/colabora/app/manifest` e `/icon` (+ `shared/app-manifest.ts`, `icon-source.ts`) ficam só para apps
   instalados antes da v1.17. Caminhos das duas superfícies em `shared/routes.ts`; o wizard recebe só
   `surface: "portal" | "app"` (função não atravessa servidor→cliente). Actions revalidam as DUAS superfícies.
+- **Avisos push (v1.20.0)**: `shared/push-diff.ts` (puro: quem recebe o quê, comparando o retrato do banco
+  `colabora.push_state` com o chamado atual) e `shared/push-notify.ts` (lê chamado/artigos em nome do responsável ou do
+  solicitante, grava o retrato ANTES de enviar, uma mudança por vez por chamado). Entradas: toda escrita do
+  `zammadRequest` (`notifyWrite` → `scheduleFromWrite`, 2,5 s depois) e o webhook `routes/api/zammad-webhook.ts` (HMAC SHA1
+  com `COLABORA_WEBHOOK_SECRET`). Botão: outlet `rail.bottom` (`routes/push-outlet.tsx`) e sino no `AppShell`. Regra
+  nova de aviso = caso em `push-diff.test.ts`.
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em
   `routes/public/palette.ts` e `shared.tsx`. Classes do Tailwind por extenso (nunca montadas por
   string). Ícone por nome do setor via `sectorIcon()` (função de renderização, não componente).
