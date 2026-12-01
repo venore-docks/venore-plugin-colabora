@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.23.1
+
+### Correções
+- **"Dependência cíclica" em /admin/plugins com o Planner instalado.** O manifesto não declara mais o Planner em
+  `dependencies` (quem declara é o Planner, opcional para o Colabora). O core conta dependência opcional no grafo, e as
+  duas declarações formavam o ciclo colabora → planner, que bloqueava os dois plugins. A aba e a seção Planner seguem
+  iguais (o Planner continua carregado só se estiver ativo).
+
 ## v1.23.0
 
 ### Novidades

@@ -242,8 +242,9 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   `zammadRequest` (`notifyWrite` → `scheduleFromWrite`, 2,5 s depois) e o webhook `routes/api/zammad-webhook.ts` (HMAC SHA1
   com `COLABORA_WEBHOOK_SECRET`). Botão: outlet `rail.bottom` (`routes/push-outlet.tsx`) e sino no `AppShell`. Regra
   nova de aviso = caso em `push-diff.test.ts`.
-- **Planner (v1.21.0)**: plugin `venore-plugin-planner`, dependência OPCIONAL nos dois sentidos, sempre por
-  `importActivePluginBarrel` (nunca import direto). Daqui para lá: `shared/planner-bridge.ts` (contrato estrutural do
+- **Planner (v1.21.0)**: plugin `venore-plugin-planner`, usado nos dois sentidos, sempre por
+  `importActivePluginBarrel` (nunca import direto). Só o Planner declara a dependência (opcional, para o Colabora):
+  declarar também aqui fecha um ciclo, e o core bloqueia os dois plugins (`resolve-dependencies.ts`). Daqui para lá: `shared/planner-bridge.ts` (contrato estrutural do
   barrel dele; mudar lá = mudar aqui), aba `planner` em `nav.ts` (só equipe e só com `viewer.hasPlanner`, preenchido em
   `context.ts`), telas `routes/views/planner-view.tsx` (moldura do Colabora + conteúdo do Planner) e a seção no chamado
   `routes/views/ticket-planner.tsx` (depois de "Chamados filhos"). De lá para cá: o barrel exporta
