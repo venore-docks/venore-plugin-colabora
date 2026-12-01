@@ -11,7 +11,8 @@ import { loadAgentOptions } from "../../shared/own-ticket";
 import { OPEN_STAGES, OPEN_TAB, bucketOf, countBuckets, type QueueBucket } from "../../shared/queue-buckets";
 import { describeState } from "../../shared/ticket-state";
 import { assigneesFor, teamFor } from "../../shared/directory";
-import { loadManagerSnapshot } from "../../shared/manager-snapshot";
+import { loadManagerSnapshot, statsScope } from "../../shared/manager-snapshot";
+import { countableRows } from "../../shared/test-tickets";
 import { isUrgentPriority, pickLeastLoaded, sectorChips, sortQueue, summarizeManager, ageMs, type KpiTicket, type SectorChip } from "../../shared/manager-stats";
 import { attentionItems, deadlineBucketOf, deadlineSummary, DEFAULT_PERIOD, flowSeries, leadTimeSeconds, stageBars, stageLoads, type AttentionReason } from "../../shared/manager-insights";
 import { loadBusinessCalendar } from "../../shared/calendar";
@@ -214,9 +215,10 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   const nowMs = now.getTime();
 
   // Setores: os que a pessoa gerencia e os que aparecem nos chamados que ela enxerga.
-  // Chamados de teste (tag `teste`) não entram em nenhuma conta desta tela.
-  const testIds = new Set(raw.data.testIds);
-  const real = (ticket: { id: number }) => !testIds.has(ticket.id);
+  // Chamados de teste (regras em shared/test-tickets.ts) não entram em nenhuma conta desta tela, e o histórico do banco
+  // só conta chamados que a pessoa enxerga agora (statsScope).
+  const scope = statsScope(raw.data);
+  const real = scope.isCountable;
   const everything = [...new Map([...raw.data.unassigned, ...raw.data.perMember.flat()].filter(real).map((ticket) => [ticket.id, ticket])).values()];
   // Nomes crus do Zammad ("Pai::Filho"): a árvore de setores agrupa pelo principal (shared/sector-tree.ts).
   const rawNames = new Map<number, string>();
@@ -255,7 +257,7 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   let rows: TicketIntervalRow[] = [];
   let available = true;
   try {
-    rows = (await listIntervalsByGroups(selectedGroups, previousSince)).filter((row) => !testIds.has(row.ticketId));
+    rows = countableRows(await listIntervalsByGroups(selectedGroups, previousSince), scope.visibleIds, scope.testIds);
   } catch {
     available = false;
     console.warn("[colabora] banco dos cronometros indisponivel (inicio do gestor)");
@@ -272,6 +274,10 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   for (const ticket of closed) if (flowStepOf(ticket.state) === "finalizado" && !finishedAt.has(ticket.id)) finishedAt.set(ticket.id, closedAtOf(ticket));
   const openIds = new Set(open.map((ticket) => ticket.id));
   for (const id of openIds) finishedAt.delete(id);
+  // Finalizados e entraram saem do MESMO conjunto (os chamados do setor escolhido que contam): um registro do banco de
+  // chamado fora dele (outro setor hoje) não vira "finalizado" sem ter como ter "entrado".
+  const countedIds = new Set(tickets.map((ticket) => ticket.id));
+  for (const id of [...finishedAt.keys()]) if (!countedIds.has(id)) finishedAt.delete(id);
 
   const createdAt = new Map(tickets.map((ticket) => [ticket.id, new Date(ticket.created_at)]));
   const flow = flowSeries(

@@ -1,7 +1,7 @@
 import { isSupervisor } from "../../shared/access-rules";
 import { staffRoleFor, teamFor } from "../../shared/directory";
 import { coverageCandidates } from "../../shared/history-coverage";
-import { loadManagerSnapshot } from "../../shared/manager-snapshot";
+import { loadManagerSnapshot, statsScope } from "../../shared/manager-snapshot";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { pendingHistory, syncTicketsHistory } from "../../shared/timer-sync";
@@ -21,9 +21,9 @@ export async function syncSectorTimers(requester: Requester, input: SyncSectorTi
 
   const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
   if (!snapshot.success) return snapshot;
-  // Chamados de teste (tag `teste`) não entram nas contas, então também não precisam de registro.
-  const testIds = new Set(snapshot.data.testIds);
-  const candidates = coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter((ticket) => !testIds.has(ticket.id)), selected, new Date());
+  // Chamados de teste (shared/test-tickets.ts) não entram nas contas, então também não precisam de registro.
+  const scope = statsScope(snapshot.data);
+  const candidates = coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter(scope.isCountable), selected, new Date());
 
   let missing: typeof candidates;
   try {

@@ -1,7 +1,8 @@
 import { isSupervisor } from "../../shared/access-rules";
 import { loadBusinessCalendar } from "../../shared/calendar";
 import { staffRoleFor, teamFor } from "../../shared/directory";
-import { loadManagerSnapshot } from "../../shared/manager-snapshot";
+import { loadManagerSnapshot, statsScope } from "../../shared/manager-snapshot";
+import { countableRows } from "../../shared/test-tickets";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
@@ -33,23 +34,22 @@ export async function getSectorTimers(requester: Requester, input: SectorTimersI
   const now = new Date();
   const since = new Date(now.getTime() - input.days * DAY_MS);
   // A leitura em cache da equipe dá número, título, o que está aberto no setor (e, daí, o que falta registrar: sem
-  // registro ou com registro desatualizado, abertos e encerrados nos últimos 90 dias) e os chamados de teste (tag
-  // `teste`), que não entram nas contas.
+  // registro ou com registro desatualizado, abertos e encerrados nos últimos 90 dias) e o recorte das contas: só o que a
+  // pessoa enxerga e não é de teste (statsScope). Sem essa leitura não dá para saber o que conta: a tela avisa.
   const snapshot = await loadManagerSnapshot(requester, { includeClosed: true });
-  const testIds = new Set(snapshot.success ? snapshot.data.testIds : []);
+  if (!snapshot.success) return failure("timers_unavailable", "Não foi possível ler os chamados do setor agora. Tente de novo em instantes.");
+  const scope = statsScope(snapshot.data);
 
   let rows: TicketIntervalRow[];
   try {
-    rows = (await listIntervalsByGroups(selected, since)).filter((row) => !testIds.has(row.ticketId));
+    rows = countableRows(await listIntervalsByGroups(selected, since), scope.visibleIds, scope.testIds);
   } catch {
     console.warn("[colabora] banco dos cronometros indisponivel");
     return failure("timers_unavailable", "Os registros de tempo estão indisponíveis agora. Tente de novo em instantes.");
   }
   const aggregated = aggregateSectorTimers(rows, { now, calendar, basis: input.basis, since });
 
-  const all = snapshot.success
-    ? coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter((ticket) => !testIds.has(ticket.id)), selected, now)
-    : [];
+  const all = coverageCandidates([...snapshot.data.unassigned, ...snapshot.data.perMember.flat()].filter(scope.isCountable), selected, now);
   const unique = all.filter(isOpenTicket);
   let pending = 0;
   try {

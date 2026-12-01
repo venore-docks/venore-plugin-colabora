@@ -5,6 +5,8 @@ import { UNASSIGNED_OWNER_ID } from "./access-rules";
 import { teamFor } from "./directory";
 import type { Requester } from "./requester";
 import { SwrCache } from "./snapshot-cache";
+import { readTestRules } from "./test-rules";
+import { testTicketIds, type TestRules } from "./test-tickets";
 import { searchTestTicketIds, searchTicketsByOwner } from "./ticket-search";
 import { isOpenTicket } from "./ticket-state";
 import { onZammadWrite } from "./zammad-client";
@@ -30,8 +32,10 @@ export type ManagerSnapshotRaw = {
   unassigned: ZammadExpandedTicket[];
   // Os de cada agente (mesma ordem de `members`): só abertos, ou também encerrados com `includeClosed`.
   perMember: ZammadExpandedTicket[][];
-  // Chamados de teste (tag `teste`): ficam fora das estatísticas (Início do gestor, Tempos do setor), não das listas.
-  testIds: number[];
+  // Chamados com uma das tags de teste (só uma das regras: shared/test-tickets.ts). Use `statsScope`, não este campo.
+  taggedIds: number[];
+  // Regras de "chamado de teste" vigentes nesta leitura (setting `colabora.test-rules`; salvar descarta o cache).
+  testRules: TestRules;
   // Todas as buscas responderam. Leitura incompleta não vai para o cache.
   complete: boolean;
 };
@@ -63,8 +67,9 @@ export function clearManagerSnapshots(): void {
 async function fetchSnapshot(requester: Requester): Promise<OperationResult<ManagerSnapshotRaw>> {
   const team = await teamFor(requester);
   const members = team.members.slice(0, MAX_MEMBERS).map((member) => ({ id: member.id, name: member.name }));
+  const testRules = await readTestRules();
   const [tests, unassigned, ...perMember] = await Promise.all([
-    searchTestTicketIds(requester),
+    testRules.tags.length > 0 ? searchTestTicketIds(requester, testRules.tags) : Promise.resolve({ success: true as const, data: [] as number[] }),
     searchTicketsByOwner(requester, UNASSIGNED_OWNER_ID),
     ...members.map((member) => searchTicketsByOwner(requester, member.id)),
   ]);
@@ -75,10 +80,31 @@ async function fetchSnapshot(requester: Requester): Promise<OperationResult<Mana
       members,
       unassigned: unassigned.data,
       perMember: perMember.map((found) => (found.success ? found.data : [])),
-      testIds: tests.success ? tests.data : [],
+      taggedIds: tests.success ? tests.data : [],
+      testRules,
+      // Sem a busca das tags, a leitura não vai para o cache (a próxima tenta de novo). Nessa leitura, as outras regras
+      // (setor, título, exceções) continuam valendo.
       complete: tests.success && perMember.every((found) => found.success),
     },
   };
+}
+
+export type StatsScope = {
+  // Tudo o que a pessoa enxerga agora no Zammad (abertos e encerrados, sem filtro de teste).
+  visibleIds: Set<number>;
+  // Os de teste, que ficam fora das contas (vazio com "incluir chamados de teste" ligado).
+  testIds: Set<number>;
+  // Os que entram nas contas.
+  isCountable: (ticket: { id: number }) => boolean;
+};
+
+// O recorte de TODA estatística (Início do gestor, Tempos do setor, registro de histórico): só o que a pessoa enxerga e
+// não é de teste. Os intervalos do banco passam pelo mesmo recorte (countableRows em shared/test-tickets.ts).
+export function statsScope(snapshot: ManagerSnapshotRaw): StatsScope {
+  const all = [...snapshot.unassigned, ...snapshot.perMember.flat()];
+  const visibleIds = new Set(all.map((ticket) => ticket.id));
+  const testIds = testTicketIds(all, snapshot.testRules, new Set(snapshot.taggedIds));
+  return { visibleIds, testIds, isCountable: (ticket) => !testIds.has(ticket.id) };
 }
 
 export async function loadManagerSnapshot(requester: Requester, options: { includeClosed?: boolean } = {}): Promise<OperationResult<ManagerSnapshotRaw>> {

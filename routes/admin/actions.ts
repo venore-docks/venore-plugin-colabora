@@ -14,7 +14,7 @@ import {
   updatePeopleGroupHandler,
 } from "../../features/manage-people-groups/handler";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
-import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler } from "../../features/manage-config/handler";
+import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
 
 // Resultado das actions: `data` só nas que devolvem algo. A autorização é de cada handler (settings.manage).
 export type AdminActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -55,6 +55,15 @@ export async function saveIntroAction(intro: string): Promise<AdminActionResult>
 
 export async function saveAppNameAction(appName: string): Promise<AdminActionResult> {
   return run(() => saveAppNameHandler({ appName }), nothing);
+}
+
+// Regras de chamado de teste: mudam as contas do Início do gestor e dos Tempos do setor (as duas superfícies).
+export async function saveTestRulesAction(rules: unknown): Promise<AdminActionResult> {
+  return run(() => saveTestRulesHandler({ rules }), nothing, () => {
+    refreshAdmin();
+    revalidatePath("/colabora", "layout");
+    revalidatePath("/ext/colabora/app", "layout");
+  });
 }
 
 export async function reloadSchemaAction(): Promise<AdminActionResult> {

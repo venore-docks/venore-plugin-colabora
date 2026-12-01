@@ -2,7 +2,9 @@ import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { failure } from "../../shared/results";
 import { clearSchemaCache, loadSchema } from "../../shared/schema";
 import { parseGroupConfig, readPeopleGroups, readWizardConfig, writeWizardConfig } from "../../shared/wizard-config";
-import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput } from "./types";
+import { clearManagerSnapshots } from "../../shared/manager-snapshot";
+import { writeTestRules } from "../../shared/test-rules";
+import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput, SaveTestRulesInput, SaveTestRulesResult } from "./types";
 
 export async function saveGroupConfig(actorId: string, input: SaveGroupConfigInput): Promise<SaveConfigResult> {
   const handle = beginOperation({ useCase: "colabora.save-group-config", actor: { id: actorId, type: "user" }, kind: "write" });
@@ -33,6 +35,15 @@ export async function saveAppName(actorId: string, input: SaveAppNameInput): Pro
   const handle = beginOperation({ useCase: "colabora.save-app-name", actor: { id: actorId, type: "user" }, kind: "write" });
   const current = await readWizardConfig();
   const result = await writeWizardConfig({ ...current, appName: input.appName?.trim() || null });
+  endOperation(handle, result);
+  return result;
+}
+
+// Regras de "chamado de teste" (v1.22.0). Salvar descarta a leitura da equipe em cache: as contas mudam na próxima tela.
+export async function saveTestRules(actorId: string, input: SaveTestRulesInput): Promise<SaveTestRulesResult> {
+  const handle = beginOperation({ useCase: "colabora.save-test-rules", actor: { id: actorId, type: "user" }, kind: "write" });
+  const result = await writeTestRules(input.rules);
+  if (result.success) clearManagerSnapshots();
   endOperation(handle, result);
   return result;
 }

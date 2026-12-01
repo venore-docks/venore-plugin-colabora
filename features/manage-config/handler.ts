@@ -1,8 +1,8 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import { authorizeActor } from "@venore/plugin-sdk/rbac";
 import { COLABORA_PERMISSIONS } from "../../shared/permissions";
-import { reloadSchema, saveAppName, saveGroupConfig, saveIntro } from "./service";
-import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput } from "./types";
+import { reloadSchema, saveAppName, saveGroupConfig, saveIntro, saveTestRules } from "./service";
+import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput, SaveTestRulesInput, SaveTestRulesResult } from "./types";
 
 async function authorizeManager(): Promise<OperationResult<string>> {
   const authz = await authorizeActor(COLABORA_PERMISSIONS.settingsManage);
@@ -26,6 +26,12 @@ export async function saveAppNameHandler(input: SaveAppNameInput): Promise<SaveC
   const actor = await authorizeManager();
   if (!actor.success) return actor;
   return saveAppName(actor.data, input);
+}
+
+export async function saveTestRulesHandler(input: SaveTestRulesInput): Promise<SaveTestRulesResult> {
+  const actor = await authorizeManager();
+  if (!actor.success) return actor;
+  return saveTestRules(actor.data, input);
 }
 
 export async function reloadSchemaHandler(): Promise<ReloadSchemaResult> {

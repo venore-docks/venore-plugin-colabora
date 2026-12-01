@@ -14,6 +14,11 @@ vi.mock("../../shared/ticket-search", () => ({
   searchTestTicketIds: async () => ({ success: true, data: testIds }),
 }));
 let testIds: number[] = [];
+let testRules: Record<string, unknown> = {};
+vi.mock("../../shared/test-rules", async () => {
+  const { DEFAULT_TEST_RULES } = await import("../../shared/test-tickets");
+  return { readTestRules: async () => ({ ...DEFAULT_TEST_RULES, ...testRules }) };
+});
 const listIntervalsByGroups = vi.fn(async () => [] as unknown[]);
 const pendingHistory = vi.fn(async () => [] as unknown[]);
 vi.mock("../../shared/ticket-store", () => ({ listIntervalsByGroups: (...args: unknown[]) => listIntervalsByGroups(...(args as [])) }));
@@ -81,7 +86,14 @@ beforeEach(() => {
   clearManagerSnapshots();
   nextId = 100;
   testIds = [];
+  testRules = {};
+  listIntervalsByGroups.mockReset();
+  listIntervalsByGroups.mockImplementation(async () => []);
 });
+
+function interval(ticketId: number, stateName: string, startedAt: Date, endedAt: Date | null = null) {
+  return { id: `i${ticketId}${stateName}`, ticketId, stateId: 1, stateName, groupId: 1, agentId: null, startedAt, endedAt, motivoPausa: null, notaPlugin: null, corridoS: null, uteisS: null };
+}
 
 describe("fila do gestor — Em aberto", () => {
   it("é a aba padrão: todas as etapas abertas (Não autorizado e Concluído incluídos), Finalizado não", async () => {
@@ -259,6 +271,42 @@ describe("Início do gestor", () => {
     const queue = await getQueueBoard(requester);
     if (!queue.success) throw new Error("falhou");
     expect(queue.data.counts.abertos).toBe(3);
+  });
+
+  it("chamado de teste sem tag (título TESTE, gatilho desligado) fica fora; 'tratar como real' devolve", async () => {
+    const real = ticket("Novo", 1);
+    const test = { ...ticket("Novo", 1), title: "TESTE Planner - integracao com o Colabora" } as ZammadExpandedTicket;
+    setup([real, test], []);
+    let result = await getManagerDashboard(requester);
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.data.kpis.queue).toBe(1);
+    expect(result.data.data.attention.items.map((row) => row.id)).toEqual([real.id]);
+
+    testRules = { realNumbers: [String(test.number)] };
+    clearManagerSnapshots();
+    result = await getManagerDashboard(requester);
+    if (!result.success) throw new Error("falhou");
+    expect(result.data.data.kpis.queue).toBe(2);
+  });
+
+  it("registros do banco de chamados que a pessoa não enxerga (órfãos) não entram nas etapas nem nos finalizados", async () => {
+    const now = Date.now();
+    const at = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000);
+    const real = ticket("Novo", 1, 1, at(10).toISOString());
+    setup([real], []);
+    listIntervalsByGroups.mockImplementation(async () => [
+      interval(real.id, "Novo", at(10)),
+      // Testes movidos para um setor sem vínculo: o banco ficou com o setor antigo e o intervalo aberto.
+      interval(900, "Em análise", at(150)),
+      interval(901, "Finalizado", at(20)),
+      interval(902, "Em análise", at(200), at(30)),
+      interval(902, "Finalizado", at(30)),
+    ]);
+    const result = await getManagerDashboard(requester, { days: 30, basis: "corrido" });
+    if (!result.success) throw new Error("falhou");
+    const { stages, flow } = result.data.data;
+    expect(stages?.map((bar) => [bar.step, bar.tickets])).toEqual([["novo", 1]]);
+    expect(flow).toMatchObject({ entered: 1, finished: 0 });
   });
 
   it("filtro de setor fora dos setores da pessoa é ignorado", async () => {

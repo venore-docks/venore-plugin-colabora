@@ -16,15 +16,24 @@ export async function searchOpenTicketsByOwner(requester: Requester, ownerId: nu
   return { success: true, data: found.data.filter((ticket) => !describeState(ticket.state ?? "").closed) };
 }
 
-// Ids dos chamados de TESTE (tag `teste`, a mesma do "Agir como"), numa busca só: a busca do Zammad não traz as tags de
-// cada chamado e ler uma a uma custaria uma chamada por chamado. Ficam fora das estatísticas (Início do gestor, Tempos
-// do setor), não das listas. A sintaxe `campo:valor` é a mesma de `owner_id:` (busca indexada do Zammad).
+// Ids dos chamados com uma das tags de TESTE (padrão: `teste`, a mesma do "Agir como"), uma busca por tag: a busca do
+// Zammad não traz as tags de cada chamado e ler uma a uma custaria uma chamada por chamado. É só UMA das regras de
+// "chamado de teste" (shared/test-tickets.ts). A sintaxe `campo:valor` é a mesma de `owner_id:` (busca indexada).
+// Em nome da pessoa: só volta o que ela enxerga — o que ela não enxerga também não entra nas contas dela.
 const TEST_LIMIT = 200;
-export async function searchTestTicketIds(requester: Requester): Promise<OperationResult<number[]>> {
-  const query = new URLSearchParams({ query: `tags:${ACT_AS_TEST_TAG}`, limit: String(TEST_LIMIT), expand: "true" });
-  const result = await zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}`, { onBehalfOf: requester.email });
-  if (!result.success) return result;
-  return { success: true, data: Array.isArray(result.data) ? result.data.map((ticket) => ticket.id) : [] };
+export async function searchTestTicketIds(requester: Requester, tags: readonly string[] = [ACT_AS_TEST_TAG]): Promise<OperationResult<number[]>> {
+  const results = await Promise.all(
+    tags.map((tag) => {
+      const query = new URLSearchParams({ query: `tags:${tag}`, limit: String(TEST_LIMIT), expand: "true" });
+      return zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}`, { onBehalfOf: requester.email });
+    }),
+  );
+  const ids = new Set<number>();
+  for (const result of results) {
+    if (!result.success) return result;
+    if (Array.isArray(result.data)) for (const ticket of result.data) ids.add(ticket.id);
+  }
+  return { success: true, data: [...ids] };
 }
 
 // Todos os chamados de um responsável (abertos e encerrados), os 100 mais recentes. A fila do gestor usa para

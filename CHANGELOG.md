@@ -2,6 +2,33 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.22.0
+
+### Correções
+- **Chamados de teste e registros órfãos fora do Início do gestor e dos Tempos do setor.** O histórico do banco era lido
+  por setor, sem conferir se a pessoa ainda enxerga o chamado. Um teste movido para um setor sem vínculo com ela ficava
+  no banco com o setor antigo e o intervalo aberto, contando até agora: médias de ~150 h em "Em análise", números que
+  mudavam a cada recarga e "finalizados" sem "entraram" (ex.: 1 × 19). Agora:
+  - o histórico só conta chamados que a pessoa enxerga no Zammad (a mesma leitura da Fila e da Equipe). Nada é apagado
+    do banco;
+  - "Finalizados" sai do mesmo conjunto de "Entraram" (setor escolhido, sem testes);
+  - os Tempos do setor avisam quando não conseguem ler os chamados, em vez de contar sem filtro.
+
+### Novidades
+- **Administração › Chamados de teste** (`/admin/colabora/testes`, setting `colabora.test-rules`). O que é teste, sem
+  depender só do gatilho que põe a tag:
+  - **setores de teste** (todo chamado neles);
+  - **tags de teste** (padrão `teste`);
+  - **título começando com "TESTE"** (ligado por padrão; o mesmo padrão do gatilho 25 do Zammad);
+  - **exceções por número**: "tratar como teste" e "tratar como real" (vence todas as regras);
+  - **"Incluir chamados de teste nas contas"** (desligado por padrão), para conferir os painéis com dados de teste.
+  Nada é gravado nos chamados nem no banco: as regras valem a cada leitura e podem ser desfeitas. Salvar atualiza os
+  painéis na próxima tela. Os testes continuam nas listas (Fila, Equipe, Atribuídos).
+
+### Observações
+- A guarda do "Agir como" não muda: só chamados com a tag `teste`.
+- O histórico respeita o limite da leitura da equipe (os 100 chamados mais recentes de cada responsável e da fila).
+
 ## v1.21.0
 
 ### Novidades

@@ -118,8 +118,14 @@ O Colabora é a referência dessa regra.
   atual em Finalizado no banco; sem registro, `close_at`/`updated_at` do Zammad. A leitura da equipe é UMA (abertos +
   encerrados); "só abertos" filtra. Registro pendente = sem registro OU estado/setor/responsável diferente do Zammad
   (`shared/history-coverage.ts`); o handler registra até 12 com `after()` e "Atualizar registros" até 40 por clique.
-  Chamado com a tag `teste` (`testIds` da leitura da equipe, busca `tags:teste`) fica fora de TODA estatística (Início,
-  Tempos do setor), nunca das listas.
+  **Recorte das contas (v1.22.0)**: toda estatística (Início, Tempos do setor, registro pendente) passa por `statsScope`
+  (`shared/manager-snapshot.ts`): só chamados que a pessoa ENXERGA na leitura da equipe e que não são de teste. Os
+  intervalos do banco passam por `countableRows` (o banco guarda o setor antigo; chamado que saiu do alcance da pessoa
+  deixava um intervalo aberto contando até agora). "Finalizados" só de chamados do mesmo conjunto de "entraram".
+  Chamado de teste = `isTestTicket` (`shared/test-tickets.ts`, puro): exceções por número, setores de teste, tags (busca
+  `tags:<tag>` na leitura da equipe) e título "TESTE" (padrão do gatilho 25). Regras no setting `colabora.test-rules`
+  (`/admin/colabora/testes`), classificadas a cada leitura — nada gravado em chamado ou banco; salvar descarta o cache.
+  Nunca das listas. A guarda do "Agir como" NÃO usa essas regras (continua só a tag `teste`, lida sem cache).
   Filtro de setores: `shared/sector-tree.ts` (puro; `?setor=<id>` exato ou `?area=<principal>` inteiro) +
   `routes/views/sector-filter.tsx` (cliente, "+N") + `sector-filter-links.ts`; vale no Início, Tempos e Fila (`countOf` dá o número de chamados); a Equipe só entende `?setor=`.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
