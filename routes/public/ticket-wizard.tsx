@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -118,6 +118,10 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
     { kind: "review", title: "Tudo certo? Confira e envie" },
   ];
   const current = steps[Math.min(index, steps.length - 1)];
+  // Fluxo anterior = perguntas do setor que a pessoa respondeu. Sem nenhuma, o Pedido é a primeira etapa depois do
+  // setor: não há resumo e as dicas da descrição já vêm abertas (são o único roteiro que a pessoa tem).
+  const previousAnswers = answerRows(steps, answers).filter((row) => row.answered);
+  const firstQuestionIndex = steps.findIndex((step) => step.kind === "fields");
   const questionSteps = steps.filter((step) => step.kind === "fields");
   const questionNumber = current.kind === "fields" ? questionSteps.indexOf(current) + 1 : 0;
   // Dica (`dica_*`) respondida com Sim nesta etapa: o resto da etapa some e "Continuar" vira "Registrar e encerrar" (o
@@ -303,6 +307,8 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
           <DetailsStep
             hint={sector?.bodyHint ?? null}
             guidance={guidance}
+            previous={previousAnswers}
+            onEditPrevious={() => goTo(firstQuestionIndex)}
             title={title}
             onTitle={(value) => {
               setTitle(value);
@@ -531,10 +537,32 @@ function SectorStep({
   );
 }
 
-// Título + descrição + anexos numa tela só: é o "pedido" em si, e o resto já foi respondido.
+type AnswerRow = { label: string; value: string; stepIndex: number; answered: boolean };
+
+// Respostas das perguntas do setor, na ordem das etapas: campo obrigatório ou respondido (o Pedido mostra só os
+// respondidos; a Revisão mostra também o obrigatório, que nunca chega vazio até lá).
+function answerRows(steps: StepDef[], answers: Answers): AnswerRow[] {
+  return steps.flatMap((def, stepIndex) =>
+    def.kind !== "fields"
+      ? []
+      : def.step.fields
+          .filter((field) => field.required || !isEmptyAnswer(answers[field.name]))
+          .map((field) => ({
+            label: field.label,
+            value: displayAnswer(field, answers[field.name]),
+            stepIndex,
+            answered: !isEmptyAnswer(answers[field.name]),
+          })),
+  );
+}
+
+// Título + descrição + anexos numa tela só: é o "pedido" em si. Hierarquia: o que a pessoa já respondeu (contexto,
+// peso mínimo) → título → descrição (o campo maior) → anexos (opcional, o mais leve).
 function DetailsStep({
   hint,
   guidance,
+  previous,
+  onEditPrevious,
   title,
   onTitle,
   description,
@@ -548,6 +576,9 @@ function DetailsStep({
   requester: React.ReactNode;
   hint: string | null;
   guidance: BodyGuidance;
+  /** Respostas das etapas anteriores; vazio = não houve perguntas (ou nenhuma foi respondida). */
+  previous: AnswerRow[];
+  onEditPrevious: () => void;
   title: string;
   onTitle: (value: string) => void;
   description: string;
@@ -558,75 +589,158 @@ function DetailsStep({
   errors: Record<string, string>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   // A ajuda configurada no admin vale por cima da ajuda do setor.
   const hints = hint ? hint.split("\n").filter((line) => line.trim().length > 0) : guidance.lines;
   const remaining = Math.max(0, DESCRIPTION_MIN - description.trim().length);
+  // Contador só perto do limite (regra de UI: limite aparece quando importa).
+  const nearTitleLimit = title.length >= TITLE_MAX - 20;
+  const filesFull = files.length >= limits.maxFiles;
+  const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  const addFiles = (added: File[]) => {
+    if (added.length > 0) onFiles([...files, ...added]);
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {requester}
+
+      {previous.length > 0 && (
+        <section aria-labelledby="previous-answers" className="space-y-2 border-b pb-6">
+          <div className="flex items-center justify-between gap-3">
+            <h3 id="previous-answers" className="text-sm font-semibold text-foreground">
+              Suas respostas
+            </h3>
+            <Button type="button" variant="ghost" size="sm" onClick={onEditPrevious} className="shrink-0 text-muted-foreground">
+              <Pencil className="size-3.5" />
+              Alterar
+            </Button>
+          </div>
+          <dl className="grid gap-x-6 text-sm sm:grid-cols-[minmax(0,max-content)_1fr] sm:gap-y-1">
+            {previous.map((row) => (
+              <Fragment key={`${row.stepIndex}-${row.label}`}>
+                <dt className="mt-2 text-muted-foreground first:mt-0 sm:mt-0">{row.label}</dt>
+                <dd className="font-medium break-words text-foreground">{row.value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <div className="space-y-2">
-        <label htmlFor="ticket-title" className="block font-medium text-foreground">
+        <label htmlFor="ticket-title" className="block text-base font-semibold text-foreground">
           Título do chamado
         </label>
-        <p className="text-sm text-muted-foreground">
-          Em poucas palavras: <strong className="text-foreground">o quê</strong> e <strong className="text-foreground">onde</strong>. Ex.: “{guidance.example}”.
+        <p id="ticket-title-help" className="text-sm text-muted-foreground">
+          Em poucas palavras: <strong className="font-semibold text-foreground">o quê</strong> e <strong className="font-semibold text-foreground">onde</strong>.
         </p>
-        <Input id="ticket-title" value={title} maxLength={TITLE_MAX} onChange={(event) => onTitle(event.target.value)} aria-invalid={Boolean(errors.title)} className="h-11 text-base" />
+        <Input
+          id="ticket-title"
+          value={title}
+          maxLength={TITLE_MAX}
+          onChange={(event) => onTitle(event.target.value)}
+          placeholder={`Ex.: ${guidance.example}`}
+          aria-describedby="ticket-title-help"
+          aria-invalid={Boolean(errors.title)}
+          autoComplete="off"
+          className="h-12 text-base"
+        />
+        {nearTitleLimit && (
+          <p className="text-end text-xs text-muted-foreground">
+            {title.length}/{TITLE_MAX}
+          </p>
+        )}
         <FieldError message={errors.title} />
       </div>
 
-      <div className="space-y-3">
-        <label htmlFor="ticket-description" className="block font-medium text-foreground">
+      <div className="space-y-2">
+        <label htmlFor="ticket-description" className="block text-base font-semibold text-foreground">
           Descrição
         </label>
-        <div className="flex gap-3 rounded-md border border-chart-2/30 bg-chart-2/10 p-4">
-          <Lightbulb className="mt-0.5 size-4 shrink-0 text-chart-2" />
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Ajuda a equipe se você contar:</p>
-            <ul className="list-disc space-y-1 ps-5 text-sm text-foreground/80">
-              {hints.map((line) => (
-                <li key={line}>{line.replace(/^[-•*]\s*/, "")}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <p id="ticket-description-help" className="text-sm text-muted-foreground">
+          Explique com suas palavras o que aconteceu ou o que você precisa.
+        </p>
+        {/* Roteiro recolhido: com respostas anteriores a pessoa já deu boa parte do contexto; sem elas, vem aberto. */}
+        <details open={previous.length === 0} className="group text-sm">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-sm font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+            <Lightbulb className="size-4 text-muted-foreground" />O que ajuda a equipe
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90 rtl:rotate-180 rtl:group-open:rotate-90" />
+          </summary>
+          <ul className="mt-2 mb-1 list-disc space-y-1 ps-10 text-muted-foreground">
+            {hints.map((line) => (
+              <li key={line}>{line.replace(/^[-•*]\s*/, "")}</li>
+            ))}
+          </ul>
+        </details>
         <Textarea
           id="ticket-description"
-          rows={7}
+          rows={8}
           value={description}
           onChange={(event) => onDescription(event.target.value)}
-          placeholder="Escreva aqui com suas palavras…"
+          placeholder="Escreva aqui…"
+          aria-describedby="ticket-description-help"
           aria-invalid={Boolean(errors.description)}
-          className="text-base"
+          className="min-h-44 text-base"
         />
         {remaining > 0 && description.length > 0 && <p className="text-xs text-muted-foreground">Mais {remaining} caracteres, pelo menos.</p>}
         <FieldError message={errors.description} />
       </div>
 
       <div className="space-y-2">
+        <p id="ticket-attachments" className="text-base font-semibold text-foreground">
+          Anexos
+          <span className="ms-1.5 text-xs font-normal text-muted-foreground">(opcional)</span>
+        </p>
+        <p className="text-sm text-muted-foreground">Prints, fotos e documentos ajudam muito.</p>
         <input
           ref={inputRef}
           type="file"
           multiple
+          tabIndex={-1}
+          aria-hidden
           className="sr-only"
           onChange={(event) => {
-            const added = Array.from(event.target.files ?? []);
-            onFiles([...files, ...added]);
+            addFiles(Array.from(event.target.files ?? []));
             event.target.value = "";
           }}
         />
-        <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={files.length >= limits.maxFiles}>
-          <Paperclip className="size-4" />
-          Anexar foto ou arquivo
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Opcional. Até {limits.maxFiles} arquivos, {formatBytes(limits.maxTotalBytes)} no total — prints e fotos ajudam muito.
-        </p>
+        <button
+          type="button"
+          aria-describedby="ticket-attachments"
+          onClick={() => inputRef.current?.click()}
+          disabled={filesFull}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!filesFull) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            if (!filesFull) addFiles(Array.from(event.dataTransfer.files));
+          }}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-lg border border-dashed p-4 *:pointer-events-none text-start transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+            dragging && "border-primary bg-muted/60",
+          )}
+        >
+          <Paperclip className="size-5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 space-y-0.5">
+            <span className="block text-sm font-medium text-foreground">
+              {filesFull ? "Limite de arquivos atingido" : "Anexar foto ou arquivo"}
+              {!filesFull && <span className="hidden font-normal text-muted-foreground sm:inline"> ou arraste até aqui</span>}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {files.length > 0
+                ? `${files.length} de ${limits.maxFiles} arquivos · ${formatBytes(totalBytes)} de ${formatBytes(limits.maxTotalBytes)}`
+                : `Até ${limits.maxFiles} arquivos, ${formatBytes(limits.maxTotalBytes)} no total`}
+            </span>
+          </span>
+        </button>
         {files.length > 0 && (
           <ul className="space-y-1">
             {files.map((file, position) => (
-              <li key={`${file.name}-${position}`} className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+              <li key={`${file.name}-${position}`} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
                 <span className="flex min-w-0 items-center gap-2 text-foreground">
                   <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{file.name}</span>
@@ -680,13 +794,7 @@ function ReviewStep({
   const rows: { label: string; value: string; stepIndex: number }[] = [
     ...(onBehalf ? [{ label: "Solicitante", value: onBehalf.email ? `${onBehalf.name} (${onBehalf.email})` : onBehalf.name, stepIndex: detailsIndex }] : []),
     { label: "Setor", value: sectorPath || sector.label, stepIndex: 0 },
-    ...steps.flatMap((def, stepIndex) =>
-      def.kind !== "fields"
-        ? []
-        : def.step.fields
-            .filter((field) => field.required || !isEmptyAnswer(answers[field.name]))
-            .map((field) => ({ label: field.label, value: displayAnswer(field, answers[field.name]), stepIndex })),
-    ),
+    ...answerRows(steps, answers),
   ];
 
   return (
