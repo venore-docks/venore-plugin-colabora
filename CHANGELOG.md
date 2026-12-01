@@ -2,6 +2,16 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.24.0
+
+### Mudanças
+- **Início do gestor reorganizado.** "Precisa de você" vem primeiro, com o total ao lado do título (até 5 chamados, o
+  resto na Fila). Depois o momento: "Agora no setor" (quem não tem chamado vira uma linha só), prazos e carga (somem
+  quando ninguém tem chamado aberto). Por fim "Últimos N dias", com o filtro 7/30/90 só ali: Entraram, Finalizados,
+  Saldo da fila (sem cor de alerta) e Tempo até finalizar. Saíram os números "Aguardando decisão" e "Prazo vencido",
+  que repetiam a lista e o gráfico de prazos. Com menos de 5 chamados no período, "A equipe está dando conta?" mostra
+  uma frase no lugar do gráfico.
+
 ## v1.23.1
 
 ### Correções

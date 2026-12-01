@@ -71,6 +71,11 @@ export function NowPanel({
   const working = rows.filter((row) => row.current).length;
   const total = rows.reduce<BudgetCounts>((sum, row) => ({ overdue: sum.overdue + row.counts.overdue, over: sum.over + row.counts.over, risk: sum.risk + row.counts.risk }), { overdue: 0, over: 0, risk: 0 });
   const summary = signalsText(total);
+  // Quem não tem chamado nenhum vira uma linha só (a linha dele diria só "nenhum chamado em andamento").
+  const isIdle = (row: (typeof rows)[number]) => !row.member.current && row.member.open === 0;
+  const listed = compact ? ordered : ordered.filter((row) => !isIdle(row));
+  const idleNames = compact ? [] : ordered.filter(isIdle).map((row) => row.member.name.split(/\s+/)[0]);
+  const idleList = idleNames.length <= 1 ? idleNames.join("") : `${idleNames.slice(0, -1).join(", ")} e ${idleNames[idleNames.length - 1]}`;
 
   return (
     <section className="min-w-0 space-y-3" aria-label="Agora no setor">
@@ -98,9 +103,13 @@ export function NowPanel({
       )}
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Ninguém da equipe neste setor.</p>
+      ) : listed.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Ninguém em atendimento agora. {idleList} {idleNames.length === 1 ? "está" : "estão"} sem chamado.
+        </p>
       ) : (
         <ul className={LIST_CLASS}>
-          {ordered.map(({ member, current, counts }) => {
+          {listed.map(({ member, current, counts }) => {
             const signals = signalsText(counts);
             return (
               <li key={member.id} className="flex flex-col gap-1 px-4 py-3 md:flex-row md:items-center md:gap-4">
@@ -158,6 +167,11 @@ export function NowPanel({
             );
           })}
         </ul>
+      )}
+      {listed.length > 0 && idleNames.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          <strong className="font-medium text-foreground">{idleNames.length} sem chamado:</strong> {idleList}.
+        </p>
       )}
     </section>
   );
