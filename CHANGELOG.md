@@ -2,6 +2,22 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.21.0
+
+### Novidades
+- **Planner no Colabora** (com o plugin `@venore/plugin-planner` instalado e ativo; sem ele, nada muda):
+  - **Aba Planner** para a equipe (agente, gestor, admin), no portal (`/colabora/planner`) e no app
+    (`/ext/colabora/app/planner`), com a moldura do Colabora: "Minhas tarefas", os planners de que a pessoa participa e
+    "Novo planner". Não há link do Planner no menu principal do portal.
+  - **Seção Planner no chamado**, logo abaixo de "Chamados filhos": "Criar planner" (um por chamado, com o nome do
+    chamado), as tarefas em aberto e "Abrir planner". Só a equipe do chamado vê; o solicitante, não.
+  - No app, o gestor fica com Início, Fila, Equipe, Atribuídos e Planner ("Novo" sai da barra dele; abrir chamado segue
+    pelo atalho do app instalado e pelo portal).
+
+### Mudanças
+- O barrel exporta `getPlannerTicketContext` (o chamado e a equipe do setor, se quem vê é da equipe) e
+  `PORTAL_TICKET_BASE`, para o Planner. "Ver como" não mostra o Planner (ele usa a conta do portal).
+
 ## v1.20.0
 
 ### Novidades

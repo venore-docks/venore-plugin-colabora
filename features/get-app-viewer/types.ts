@@ -10,5 +10,7 @@ export type AppViewer = {
   name: string;
   /** "Ver como" ligado: a pessoa vista (as telas são as dela). `acting` = "agir como" (escritas valem); senão só leitura. */
   viewingAs: { name: string; email: string; acting: boolean } | null;
+  /** Plugin Planner ativo e a pessoa é da equipe (fora do "ver como"): aba Planner. Preenchido em views/context.ts. */
+  hasPlanner?: boolean;
 };
 export type GetAppViewerResult = OperationResult<AppViewer>;

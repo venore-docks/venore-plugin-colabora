@@ -26,4 +26,17 @@ export const colaboraBreadcrumbSegments: BreadcrumbSegmentDefinition[] = [
     paramName: "ticketId",
     resolveLabel: (ticketId) => `#${ticketId}`,
   }),
+  // Aba Planner (plugin Planner, opcional).
+  staticBreadcrumbSegment({ key: "colabora.public.planner", segments: ["colabora", "planner"], label: "Planner" }),
+  dynamicBreadcrumbSegment({
+    key: "colabora.public.planner-plan",
+    segments: ["colabora", "planner", ":planId"],
+    paramName: "planId",
+    // Nome do planner (só para quem pode vê-lo). Import preguiçoso: este arquivo entra nos registros do core.
+    resolveLabel: async (planId) => {
+      const planner = await (await import("./shared/planner-bridge")).loadPlanner();
+      const result = planner ? await planner.getPlannerPlan(planId) : null;
+      return result?.success ? result.data.title : null;
+    },
+  }),
 ];

@@ -1,5 +1,11 @@
 export { colaboraBreadcrumbSegments } from "./breadcrumbs";
 
+// Para o plugin Planner (dependência opcional dele, carregada por importActivePluginBarrel("colabora")): se quem está
+// vendo é da equipe do chamado e quem pode receber tarefa; e a base do link do chamado no portal.
+export { getPlannerTicketContextHandler as getPlannerTicketContext } from "./features/get-planner-context/handler";
+export type { PlannerTicketContext } from "./features/get-planner-context/types";
+export { PORTAL_TICKET_BASE } from "./shared/routes";
+
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
 export { createTicketHandler as createTicket } from "./features/create-ticket/handler";
 export { listMyTicketsHandler as listMyTickets } from "./features/list-my-tickets/handler";

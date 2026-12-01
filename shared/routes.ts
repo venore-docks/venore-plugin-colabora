@@ -31,6 +31,9 @@ export type Surface = {
   timers: string;
   /** A conversa de um chamado. */
   detail: (ticketId: number) => string;
+  /** Aba Planner (plugin Planner, opcional): a área e um planner. */
+  planner: string;
+  plannerPlan: (planId: string) => string;
 };
 
 function makeSurface(key: SurfaceKey, base: string): Surface {
@@ -45,8 +48,13 @@ function makeSurface(key: SurfaceKey, base: string): Surface {
     teamAgent: (agentId) => `${base}/equipe/${agentId}`,
     timers: `${base}/tempos`,
     detail: (ticketId) => `${base}/chamado/${ticketId}`,
+    planner: `${base}/planner`,
+    plannerPlan: (planId) => `${base}/planner/${planId}`,
   };
 }
+
+/** Base do link de um chamado no portal: o Planner, na tela própria dele (/planner), monta `${base}/${id}`. */
+export const PORTAL_TICKET_BASE = `${PORTAL_BASE}/chamado`;
 
 export const PORTAL_SURFACE: Surface = makeSurface("portal", PORTAL_BASE);
 export const APP_SURFACE: Surface = makeSurface("app", APP_BASE);

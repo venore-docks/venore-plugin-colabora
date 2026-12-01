@@ -1,0 +1,14 @@
+import { getPlannerTicketContextHandler } from "../../features/get-planner-context/handler";
+import { loadPlanner, plannerLinksFor } from "../../shared/planner-bridge";
+import { surfaceFor, type SurfaceKey } from "../../shared/routes";
+
+// Seção "Planner" do chamado (plugin Planner, opcional), logo abaixo de "Chamados filhos". Só a equipe do chamado:
+// o contexto (chamado + equipe do setor) sai daqui, depois da mesma checagem da tela do chamado, e o Planner confia
+// nele. Sem o Planner ativo, ou sem acesso de equipe, nada aparece.
+export async function TicketPlanner({ ticketId, surfaceKey }: { ticketId: number; surfaceKey: SurfaceKey }) {
+  const planner = await loadPlanner();
+  if (!planner) return null;
+  const context = await getPlannerTicketContextHandler(ticketId);
+  if (!context) return null;
+  return <planner.TicketPlannerSection context={context} links={plannerLinksFor(surfaceFor(surfaceKey))} />;
+}

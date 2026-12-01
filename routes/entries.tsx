@@ -3,6 +3,7 @@ import { AssignedView } from "./views/assigned-view";
 import { DashboardView } from "./views/dashboard-view";
 import { MyTicketsView } from "./views/my-tickets-view";
 import { NewTicketView } from "./views/new-ticket-view";
+import { PlannerHomeView, PlannerPlanView } from "./views/planner-view";
 import { normalizeQuery } from "./views/query";
 import { QueueView } from "./views/queue-view";
 import { SectorTimersPageView } from "./views/sector-timers-view";
@@ -34,6 +35,12 @@ function entriesFor(surfaceKey: SurfaceKey) {
     Ticket: async ({ params }: { params: Promise<{ ticketId: string }> }) => {
       const { ticketId } = await params;
       return <TicketView surfaceKey={surfaceKey} ticketId={Number(ticketId)} />;
+    },
+    // Aba Planner (plugin Planner, opcional): sem ele, 404.
+    Planner: async ({ searchParams }: { searchParams: SearchParams }) => <PlannerHomeView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,
+    PlannerPlan: async ({ params, searchParams }: { params: Promise<{ planId: string }>; searchParams: SearchParams }) => {
+      const { planId } = await params;
+      return <PlannerPlanView surfaceKey={surfaceKey} planId={planId} query={normalizeQuery(await searchParams)} />;
     },
   };
 }

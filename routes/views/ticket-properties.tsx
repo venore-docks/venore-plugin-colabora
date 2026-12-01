@@ -14,6 +14,7 @@ import { StageTimersPanel } from "./stage-timers";
 import { TimeBudgetPanel } from "./time-budget";
 import { elapsedSince } from "../../shared/format";
 import { TicketHistory } from "./ticket-history";
+import { TicketPlanner } from "./ticket-planner";
 
 // Propriedades do chamado. No portal em desktop vão para a BARRA CONTEXTUAL (ticket-sidebar.tsx); no celular e
 // no app ficam acima da conversa (ticket-view.tsx). Regra de design: uma linha de status (estado, pessoas, data)
@@ -102,6 +103,9 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
       )}
 
       {agent && !readOnly && <ChildTickets ticket={ticket} surfaceKey={surfaceKey} />}
+
+      {/* Planner do chamado (plugin Planner, opcional): só a equipe, fora do "ver como". */}
+      {agent && !readOnly && <TicketPlanner ticketId={ticket.id} surfaceKey={surfaceKey} />}
 
       {ticket.stageTimers && <StageTimersPanel timers={ticket.stageTimers} />}
 

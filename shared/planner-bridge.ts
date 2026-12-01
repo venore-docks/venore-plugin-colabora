@@ -1,0 +1,37 @@
+import "server-only";
+import { cache } from "react";
+import type { ReactNode } from "react";
+import { importActivePluginBarrel, type OperationResult } from "@venore/plugin-sdk";
+import type { Surface } from "./routes";
+import type { PlannerTicketContext } from "../features/get-planner-context/types";
+
+// Plugin Planner (venore-plugin-planner): dependência OPCIONAL (manifest.ts). O barrel dele só é carregado quando está
+// instalado e ativo; sem ele, null e a aba/seção somem. Os tipos abaixo são o contrato ESTRUTURAL com o `index.ts` do
+// Planner (os dois plugins não importam um do outro). Mudar lá = mudar aqui.
+
+export type PlannerLinks = { home: string; planBase: string; ticketBase: string | null };
+
+/** O que o Colabora lê de um planner (o objeto inteiro volta para `PlanBoard`). */
+export type PlannerPlan = {
+  title: string;
+  ticket: { id: number; number: string; group: string } | null;
+  createdBy: { name: string };
+};
+
+type PlannerBarrel = {
+  PlannerHome: (props: { links: PlannerLinks; filter: string }) => Promise<ReactNode>;
+  parsePlannerFilter: (value: string | undefined) => string;
+  NewPlanButton: (props: { planBase: string }) => ReactNode;
+  getPlannerPlan: (planId: string) => Promise<OperationResult<PlannerPlan>>;
+  PlanBoard: (props: { plan: PlannerPlan; links: PlannerLinks; view: string }) => ReactNode;
+  parsePlanView: (value: string | undefined) => string;
+  TicketPlannerSection: (props: { context: PlannerTicketContext; links: PlannerLinks }) => Promise<ReactNode>;
+};
+
+export const loadPlanner = cache(() => importActivePluginBarrel<PlannerBarrel>("planner"));
+
+/** Endereços do Planner dentro desta superfície do Colabora (portal ou app). */
+export function plannerLinksFor(surface: Surface): PlannerLinks {
+  // `detail(id)` é `${home}/chamado/${id}` nas duas superfícies.
+  return { home: surface.planner, planBase: surface.planner, ticketBase: `${surface.home}/chamado` };
+}

@@ -16,5 +16,7 @@ export async function enterSurface(returnPath: string): Promise<Entered> {
 
   const viewer = await getAppViewer();
   if (!viewer.success) return { ok: false, message: viewer.error.message };
-  return { ok: true, viewer: viewer.data };
+  // Aba Planner: só a equipe, com o plugin Planner ativo e fora do "ver como" (o Planner usa a conta do portal).
+  const hasPlanner = viewer.data.isStaff && !viewer.data.viewingAs && (await isPluginActive("planner"));
+  return { ok: true, viewer: { ...viewer.data, hasPlanner } };
 }
