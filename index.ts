@@ -8,6 +8,8 @@ export { PORTAL_TICKET_BASE } from "./shared/routes";
 
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
 export { createTicketHandler as createTicket } from "./features/create-ticket/handler";
+export { searchRequestersHandler as searchRequesters } from "./features/search-requesters/handler";
+export { changeRequesterHandler as changeRequester } from "./features/change-requester/handler";
 export { listMyTicketsHandler as listMyTickets } from "./features/list-my-tickets/handler";
 export { getTicketHandler as getTicket } from "./features/get-ticket/handler";
 export { replyTicketHandler as replyTicket } from "./features/reply-ticket/handler";
@@ -65,6 +67,8 @@ export type {
 } from "./contracts/types";
 export type { GetWizardResult } from "./features/get-wizard/types";
 export type { CreateTicketInput, CreateTicketResult, TicketAttachment } from "./features/create-ticket/types";
+export type { RequesterOption, SearchRequestersResult } from "./features/search-requesters/types";
+export type { ChangeRequesterInput, ChangeRequesterOutcome, ChangeRequesterResult } from "./features/change-requester/types";
 export type { ListMyTicketsResult } from "./features/list-my-tickets/types";
 export type { GetTicketInput, GetTicketResult } from "./features/get-ticket/types";
 export type { ReplyTicketInput, ReplyTicketResult } from "./features/reply-ticket/types";

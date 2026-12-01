@@ -54,3 +54,15 @@ describe("toTicketHistory", () => {
     expect(same).toEqual([]);
   });
 });
+
+describe("troca de solicitante", () => {
+  it("o atributo `customer` do Zammad vira a linha \"Solicitante\", com quem trocou", () => {
+    const raw: RawHistory = {
+      history: [{ history_type: "updated", history_object: "Ticket", history_attribute: "customer", value_from: "Gil Gestor", value_to: "Maria Souza", created_by_id: 9, created_at: "2026-12-01T10:00:00.000Z" }],
+      assets: { User: { "9": { firstname: "Gil", lastname: "Gestor" } } },
+    };
+    const [entry] = toTicketHistory(raw);
+    expect(entry).toMatchObject({ kind: "requester", from: "Gil Gestor", to: "Maria Souza", byName: "Gil Gestor" });
+    expect(describeHistoryEntry(entry)).toBe("Solicitante: Gil Gestor → Maria Souza");
+  });
+});

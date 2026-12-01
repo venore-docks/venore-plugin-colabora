@@ -82,6 +82,15 @@ export async function assigneesFor(groupId: number): Promise<DirUser[]> {
   return users && roles ? assigneesForGroup(groupId, users, roles) : [];
 }
 
+// Grupos que a pessoa atende (`full`/`change`): neles ela pode abrir chamado em nome de outra pessoa
+// (shared/requester-choice.ts). Falha de leitura = nenhum (falha segura).
+export async function managedGroupsFor(requester: Requester): Promise<number[]> {
+  const [users, roles] = await Promise.all([loadDirUsers(), loadDirRoles()]);
+  if (!users || !roles) return [];
+  const me = users.find((user) => user.id === requester.zammadUser.id);
+  return me && me.active ? managedGroupIds(me, roles) : [];
+}
+
 // Os grupos que a pessoa gerencia e a equipe que responde por eles.
 // `memberGroups`: para cada agente, quais dos grupos gerenciados ele atende (filtro da equipe por setor).
 export type TeamForResult = { groupIds: number[]; members: DirUser[]; memberGroups: Record<number, number[]> };

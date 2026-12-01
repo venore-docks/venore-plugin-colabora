@@ -3,9 +3,9 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
-import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, CustomerRespondInput, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
+import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
 // Toda action passa pelo handler do barrel (autorização + conta no Zammad lá dentro). Servem às DUAS
@@ -51,7 +51,7 @@ function revalidateTicket(ticketId: number): void {
 export async function createTicketAction(formData: FormData): Promise<ZammadActionResult<CreatedTicket>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
 
-  let payload: { groupId?: unknown; title?: unknown; description?: unknown; answers?: unknown };
+  let payload: { groupId?: unknown; title?: unknown; description?: unknown; answers?: unknown; customerId?: unknown };
   try {
     payload = JSON.parse(String(formData.get("payload") ?? "{}"));
   } catch {
@@ -68,10 +68,19 @@ export async function createTicketAction(formData: FormData): Promise<ZammadActi
     description: String(payload.description ?? ""),
     answers,
     attachments: await readAttachments(formData),
+    // Só número entra; o servidor confere se quem abre pode escolher outra pessoa neste setor.
+    customerId: typeof payload.customerId === "number" ? payload.customerId : null,
   });
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateLists();
   return { ok: true, data: result.data };
+}
+
+// "Abrir em nome de outra pessoa" (equipe do setor): busca contas do Zammad por nome ou e-mail.
+export async function searchRequestersAction(term: string): Promise<ZammadActionResult<RequesterOption[]>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await searchRequesters(String(term ?? ""));
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
 }
 
 // FormData: `ticketId`, `message`, `quoteArticleId?`, `asAgent?` ("1"), `internal?` ("1") + `attachments`.
@@ -218,5 +227,14 @@ export async function agentUpdateTicketAction(input: AgentUpdateInput): Promise<
   const result = await agentUpdateTicket(input);
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateTicket(input.ticketId);
+  return { ok: true, data: result.data };
+}
+
+// Equipe do setor: troca o solicitante de um chamado aberto (o servidor confere setor, estado e a conta escolhida).
+export async function changeRequesterAction(ticketId: number, customerId: number): Promise<ZammadActionResult<ChangeRequesterOutcome>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await changeRequester({ ticketId: Number(ticketId), customerId: Number(customerId) });
+  if (!result.success) return { ok: false, error: result.error.message };
+  revalidateTicket(Number(ticketId));
   return { ok: true, data: result.data };
 }

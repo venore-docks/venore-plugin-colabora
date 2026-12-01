@@ -9,6 +9,7 @@ import { TagChips } from "../public/tag-chips";
 import { TicketStateButton } from "../public/ticket-actions";
 import { AllocationControls } from "./allocation-controls";
 import { AttendanceControls } from "./attendance-controls";
+import { RequesterChange } from "./requester-change";
 import { ChildTickets, ParentLink } from "./child-tickets";
 import { StageTimersPanel } from "./stage-timers";
 import { TimeBudgetPanel } from "./time-budget";
@@ -73,6 +74,8 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
         {ticket.flowStep && <FlowProgress step={ticket.flowStep} />}
         {ticket.parent && <ParentLink parent={ticket.parent} surfaceKey={surfaceKey} />}
         {agent && <TagChips tags={ticket.tags} stateLabel={ticket.stateLabel} />}
+        {/* Equipe do setor troca o solicitante (inclusive quem abriu o chamado para si e o vê como solicitante). */}
+        {ticket.canChangeRequester && !readOnly && <RequesterChange ticketId={ticket.id} currentName={ticket.requester.name} surfaceKey={surfaceKey} />}
         {/* Fora do fluxo da FEM: colaborador da equipe vendo o PRÓPRIO pedido encerra/reabre como antes. */}
         {!agent && !ticket.flowStep && ticket.canClose && <TicketStateButton ticketId={ticket.id} closed={ticket.closed} />}
       </section>

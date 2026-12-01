@@ -13,6 +13,9 @@ import { isSectorVisible, type AudienceViewer } from "../../shared/audience";
 import { buildSectorForms, resolveForm } from "../../shared/form";
 import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
+import { viewerMode } from "../../shared/access-rules";
+import { managedGroupsFor, staffRoleFor } from "../../shared/directory";
+import { decideCustomer, openedByFooter, personName } from "../../shared/requester-choice";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import { SELF_RESOLVED_FIELD, fieldsUntilTip, resolvedTip, selfResolvedDescription, selfResolvedTitle } from "../../shared/self-service";
@@ -21,6 +24,7 @@ import { zammadRequest } from "../../shared/zammad-client";
 import type { CreateTicketInput, CreateTicketResult } from "./types";
 
 type CreatedTicketResponse = { id: number; number: string };
+type ZammadCustomer = { id: number; firstname?: string | null; lastname?: string | null; email?: string | null; active?: boolean };
 
 export async function createTicket(requester: Requester, input: CreateTicketInput, viewer: AudienceViewer): Promise<CreateTicketResult> {
   const handle = beginOperation({ useCase: "colabora.create-ticket", actor: { id: requester.actorId, type: "user" }, kind: "write" });
@@ -71,6 +75,21 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   const attachmentError = validateAttachments(input.attachments);
   if (attachmentError) return finish(failure("invalid_attachments", attachmentError));
 
+  // Solicitante: quem abre, ou outra pessoa escolhida pela equipe do setor (conferido aqui, não no navegador).
+  const selfId = requester.zammadUser.id;
+  const chosenId = input.customerId ?? null;
+  const allowedGroupIds = chosenId !== null && chosenId !== selfId ? await managedGroupsFor(requester) : [];
+  const decision = decideCustomer({ selfId, chosenId, groupId: sector.groupId, allowedGroupIds });
+  if (!decision.ok) return finish(failure(decision.code, decision.message));
+  let onBehalfOf: string | null = null;
+  if (decision.onBehalf) {
+    const customer = await zammadRequest<ZammadCustomer>(`users/${decision.customerId}`);
+    if (!customer.success || !customer.data || customer.data.active === false) {
+      return finish(failure("invalid_requester", "Não encontramos essa pessoa no Zammad, ou a conta dela está desativada. Escolha outra pessoa."));
+    }
+    onBehalfOf = personName(customer.data);
+  }
+
   const brand = await getBrandConfig();
   const parentLabel = sector.parentId !== null ? sectors.find((candidate) => candidate.groupId === sector.parentId)?.label : undefined;
   const title = tip ? selfResolvedTitle([parentLabel, sector.label].filter(Boolean).join(" > ")) : input.title.trim();
@@ -80,20 +99,23 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   const payload = {
     title,
     group_id: sector.groupId,
-    customer_id: requester.zammadUser.id,
+    customer_id: decision.customerId,
     ...resolved.fixed,
     ...toZammadValues(fields, answers),
     ...(tip && flagExists ? { [SELF_RESOLVED_FIELD]: true } : {}),
     article: {
       subject: title,
-      body: composeBody(description, fields, answers, `Aberto pelo ${brand.siteName}.`),
+      body: composeBody(description, fields, answers, openedByFooter(brand.siteName, requester.name ?? requester.email, onBehalfOf)),
       content_type: "text/html",
       type: "web",
-      // Quem abre é sempre o SOLICITANTE, mesmo sendo da equipe. Sem isto, o Zammad trata a mensagem de um
+      // A abertura fala sempre pelo SOLICITANTE, mesmo escrita pela equipe (também em nome de outra pessoa). Sem isto, o Zammad trata a mensagem de um
       // agente/gestor como resposta de agente e tira o chamado de "Novo" para o estado padrão de acompanhamento
       // (na FEM, "Em andamento"), sem responsável e sem passar pela análise do gestor.
       sender: "Customer",
       internal: false,
+      // Em nome de outra pessoa: o Zammad a trata como AUTORA da mensagem (`from` e rótulo); `created_by` segue sendo quem
+      // registrou. Ele preencheria sozinho, MENOS quando as duas pessoas são de uma mesma organização compartilhada.
+      ...(decision.onBehalf ? { origin_by_id: decision.customerId } : {}),
       attachments: input.attachments.map((file) => ({
         filename: file.filename,
         data: file.base64,
@@ -110,5 +132,11 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   });
   if (!created.success) return finish(created);
 
-  return finish({ success: true, data: { id: created.data.id, number: String(created.data.number), selfResolved: tip !== null } });
+  // Em nome de outra pessoa, o chamado nasce na fila (sem responsável): pela regra de leitura (`viewerMode`), só gestor
+  // e admin o enxergam já; um agente, quando for atribuído a ele. A tela de sucesso diz isso em vez de um link que daria 404.
+  const canFollow =
+    !decision.onBehalf ||
+    viewerMode({ customerId: decision.customerId, ownerId: null, meId: selfId, role: await staffRoleFor(requester), asAgent: true }) !== null;
+
+  return finish({ success: true, data: { id: created.data.id, number: String(created.data.number), selfResolved: tip !== null, onBehalfOf, canFollow } });
 }

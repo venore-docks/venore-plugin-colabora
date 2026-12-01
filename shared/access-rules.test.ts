@@ -66,6 +66,18 @@ describe("viewerMode", () => {
     }
   });
 
+  it("gestor ou admin no PRÓPRIO setor mantém os controles ao abrir o chamado; no de outro setor, não", () => {
+    for (const role of ["manager", "admin"] as StaffRole[]) {
+      const own = { ...base, customerId: 30, meId: 30, role };
+      expect(viewerMode({ ...own, managesGroup: true })).toBe("agent");
+      expect(viewerMode({ ...own, ownerId: 1, managesGroup: true })).toBe("agent");
+      expect(viewerMode({ ...own, managesGroup: false })).toBe("customer");
+    }
+    // Agente comum não ganha a fila por atender o setor: só o que está com ele.
+    const agent = { ...base, customerId: 30, meId: 30, role: "agent" as StaffRole };
+    expect(viewerMode({ ...agent, managesGroup: true })).toBe("customer");
+  });
+
   it("gestor de um chamado aberto por outra pessoa continua supervisionando", () => {
     expect(viewerMode({ ...base, meId: 50, role: "manager" })).toBe("agent");
     expect(viewerMode({ ...base, meId: 50, role: "admin", ownerId: 1 })).toBe("agent");

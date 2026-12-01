@@ -102,5 +102,7 @@ export type ZammadArticle = {
   body: string;
   created_at: string;
   created_by_id: number;
+  /** Pessoa em nome de quem o artigo foi escrito (chamado aberto pela equipe para outra pessoa); o Zammad o preenche. */
+  origin_by_id?: number | null;
   attachments?: ZammadAttachment[];
 };

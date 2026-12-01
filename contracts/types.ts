@@ -59,6 +59,8 @@ export type WizardData = {
   sectors: SectorForm[];
   rules: FormRules;
   limits: AttachmentLimits;
+  /** Setores (group_id) em que a pessoa pode abrir chamado em nome de outra pessoa: os que ela atende. */
+  openForOthersGroupIds: number[];
 };
 
 export type AttachmentLimits = { maxFiles: number; maxTotalBytes: number };
@@ -123,7 +125,16 @@ export type TicketSummary = {
 };
 
 // selfResolved: a pessoa respondeu Sim a uma dica (`dica_*`) e o chamado foi criado já como resolvido na abertura.
-export type CreatedTicket = { id: number; number: string; selfResolved: boolean };
+export type CreatedTicket = {
+  id: number;
+  number: string;
+  selfResolved: boolean;
+  /** Nome da pessoa solicitante quando o chamado foi aberto em nome de outra pessoa; null = de quem abriu. */
+  onBehalfOf: string | null;
+  /** Quem abriu consegue abrir o chamado agora? Em nome de outra pessoa, um agente (sem ser gestor) só o vê quando
+   * ele for atribuído a ele — até lá o chamado está na fila do setor. */
+  canFollow: boolean;
+};
 
 export type TicketAttachmentInfo = {
   id: number;
@@ -216,7 +227,7 @@ export type LinkedTicket = {
 export type TicketEstimate = { value: string | null; label: string | null };
 
 // Uma mudança no histórico do chamado (só na visão da equipe; fonte: histórico do Zammad).
-export type TicketHistoryKind = "created" | "state" | "owner" | "group" | "priority" | "estimate";
+export type TicketHistoryKind = "created" | "state" | "owner" | "group" | "priority" | "estimate" | "requester";
 export type TicketHistoryEntry = {
   at: string;
   kind: TicketHistoryKind;
@@ -300,6 +311,8 @@ export type TicketDetail = {
   // "agent" = visão do agente (app): notas internas, solicitante, controles. "customer" = a do solicitante.
   viewer: "customer" | "agent";
   requester: { name: string; email: string | null };
+  // A equipe do setor pode trocar o solicitante (chamado não Finalizado; também a quem o vê como solicitante por tê-lo aberto).
+  canChangeRequester: boolean;
   // null = sem responsável (na fila).
   owner: { name: string } | null;
   assignedToMe: boolean;

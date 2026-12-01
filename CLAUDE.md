@@ -36,6 +36,17 @@ O Colabora é a referência dessa regra.
   (`fieldsUntilTip`) e `resolvido_na_abertura = true` (está em `NEVER_ASKED`); um gatilho do Zammad leva a Finalizado.
   Resolvidos na abertura ficam fora de `statsScope`. Configuração no Zammad: `docs/zammad-fem.md` §3.8. Testes contra
   `__fixtures__/support-tips-schema.ts` (recorte real + as dicas de Suporte).
+- **Abrir em nome de outra pessoa (v1.25.0)**: só em setor que quem abre atende (`managedGroupsFor` em `directory.ts` =
+  `full`/`change`; vai ao wizard como `openForOthersGroupIds`). Regras puras em `shared/requester-choice.ts`
+  (`decideCustomer`, busca saneada para a query do Zammad, rodapé "por X, em nome de Y"). `create-ticket` recalcula o
+  setor, lê a conta escolhida (`users/{id}`, ativa) e grava `customer_id` = ela; o `X-On-Behalf-Of` continua sendo quem
+  abriu e o artigo vai `web`/`Customer` com `origin_by_id` = a pessoa: o Zammad a trata como AUTORA (`from`), com
+  `created_by` = quem registrou. Toda leitura de autor usa `articleAuthorId` (`origin_by_id ?? created_by_id`). Busca:
+  `features/search-requesters` (token da integração).
+  Agente sem ser gestor não enxerga o chamado na fila (`viewerMode`): `CreatedTicket.canFollow` = false e a tela não
+  mostra o link. **Alterar solicitante** (`features/change-requester`, `PUT tickets/{id}` com `customer_id`, `requesterChangeBlock`
+  no servidor e em `TicketDetail.canChangeRequester`): mesma regra de setor, chamado não Finalizado, também na visão de
+  solicitante de quem abriu o chamado para si; histórico = atributo `customer` do Zammad (`kind: "requester"`).
 - **Banco do plugin (v1.13.0)**: schema `colabora` (`database/schema/index.ts`, migrations em `migrations/`). O Zammad
   segue a fonte da verdade do estado ATUAL; o banco guarda eventos (idempotentes por `event_id`), intervalos
   (derivados, trocados por inteiro em transação) e notas do plugin. Acesso só por `shared/ticket-store.ts`. Migration
@@ -99,8 +110,10 @@ O Colabora é a referência dessa regra.
   e prazo sem valor ganham 1 dia útil (`DEFAULT_ESTIMATE`, `defaultDeadline` pelo calendário do Zammad,
   `shared/calendar.ts`); qualquer outro vira erro claro. Nunca fixar no código quais campos cada estado exige.
 - **Papel é do chamado (v1.15.0)**: `viewerMode` (`shared/access-rules.ts`) — quem abriu o chamado e não é o responsável é
-  SEMPRE solicitante nele (admin, gestor de outro setor, agente), sem painel de equipe nem cronômetro; só decide em
-  Concluído. Prioridade (`canSetPriority`), tempo previsto, prazo e "Mudar estado manualmente" são só de gestor/admin, na
+  solicitante nele (agente, ou gestor/admin de OUTRO setor), sem painel de equipe nem cronômetro; só decide em
+  Concluído. EXCEÇÃO (v1.25.0): gestor/admin que abre chamado do setor que ele ATENDE (`managesGroup`, calculado em
+  `loadTicketForViewer` por `managedGroupsFor`) mantém os controles de gestão. Antes disso, valia também no próprio setor.
+  Prioridade (`canSetPriority`), tempo previsto, prazo e "Mudar estado manualmente" são só de gestor/admin, na
   tela E no servidor. Cronômetro por etapa: `shared/stage-timers.ts` (puro, do histórico do Zammad; gestor vê tudo,
   responsável só `WORKER_STEPS`, solicitante nada: o dado nem sai do servidor).
 - **Cronômetros registrados (v1.16.0)**: `shared/timer-sync.ts` lê o histórico do Zammad e grava eventos

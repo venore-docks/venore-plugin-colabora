@@ -8,7 +8,7 @@ export async function createTicketHandler(input: CreateTicketInput): Promise<Cre
   const requester = await resolveRequester({ write: true });
   if (!requester.success) return requester;
   const viewer = await loadAudienceViewer(requester.data.actorId, await requesterIsColaboraAdmin(requester.data));
-  return runActAs(requester.data, { kind: "create-ticket", ticketId: null, input: { groupId: input.groupId, title: input.title, attachments: input.attachments } }, () =>
+  return runActAs(requester.data, { kind: "create-ticket", ticketId: null, input: { groupId: input.groupId, title: input.title, attachments: input.attachments, customerId: input.customerId ?? null } }, () =>
     createTicket(requester.data, input, viewer),
   );
 }

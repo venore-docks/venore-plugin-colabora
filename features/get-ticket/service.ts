@@ -1,3 +1,4 @@
+import { articleAuthorId, requesterChangeBlock } from "../../shared/requester-choice";
 import { toTicketHistory, type RawHistory } from "../../shared/ticket-history";
 import { formatGroupName } from "../../shared/format";
 import { zammadRequest } from "../../shared/zammad-client";
@@ -25,7 +26,7 @@ import type { ZammadArticle, ZammadExpandedTicket } from "../../contracts/zammad
 import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket, isUnassigned, type StaffRole, type ViewerMode } from "../../shared/access-rules";
 import { ESTIMATE_FIELD, estimateLabel, estimateOptions, type EstimateOption } from "../../shared/estimate";
 import { loadSchema } from "../../shared/schema";
-import { assigneesFor } from "../../shared/directory";
+import { assigneesFor, managedGroupsFor } from "../../shared/directory";
 import { resolveAvatars } from "../../shared/avatars";
 import { articleToText, cleanSenderName, extractFormAnswers, extractReplyQuote, makeExcerpt } from "../../shared/html-text";
 import { canManageTicketState, loadAgentOptions, loadArticles, loadTicketForViewer } from "../../shared/own-ticket";
@@ -52,7 +53,8 @@ type MessageContext = { requester: Requester; avatars: Map<number, string>; cust
 
 function toMessage(article: ZammadArticle, context: MessageContext): TicketMessage {
   const { requester, avatars, customerId, mode } = context;
-  const mine = article.created_by_id === requester.zammadUser.id;
+  const authorId = articleAuthorId(article);
+  const mine = authorId === requester.zammadUser.id;
   const system = article.sender === "System";
   const isHtml = (article.content_type ?? "").toLowerCase().includes("html");
   // Citação ("Responder") vale em qualquer mensagem escrita pelo portal: da pessoa ou do agente no app.
@@ -69,13 +71,13 @@ function toMessage(article: ZammadArticle, context: MessageContext): TicketMessa
     };
   });
   // Na visão do agente, quem não sou eu e é o solicitante aparece como "customer"; os demais, equipe.
-  const role = system ? "system" : mine ? "me" : mode === "agent" && article.created_by_id === customerId ? "customer" : "team";
+  const role = system ? "system" : mine ? "me" : mode === "agent" && authorId === customerId ? "customer" : "team";
   return {
     id: article.id,
     role,
     internal: Boolean(article.internal),
     authorName: mine ? "Você" : cleanSenderName(article.from) || (system ? "Sistema" : role === "customer" ? "Solicitante" : "Equipe"),
-    avatarUrl: system ? null : (avatars.get(article.created_by_id) ?? null),
+    avatarUrl: system ? null : (avatars.get(authorId) ?? null),
     text: articleToText(split.html, article.content_type ?? "text/plain"),
     quote: quoted.quote ? { ...quoted.quote, targetId: null } : null,
     answers: split.answers,
@@ -195,7 +197,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const state = describeState(ticket.state ?? "");
   const avatars = await resolveAvatars(
     requester,
-    articles.data.filter((article) => article.sender !== "System").map((article) => article.created_by_id),
+    articles.data.filter((article) => article.sender !== "System").map((article) => articleAuthorId(article)),
   ).catch(() => new Map<number, string>());
   // Mensagem de sistema (ex.: "e-mail não enviado") é ruído interno; fica de fora.
   const messages = articles.data
@@ -233,7 +235,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const open = openChildren(children);
   const childGroups = schema.success ? childGroupOptions(schema.data.groups, ticket.group_id) : [];
 
-  const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginNotes] = await Promise.all([
+  const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginNotes, managedGroups] = await Promise.all([
     ticket.customer_id === meId ? Promise.resolve(null) : getPerson(ticket.customer_id),
     ticket.owner_id && ticket.owner_id !== meId ? getPerson(ticket.owner_id) : Promise.resolve(null),
     buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline }),
@@ -244,6 +246,8 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     mode === "agent" ? loadHistory(requester, ticket, estimateChoices) : Promise.resolve(null),
     // Notas do plugin (banco do Colabora): só a equipe; banco indisponível não derruba a tela.
     mode === "agent" ? loadPluginNotes(ticket.id) : Promise.resolve([]),
+    // Grupos que a pessoa atende: só neles ela troca o solicitante (a mesma regra vale no servidor).
+    managedGroupsFor(requester),
   ]);
   // Cronômetros por etapa: só a equipe (o solicitante nunca os recebe). Gestor/admin, todos; responsável, os dele.
   const stageTimers =
@@ -316,6 +320,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
           ? { name: requester.name ?? requester.email, email: requester.email }
           : { name: requesterPerson?.name ?? "Solicitante", email: requesterPerson?.email ?? null },
       owner: unassigned ? null : { name: ticket.owner_id === meId ? "Você" : (ownerPerson?.name ?? "Responsável") },
+      canChangeRequester: requesterChangeBlock({ mode, ticketGroupId: ticket.group_id, managedGroupIds: managedGroups, closed: state.closed }) === null,
       assignedToMe: ticket.owner_id === meId,
       agent,
       tags,

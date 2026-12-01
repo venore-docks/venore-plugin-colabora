@@ -40,7 +40,7 @@ export type HistoryOptions = {
 const SYSTEM_USER_ID = 1;
 const EMPTY_OWNER = /^[-\s]*$/;
 
-const ATTRIBUTE_KIND: Record<string, TicketHistoryKind> = { state: "state", owner: "owner", group: "group", priority: "priority" };
+const ATTRIBUTE_KIND: Record<string, TicketHistoryKind> = { state: "state", owner: "owner", group: "group", priority: "priority", customer: "requester" };
 
 function kindOf(item: RawHistoryItem, options: HistoryOptions): TicketHistoryKind | null {
   if (item.history_object !== "Ticket") return null;
@@ -96,6 +96,7 @@ const KIND_LABEL: Record<TicketHistoryKind, string> = {
   group: "Setor",
   priority: "Prioridade",
   estimate: "Tempo previsto",
+  requester: "Solicitante",
 };
 
 export function describeHistoryEntry(entry: TicketHistoryEntry): string {

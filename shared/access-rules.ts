@@ -47,16 +47,20 @@ export type AccessInput = {
   role: StaffRole;
   // A superfície pede visão de agente (o app); o portal comum nunca pede.
   asAgent: boolean;
+  // O setor (grupo) do chamado é um dos que a pessoa atende (acesso `full`/`change`). Só importa a gestor/admin que abriu o
+  // próprio chamado: no setor dele mantém os controles; em chamado de OUTRO setor é só o solicitante.
+  managesGroup?: boolean;
 };
 
 // O papel é DO CHAMADO, não da conta (v1.15.0): quem abriu o chamado e não é o responsável é o solicitante nele,
-// seja qual for o papel global (admin, gestor de outro setor, agente). Só acompanha e, em Concluído, decide. O
-// gestor do setor aloca e autoriza pela Fila; se o chamado está COM a pessoa, ela o atende normalmente.
+// seja qual for o papel global (agente, ou gestor/admin de OUTRO setor). Só acompanha e, em Concluído, decide. A exceção
+// é o gestor/admin no PRÓPRIO setor (`managesGroup`): ao abrir um chamado do setor que administra, continua com os
+// controles de gestão. Se o chamado está COM a pessoa, ela o atende normalmente.
 export function viewerMode(input: AccessInput): ViewerMode | null {
   if (input.asAgent && isStaff(input.role)) {
     if (input.ownerId === input.meId) return "agent";
     // Supervisor vê o que o Zammad deixar; agente, só o que está com ele (a fila não é dele).
-    if (isSupervisor(input.role) && input.customerId !== input.meId) return "agent";
+    if (isSupervisor(input.role) && (input.customerId !== input.meId || input.managesGroup)) return "agent";
   }
   if (input.customerId === input.meId) return "customer";
   return null;

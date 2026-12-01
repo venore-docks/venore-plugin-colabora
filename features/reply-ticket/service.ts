@@ -1,6 +1,7 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { canAllocate, canCommentTicket, canWorkTicket } from "../../shared/access-rules";
 import { composeReplyBody, validateAttachments, validateReply } from "../../shared/answers";
+import { articleAuthorId } from "../../shared/requester-choice";
 import { articleVisibleText, cleanSenderName, makeExcerpt } from "../../shared/html-text";
 import { loadAgentOptions, loadArticles, loadTicketForViewer, resolveStateId } from "../../shared/own-ticket";
 import { getPerson } from "../../shared/people";
@@ -50,7 +51,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
     if (!target) return finish(failure("quote_not_found", "A mensagem que você quer responder não foi encontrada."));
     // Resposta PÚBLICA não pode citar nota interna: o trecho iria por e-mail ao solicitante.
     if (target.internal && !internal) return finish(failure("quote_internal", "Notas internas só podem ser citadas em outra nota interna."));
-    const mine = target.created_by_id === meId;
+    const mine = articleAuthorId(target) === meId;
     quote = {
       author: mine ? (requester.name ?? "Você") : cleanSenderName(target.from) || "Equipe",
       excerpt: makeExcerpt(articleVisibleText(target.body ?? "", target.content_type ?? "text/plain")) || "(anexo)",

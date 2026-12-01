@@ -2,6 +2,7 @@ import "server-only";
 import { findUserByEmail } from "@venore/plugin-sdk/auth";
 import { installableAppIconUrl, isWebPushEnabled, sendPushToActor } from "@venore/plugin-sdk/web-push";
 import type { ZammadArticle, ZammadExpandedTicket, ZammadUser } from "../contracts/zammad";
+import { articleAuthorId } from "./requester-choice";
 import { articleVisibleText } from "./html-text";
 import { diffForPush, snapshotOf, startingSnapshot, SYSTEM_USER_ID, ticketIdOfWrite, type PushArticle, type PushMessage, type PushTicket, type ZammadWriteInfo } from "./push-diff";
 import { APP_SURFACE } from "./routes";
@@ -55,7 +56,7 @@ async function readArticles(ticket: ZammadExpandedTicket, fallbackReader: string
     return result.data.map((article) => ({
       id: article.id,
       internal: Boolean(article.internal),
-      createdById: article.created_by_id,
+      createdById: articleAuthorId(article),
       text: articleVisibleText(article.body ?? "", article.content_type ?? "text/plain"),
     }));
   }

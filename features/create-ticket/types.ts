@@ -9,6 +9,8 @@ export type CreateTicketInput = {
   description: string;
   answers: Record<string, AnswerValue | null>;
   attachments: TicketAttachment[];
+  /** Id no Zammad da pessoa solicitante, quando a equipe do setor abre em nome de outra pessoa; null = quem abre. */
+  customerId?: number | null;
 };
 
 export type CreateTicketResult = OperationResult<CreatedTicket>;

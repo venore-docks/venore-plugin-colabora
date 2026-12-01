@@ -2,6 +2,26 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.25.0
+
+### Novidades
+- **Abrir chamado em nome de outra pessoa.** Na etapa "Pedido", quem atende o setor (acesso `full`/`change` no Zammad,
+  a mesma regra de quem pode ser responsável) vê "Abrir em nome de outra pessoa" e busca a pessoa por nome ou e-mail
+  (contas ativas do Zammad). O chamado nasce com ela como solicitante: aparece em "Meus chamados" dela, os avisos vão
+  para o e-mail dela e é ela quem decide no Concluído. A escrita continua indo ao Zammad em nome de quem abriu, e o
+  rodapé da primeira mensagem registra "Aberto pelo … por X, em nome de Y". No Zammad o autor da mensagem é a pessoa
+  solicitante (`origin_by_id`), e a conversa, as citações e os avisos já a tratam assim. Em setor que a pessoa não atende, nada
+  muda. O servidor confere de novo o setor e a conta escolhida (`shared/requester-choice.ts`).
+  - Gestor e admin acompanham o chamado na hora. Um agente (sem ser gestor) só o vê quando for atribuído a ele (regra
+    de leitura de sempre); a tela de sucesso diz isso no lugar do link "Acompanhar este chamado".
+- **Gestor/admin mantém os controles no chamado que abre no PRÓPRIO setor.** O bloqueio da v1.15.0 (quem abriu e não é o
+  responsável vira só solicitante) vale agora para agente e para gestor/admin de OUTRO setor. Quem administra o setor do
+  chamado continua vendo os cards de gestão (alocar, estado, prioridade, tempo previsto), também em chamado aberto por ele.
+- **Alterar o solicitante de um chamado aberto.** Na tela do chamado, a equipe do setor (e quem abriu o chamado para si e o
+  vê como solicitante) tem "Alterar solicitante": busca a pessoa, confirma o que muda e o Zammad passa o chamado a ela
+  (quem era solicitante deixa de vê-lo). Não vale para Finalizado. O histórico ganhou a linha "Solicitante: A → B", com
+  quem trocou. Se quem trocou deixa de enxergar o chamado, a tela volta ao início em vez de mostrar "não encontrado".
+
 ## v1.24.0
 
 ### Mudanças

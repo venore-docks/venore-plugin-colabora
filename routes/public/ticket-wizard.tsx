@@ -42,9 +42,11 @@ import { resolveForm } from "../../shared/form";
 import { bodyGuidanceFor, type BodyGuidance } from "../../shared/hints";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 import { fieldsUntilTip, resolvedTip } from "../../shared/self-service";
+import type { RequesterOption } from "../../shared/requester-choice";
 import { createTicketAction } from "./actions";
 import { FieldError, FieldInput, OptionChip } from "./field-input";
 import { accentFor, sectorIcon, type Accent } from "./palette";
+import { RequesterPicker } from "./requester-picker";
 
 type StepDef =
   | { kind: "sector"; title: string }
@@ -86,6 +88,8 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   const [index, setIndex] = useState(initialSector ? 1 : 0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<CreatedTicket | null>(null);
+  // Solicitante escolhido pela equipe do setor ("Abrir em nome de outra pessoa"); null = quem abre.
+  const [onBehalf, setOnBehalf] = useState<RequesterOption | null>(null);
   const [pending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -103,6 +107,9 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   const parentSector = sector && sector.parentId !== null ? byId.get(sector.parentId) : undefined;
   const sectorPath = sector ? [parentSector?.label, sector.label].filter(Boolean).join(" > ") : "";
   const guidance = bodyGuidanceFor(sector ? [sector.label, parentSector?.label ?? ""].filter(Boolean) : []);
+  // Outra pessoa como solicitante só em setor que quem abre atende; trocou para outro setor, a escolha deixa de valer.
+  const canChooseRequester = sector ? data.openForOthersGroupIds.includes(sector.groupId) : false;
+  const requesterChoice = canChooseRequester ? onBehalf : null;
 
   const steps: StepDef[] = [
     { kind: "sector", title: "Com qual setor você precisa falar?" },
@@ -206,7 +213,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   function submit() {
     if (!sector) return;
     const formData = new FormData();
-    formData.set("payload", JSON.stringify({ groupId: sector.groupId, title, description, answers }));
+    formData.set("payload", JSON.stringify({ groupId: sector.groupId, title, description, answers, customerId: requesterChoice?.id ?? null }));
     files.forEach((file) => formData.append("attachments", file));
     startTransition(async () => {
       const result = await createTicketAction(formData);
@@ -226,6 +233,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
     setTitle("");
     setDescription("");
     setFiles([]);
+    setOnBehalf(null);
     setErrors({});
     setIndex(0);
   }
@@ -309,11 +317,23 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
             onFiles={setFiles}
             limits={data.limits}
             errors={errors}
+            requester={canChooseRequester ? <RequesterPicker value={onBehalf} onChange={setOnBehalf} /> : null}
           />
         )}
 
         {current.kind === "review" && sector && (
-          <ReviewStep sector={sector} sectorPath={sectorPath} accent={accent} answers={answers} description={description} title={title} files={files} steps={steps} onEdit={goTo} />
+          <ReviewStep
+            sector={sector}
+            sectorPath={sectorPath}
+            accent={accent}
+            answers={answers}
+            description={description}
+            title={title}
+            files={files}
+            steps={steps}
+            onEdit={goTo}
+            onBehalf={requesterChoice}
+          />
         )}
       </section>
 
@@ -523,7 +543,9 @@ function DetailsStep({
   onFiles,
   limits,
   errors,
+  requester,
 }: {
+  requester: React.ReactNode;
   hint: string | null;
   guidance: BodyGuidance;
   title: string;
@@ -542,6 +564,7 @@ function DetailsStep({
 
   return (
     <div className="space-y-6">
+      {requester}
       <div className="space-y-2">
         <label htmlFor="ticket-title" className="block font-medium text-foreground">
           Título do chamado
@@ -639,6 +662,7 @@ function ReviewStep({
   files,
   steps,
   onEdit,
+  onBehalf,
 }: {
   sector: SectorForm;
   sectorPath: string;
@@ -649,10 +673,12 @@ function ReviewStep({
   files: File[];
   steps: StepDef[];
   onEdit: (index: number) => void;
+  onBehalf: RequesterOption | null;
 }) {
   const indexOf = (predicate: (step: StepDef) => boolean) => steps.findIndex(predicate);
   const detailsIndex = indexOf((step) => step.kind === "details");
   const rows: { label: string; value: string; stepIndex: number }[] = [
+    ...(onBehalf ? [{ label: "Solicitante", value: onBehalf.email ? `${onBehalf.name} (${onBehalf.email})` : onBehalf.name, stepIndex: detailsIndex }] : []),
     { label: "Setor", value: sectorPath || sector.label, stepIndex: 0 },
     ...steps.flatMap((def, stepIndex) =>
       def.kind !== "fields"
@@ -700,11 +726,13 @@ function ReviewStep({
           </li>
           <li className="flex items-start gap-3">
             <MessagesSquare className="mt-0.5 size-4 shrink-0 text-success" />
-            Você acompanha e conversa com a equipe aqui mesmo, em “Meus chamados”.
+            {onBehalf
+              ? `${onBehalf.name} fica como solicitante: acompanha, conversa com a equipe e decide quando o chamado for concluído.`
+              : "Você acompanha e conversa com a equipe aqui mesmo, em “Meus chamados”."}
           </li>
           <li className="flex items-start gap-3">
             <BellRing className="mt-0.5 size-4 shrink-0 text-success" />
-            Cada resposta também chega no seu e-mail.
+            {onBehalf ? `Cada resposta chega no e-mail de ${onBehalf.name}.` : "Cada resposta também chega no seu e-mail."}
           </li>
         </ol>
       </div>
@@ -750,6 +778,16 @@ function CreatedScreen({ ticket, onRestart, detailHref }: { ticket: CreatedTicke
             O chamado #{ticket.number} ficou registrado como resolvido por você. Obrigado: isso ajuda a equipe a melhorar as orientações.
           </p>
         </div>
+      ) : ticket.onBehalfOf ? (
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Chamado #{ticket.number} aberto em nome de {ticket.onBehalfOf}!</h2>
+          <p className="mx-auto max-w-md text-sm text-foreground/80">
+            {ticket.onBehalfOf} fica como solicitante e recebe os avisos por e-mail.{" "}
+            {ticket.canFollow
+              ? "Você acompanha o chamado como equipe do setor."
+              : "O chamado está na fila do setor: você passa a vê-lo quando ele for atribuído a você."}
+          </p>
+        </div>
       ) : (
         <div className="space-y-2">
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">Chamado #{ticket.number} enviado!</h2>
@@ -757,13 +795,15 @@ function CreatedScreen({ ticket, onRestart, detailHref }: { ticket: CreatedTicke
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-3">
-        <Button size="lg" asChild>
-          <Link href={detailHref}>
-            <MessagesSquare className="size-4" />
-            {ticket.selfResolved ? "Ver o registro" : "Acompanhar este chamado"}
-          </Link>
-        </Button>
-        <Button size="lg" variant="outline" onClick={onRestart}>
+        {ticket.canFollow && (
+          <Button size="lg" asChild>
+            <Link href={detailHref}>
+              <MessagesSquare className="size-4" />
+              {ticket.selfResolved ? "Ver o registro" : "Acompanhar este chamado"}
+            </Link>
+          </Button>
+        )}
+        <Button size="lg" variant={ticket.canFollow ? "outline" : "default"} onClick={onRestart}>
           Abrir outro chamado
         </Button>
       </div>
