@@ -30,6 +30,12 @@ O Colabora é a referência dessa regra.
   filho e no servidor (`create-ticket`, `create-child-ticket`). As regras vão ao navegador já recortadas
   (`formRules`: só atributos perguntáveis e workflows que mexem neles). Nunca montar a lista de campos de
   `sector.steps` no servidor: ela é a do formulário com as respostas VAZIAS.
+- **Dicas na abertura (v1.23.0)**: booleano do Zammad com prefixo `dica_` = dica ("… Resolveu?"), mostrada por Core
+  Workflow como qualquer condicional. Sim → `resolvedTip` (`shared/self-service.ts`, puro): o wizard troca "Continuar" por
+  "Registrar e encerrar" e `create-ticket` cria sem título/descrição da pessoa, só com os campos até a dica
+  (`fieldsUntilTip`) e `resolvido_na_abertura = true` (está em `NEVER_ASKED`); um gatilho do Zammad leva a Finalizado.
+  Resolvidos na abertura ficam fora de `statsScope`. Configuração no Zammad: `docs/zammad-fem.md` §3.8. Testes contra
+  `__fixtures__/support-tips-schema.ts` (recorte real + as dicas de Suporte).
 - **Banco do plugin (v1.13.0)**: schema `colabora` (`database/schema/index.ts`, migrations em `migrations/`). O Zammad
   segue a fonte da verdade do estado ATUAL; o banco guarda eventos (idempotentes por `event_id`), intervalos
   (derivados, trocados por inteiro em transação) e notas do plugin. Acesso só por `shared/ticket-store.ts`. Migration

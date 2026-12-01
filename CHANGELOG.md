@@ -2,6 +2,23 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.23.0
+
+### Novidades
+- **Dicas de autoatendimento na abertura do chamado**, configuradas no Zammad, por setor (`docs/zammad-fem.md` §3.8):
+  - campo booleano com o prefixo `dica_` = uma dica ("Desligou e ligou na tomada. Resolveu?"), mostrada e encadeada
+    por Core Workflows como qualquer campo condicional;
+  - com **Sim**, "Continuar" vira **"Registrar e encerrar"**: o chamado é criado sem Pedido nem Revisão, com título e
+    descrição gerados e `resolvido_na_abertura = true`. Um gatilho do Zammad o leva a Finalizado com a tag
+    `resolvido-na-abertura`. A tela final diz "Tudo certo, registramos!";
+  - métricas pela busca do Zammad: `dica_x:true` resolveu, `dica_x:false` viu e não resolveu;
+  - os chamados resolvidos na abertura ficam fora das contas do gestor (Início e Tempos do setor) e continuam nas listas.
+
+### Observações
+- Sem campos `dica_*` no Zammad, nada muda. Sem o campo `resolvido_na_abertura`, o chamado é criado normalmente (em
+  aberto) e a equipe o encerra.
+- `resolvido_na_abertura` nunca é perguntado (`NEVER_ASKED`).
+
 ## v1.22.0
 
 ### Correções

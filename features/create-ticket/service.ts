@@ -15,6 +15,7 @@ import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
+import { SELF_RESOLVED_FIELD, fieldsUntilTip, resolvedTip, selfResolvedDescription, selfResolvedTitle } from "../../shared/self-service";
 import { readWizardConfig } from "../../shared/wizard-config";
 import { zammadRequest } from "../../shared/zammad-client";
 import type { CreateTicketInput, CreateTicketResult } from "./types";
@@ -49,11 +50,18 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   // Campos COM as respostas: as regras condicionadas a valores (ex.: ferramenta_portal quando sistema_afetado =
   // portal) valem aqui também; resposta de campo oculto ou opção não permitida sai antes de validar.
   const resolved = resolveForm(rules, sector.groupId, sector.presentation, input.answers);
-  const { fields, answers } = resolved;
-  const titleError = validateTitle(input.title);
-  if (titleError) return finish(failure("invalid_title", titleError));
-  const descriptionError = validateDescription(input.description);
-  if (descriptionError) return finish(failure("invalid_description", descriptionError));
+  const { answers } = resolved;
+  // Sim numa dica (`dica_*`): o chamado nasce resolvido. Título e descrição são gerados aqui (a pessoa não chegou ao
+  // Pedido) e só valem os campos até a dica — o resto não foi perguntado. Quem decide é esta remontagem, não o navegador.
+  const tip = resolvedTip(resolved.fields, answers);
+  const fields = tip ? fieldsUntilTip(resolved.steps, tip.name) : resolved.fields;
+  const description = tip ? selfResolvedDescription(tip) : input.description;
+  if (!tip) {
+    const titleError = validateTitle(input.title);
+    if (titleError) return finish(failure("invalid_title", titleError));
+    const descriptionError = validateDescription(input.description);
+    if (descriptionError) return finish(failure("invalid_description", descriptionError));
+  }
   const fieldErrors = validateFields(fields, answers);
   const firstError = Object.entries(fieldErrors)[0];
   if (firstError) {
@@ -64,16 +72,21 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   if (attachmentError) return finish(failure("invalid_attachments", attachmentError));
 
   const brand = await getBrandConfig();
-  const title = input.title.trim();
+  const parentLabel = sector.parentId !== null ? sectors.find((candidate) => candidate.groupId === sector.parentId)?.label : undefined;
+  const title = tip ? selfResolvedTitle([parentLabel, sector.label].filter(Boolean).join(" > ")) : input.title.trim();
+  // O gatilho do Zammad ("Colabora - Resolvido na abertura") encerra o chamado ao ver esta marca. Sem o campo no Zammad, o
+  // chamado é criado normalmente (em aberto) e a equipe o encerra.
+  const flagExists = schema.data.attributes.some((attribute) => attribute.name === SELF_RESOLVED_FIELD && attribute.active);
   const payload = {
     title,
     group_id: sector.groupId,
     customer_id: requester.zammadUser.id,
     ...resolved.fixed,
     ...toZammadValues(fields, answers),
+    ...(tip && flagExists ? { [SELF_RESOLVED_FIELD]: true } : {}),
     article: {
       subject: title,
-      body: composeBody(input.description, fields, answers, `Aberto pelo ${brand.siteName}.`),
+      body: composeBody(description, fields, answers, `Aberto pelo ${brand.siteName}.`),
       content_type: "text/html",
       type: "web",
       // Quem abre é sempre o SOLICITANTE, mesmo sendo da equipe. Sem isto, o Zammad trata a mensagem de um
@@ -97,5 +110,5 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
   });
   if (!created.success) return finish(created);
 
-  return finish({ success: true, data: { id: created.data.id, number: String(created.data.number) } });
+  return finish({ success: true, data: { id: created.data.id, number: String(created.data.number), selfResolved: tip !== null } });
 }

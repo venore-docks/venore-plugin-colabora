@@ -5,6 +5,7 @@ import { UNASSIGNED_OWNER_ID } from "./access-rules";
 import { teamFor } from "./directory";
 import type { Requester } from "./requester";
 import { SwrCache } from "./snapshot-cache";
+import { isSelfResolvedTicket } from "./self-service";
 import { readTestRules } from "./test-rules";
 import { testTicketIds, type TestRules } from "./test-tickets";
 import { searchTestTicketIds, searchTicketsByOwner } from "./ticket-search";
@@ -92,18 +93,21 @@ async function fetchSnapshot(requester: Requester): Promise<OperationResult<Mana
 export type StatsScope = {
   // Tudo o que a pessoa enxerga agora no Zammad (abertos e encerrados, sem filtro de teste).
   visibleIds: Set<number>;
-  // Os de teste, que ficam fora das contas (vazio com "incluir chamados de teste" ligado).
+  // Os que ficam fora das contas: os de teste (vazio com "incluir chamados de teste" ligado) e os resolvidos pelo
+  // próprio solicitante na abertura (shared/self-service.ts), que entram e saem no mesmo instante.
   testIds: Set<number>;
   // Os que entram nas contas.
   isCountable: (ticket: { id: number }) => boolean;
 };
 
-// O recorte de TODA estatística (Início do gestor, Tempos do setor, registro de histórico): só o que a pessoa enxerga e
-// não é de teste. Os intervalos do banco passam pelo mesmo recorte (countableRows em shared/test-tickets.ts).
+// O recorte de TODA estatística (Início do gestor, Tempos do setor, registro de histórico): só o que a pessoa enxerga, não
+// é de teste e não foi resolvido na abertura. Os intervalos do banco passam pelo mesmo recorte (countableRows em
+// shared/test-tickets.ts).
 export function statsScope(snapshot: ManagerSnapshotRaw): StatsScope {
   const all = [...snapshot.unassigned, ...snapshot.perMember.flat()];
   const visibleIds = new Set(all.map((ticket) => ticket.id));
   const testIds = testTicketIds(all, snapshot.testRules, new Set(snapshot.taggedIds));
+  for (const ticket of all) if (isSelfResolvedTicket(ticket)) testIds.add(ticket.id);
   return { visibleIds, testIds, isCountable: (ticket) => !testIds.has(ticket.id) };
 }
 

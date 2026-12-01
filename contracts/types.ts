@@ -122,7 +122,8 @@ export type TicketSummary = {
   updatedAt: string;
 };
 
-export type CreatedTicket = { id: number; number: string };
+// selfResolved: a pessoa respondeu Sim a uma dica (`dica_*`) e o chamado foi criado já como resolvido na abertura.
+export type CreatedTicket = { id: number; number: string; selfResolved: boolean };
 
 export type TicketAttachmentInfo = {
   id: number;

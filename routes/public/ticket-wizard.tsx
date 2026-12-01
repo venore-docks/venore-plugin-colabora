@@ -41,6 +41,7 @@ import { matchesSearch } from "../../shared/customer-stats";
 import { resolveForm } from "../../shared/form";
 import { bodyGuidanceFor, type BodyGuidance } from "../../shared/hints";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
+import { fieldsUntilTip, resolvedTip } from "../../shared/self-service";
 import { createTicketAction } from "./actions";
 import { FieldError, FieldInput, OptionChip } from "./field-input";
 import { accentFor, sectorIcon, type Accent } from "./palette";
@@ -112,6 +113,10 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   const current = steps[Math.min(index, steps.length - 1)];
   const questionSteps = steps.filter((step) => step.kind === "fields");
   const questionNumber = current.kind === "fields" ? questionSteps.indexOf(current) + 1 : 0;
+  // Dica (`dica_*`) respondida com Sim nesta etapa: o resto da etapa some e "Continuar" vira "Registrar e encerrar" (o
+  // chamado é criado já resolvido, sem Pedido nem Revisão; o servidor confere a mesma regra).
+  const stepTip = current.kind === "fields" ? resolvedTip(current.step.fields, answers) : null;
+  const stepFields = current.kind === "fields" ? (stepTip ? fieldsUntilTip([current.step], stepTip.name) : current.step.fields) : [];
 
   // Troca de etapa: a nova etapa costuma ser mais curta que a anterior e o navegador ficaria no fim da página.
   // Depois de pintar a etapa nova, volta ao topo do formulário (descontando o cabeçalho fixo do site) e foca o
@@ -177,7 +182,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
     let next: Record<string, string> = {};
     // Com o setor aberto (tem subdivisões) falta o ASSUNTO, não o setor.
     if (current.kind === "sector" && !sector) next = { sector: parentId !== null ? SUBJECT_REQUIRED_MESSAGE : SECTOR_REQUIRED_MESSAGE };
-    if (current.kind === "fields") next = validateFields(current.step.fields, answers);
+    if (current.kind === "fields") next = validateFields(stepFields, answers);
     if (current.kind === "details") {
       const titleError = validateTitle(title);
       const descriptionError = validateDescription(description);
@@ -193,7 +198,9 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   function handleNext(event?: React.FormEvent) {
     event?.preventDefault();
     if (current.kind === "review") return submit();
-    if (validateCurrent()) goTo(index + 1);
+    if (!validateCurrent()) return;
+    if (stepTip) submit();
+    else goTo(index + 1);
   }
 
   function submit() {
@@ -269,7 +276,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
 
         {current.kind === "fields" && (
           <div className="space-y-8">
-            {current.step.fields.map((field) => (
+            {stepFields.map((field) => (
               <FieldInput
                 key={field.name}
                 field={field}
@@ -280,6 +287,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
                 onChange={(value) => setAnswer(field.name, value)}
               />
             ))}
+            {stepTip && <ResolvedTipNotice />}
           </div>
         )}
 
@@ -325,6 +333,11 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
             <>
               <Send className="size-4" />
               {pending ? "Enviando…" : "Enviar chamado"}
+            </>
+          ) : stepTip ? (
+            <>
+              <CircleCheck className="size-4" />
+              {pending ? "Registrando…" : "Registrar e encerrar"}
             </>
           ) : (
             <>
@@ -708,21 +721,46 @@ function EditButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+// Dica respondida com Sim: explica o que "Registrar e encerrar" faz e como voltar atrás.
+function ResolvedTipNotice() {
+  return (
+    <div role="status" className="flex gap-3 rounded-md border border-success-border bg-success-soft p-4">
+      <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-foreground">Que bom que resolveu!</p>
+        <p className="text-sm text-foreground/80">
+          Ao registrar, a equipe fica sabendo e o chamado é encerrado na hora, sem você precisar escrever mais nada. Se ainda precisar de ajuda, mude a resposta para
+          “Não”.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function CreatedScreen({ ticket, onRestart, detailHref }: { ticket: CreatedTicket; onRestart: () => void; detailHref: string }) {
   return (
     <div className="space-y-6 rounded-lg border border-t-4 border-success-border border-t-success bg-success-soft p-8 text-center sm:p-12">
       <span className="mx-auto grid size-16 place-items-center rounded-full bg-success text-success-foreground">
         <Check className="size-8" strokeWidth={2.5} />
       </span>
-      <div className="space-y-2">
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Chamado #{ticket.number} enviado!</h2>
-        <p className="mx-auto max-w-md text-sm text-foreground/80">O setor já recebeu o seu pedido. Quando a equipe responder, avisamos por e-mail e você conversa por aqui.</p>
-      </div>
+      {ticket.selfResolved ? (
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Tudo certo, registramos!</h2>
+          <p className="mx-auto max-w-md text-sm text-foreground/80">
+            O chamado #{ticket.number} ficou registrado como resolvido por você. Obrigado: isso ajuda a equipe a melhorar as orientações.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Chamado #{ticket.number} enviado!</h2>
+          <p className="mx-auto max-w-md text-sm text-foreground/80">O setor já recebeu o seu pedido. Quando a equipe responder, avisamos por e-mail e você conversa por aqui.</p>
+        </div>
+      )}
       <div className="flex flex-wrap justify-center gap-3">
         <Button size="lg" asChild>
           <Link href={detailHref}>
             <MessagesSquare className="size-4" />
-            Acompanhar este chamado
+            {ticket.selfResolved ? "Ver o registro" : "Acompanhar este chamado"}
           </Link>
         </Button>
         <Button size="lg" variant="outline" onClick={onRestart}>

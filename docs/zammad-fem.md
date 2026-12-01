@@ -241,6 +241,46 @@ prioridade e tempo previsto, com data, hora (America/Sao_Paulo) e quem mudou ("S
 é o histórico do próprio Zammad (`GET /ticket_history/:id`; `shared/ticket-history.ts`), então o Colabora não grava
 nada à parte. O solicitante **não** vê o histórico: o Zammad só entrega o histórico a quem tem papel de agente.
 
+### 3.8 Dicas de autoatendimento na abertura (v1.23.0)
+Qualquer setor pode orientar o colaborador durante a abertura ("Desligou e ligou na tomada. Resolveu?") e, se
+resolver, registrar o chamado já encerrado. **Tudo é configurado no Zammad**; o plugin só segue a convenção
+(`shared/self-service.ts`).
+
+**No Zammad, por setor:**
+1. **Campo de dica**: atributo de Ticket do tipo **Booleano**, nome técnico com o prefixo **`dica_`**
+   (ex.: `dica_projetor_energia`), exibição = a pergunta ("… Resolveu?"), rótulos Sim/Não e **sem valor padrão**.
+   Telas: mostrar na criação e na edição, sem obrigatório (quem mostra é o Core Workflow).
+2. **Core Workflow "ocultas por padrão"** (criação e edição, sem condição): esconde as dicas do setor. Mesmo padrão do
+   workflow 58.
+3. **Core Workflows de exibição** (só criação): `Grupo é <setor>` + a condição que libera a dica (ex.:
+   `item_atendimento é projetor_tv`) → mostrar e tornar obrigatório. Para encadear, a dica seguinte tem também a
+   condição `<dica anterior> é Não`. Fora da criação as dicas ficam ocultas (a equipe lê as respostas no resumo do
+   primeiro artigo).
+4. **Uma vez só (todos os setores)**: o booleano **`resolvido_na_abertura`** (sem padrão, oculto em toda tela) e o
+   gatilho **"Colabora - Resolvido na abertura"** (ação criado + `resolvido_na_abertura` é Sim → estado Finalizado,
+   tag `resolvido-na-abertura`, sem e-mail).
+
+**No portal:** a dica aparece na etapa do campo que a libera, logo abaixo dele. Com **Sim**, o resto da etapa some,
+"Continuar" vira **"Registrar e encerrar"** e o chamado é criado sem Pedido nem Revisão: título "Resolvido na
+abertura: <setor>", descrição com a orientação que resolveu, os campos respondidos até a dica e
+`resolvido_na_abertura = true` (só se o campo existir no Zammad; senão o chamado fica aberto e a equipe encerra). O
+servidor remonta o formulário e só aceita o envio sem título e descrição se encontrar uma dica com Sim. Esses
+chamados ficam **fora das contas do gestor** (`statsScope`); continuam nas listas.
+
+**Métricas (busca do Zammad):** `resolvido_na_abertura:true` (resolvidos na abertura), `dica_x:true` (a dica x
+resolveu), `dica_x:false` (viu a dica x e não resolveu: virou chamado de verdade). Por isso as dicas **não podem ter
+valor padrão** — um padrão "Não" contaria quem nunca viu a dica.
+
+**Cuidados:**
+- Campo **obrigatório depois da dica** (numa etapa seguinte) faz a API recusar o chamado resolvido: ponha as dicas
+  depois dos obrigatórios (`fieldSteps` no setor) ou crie um Core Workflow que torna os demais opcionais quando a dica
+  é Sim.
+- Não apague campo de dica com dados (perde a métrica): desative.
+- Os campos são globais do Ticket: o workflow "ocultas por padrão" é o que impede que apareçam em outros setores.
+
+Primeiro setor: Tecnologia::Suporte (19), com 7 dicas para Computador, Projetor/TV e Internet/Wi-Fi; recorte em
+`shared/__fixtures__/support-tips-schema.ts`.
+
 ---
 
 ## 4. Pendências
@@ -259,3 +299,7 @@ nada à parte. O solicitante **não** vê o histórico: o Zammad só entrega o h
 - Histórico para o solicitante: o Zammad não o entrega a cliente; se for preciso, o Colabora teria de gravar as
   mudanças à parte (ver o épico de prazos por etapa).
 - Revogar o token pessoal que foi colado no chat; produção com token de usuário técnico.
+- **v1.23.0 — dicas na abertura (§3.8)**, testar em produção com um chamado de teste: (a) o cliente consegue gravar
+  `resolvido_na_abertura` estando oculto pelo Core Workflow; (b) o gatilho leva a Finalizado mesmo com os obrigatórios
+  desse estado; (c) quais avisos saem na criação (gatilhos de e-mail e o aviso de "novo chamado" que o Zammad manda aos
+  agentes do grupo). Só depois ativar os workflows de exibição.

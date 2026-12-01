@@ -13,6 +13,7 @@ import type { ZammadAttribute, ZammadGroup, ZammadSchema, ZammadWorkflow } from 
 import type { Answers } from "./answers";
 import { stripNumbersFromOptions } from "./format";
 import { DEFAULT_AUDIENCE, isSectorVisible, type AudienceViewer } from "./audience";
+import { SELF_RESOLVED_FIELD } from "./self-service";
 import {
   allowedGroupIds,
   applicableWorkflows,
@@ -60,7 +61,9 @@ export type BuildOptions = {
 // `prioridade_sugerida` (o Zammad não deixa cliente ver a prioridade nativa na criação), que o wizard pergunta
 // normalmente e os gatilhos "Sincronizar Prioridade - …" copiam para a nativa na criação.
 // `tempo_previsto`, `prazo_entrega` e `motivo_pausa` são do andamento (gestor/agente), nunca da abertura.
+// `resolvido_na_abertura` é marcado pelo plugin quando a pessoa responde Sim a uma dica (shared/self-service.ts).
 export const NEVER_ASKED: ReadonlySet<string> = new Set([
+  SELF_RESOLVED_FIELD,
   "priority_id",
   "tempo_previsto",
   "prazo_entrega",

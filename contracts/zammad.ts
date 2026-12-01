@@ -76,6 +76,8 @@ export type ZammadExpandedTicket = {
   updated_by_id?: number | null;
   last_contact_agent_at?: string | null;
   last_contact_customer_at?: string | null;
+  // Resolvido pelo próprio solicitante na abertura (dica `dica_*` com Sim, v1.23.0). Ausente se o campo não existe no Zammad.
+  resolvido_na_abertura?: boolean | null;
 };
 
 export type ZammadTicketState = { id: number; name: string; state_type_id: number; active: boolean };
