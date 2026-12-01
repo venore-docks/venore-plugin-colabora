@@ -114,8 +114,8 @@ O Colabora é a referência dessa regra.
   Concluído. EXCEÇÃO (v1.25.0): gestor/admin que abre chamado do setor que ele ATENDE (`managesGroup`, calculado em
   `loadTicketForViewer` por `managedGroupsFor`) mantém os controles de gestão. Antes disso, valia também no próprio setor.
   Prioridade (`canSetPriority`), tempo previsto, prazo e "Mudar estado manualmente" são só de gestor/admin, na
-  tela E no servidor. Cronômetro por etapa: `shared/stage-timers.ts` (puro, do histórico do Zammad; gestor vê tudo,
-  responsável só `WORKER_STEPS`, solicitante nada: o dado nem sai do servidor).
+  tela E no servidor. Cronômetro por etapa: `shared/stage-timers.ts` (puro, do histórico do Zammad; gestor, admin e
+  agente veem todas as etapas e o total desde a v1.26.1, solicitante nada: o dado nem sai do servidor).
 - **Cronômetros registrados (v1.16.0)**: `shared/timer-sync.ts` lê o histórico do Zammad e grava eventos
   (`timer-events.ts`, puro) e intervalos corridos+úteis (`intervals.ts`, puro) no banco; roda a cada leitura da
   equipe (`get-ticket`) e em "Atualizar registros" (`features/sync-sector-timers`). Sem responsável é o usuário 1

@@ -239,8 +239,8 @@ export type TicketHistoryEntry = {
 };
 
 // Cronômetro por etapa (v1.15.0), calculado do histórico do Zammad (tempo corrido; horas úteis vêm com a etapa 4 do
-// plano). `rows`: só as etapas por onde o chamado passou. O gestor vê todas e o total; o responsável, só as etapas do
-// trabalho dele (`scope: "own"`); o solicitante, nenhuma (o campo vem null).
+// plano). `rows`: só as etapas por onde o chamado passou. A equipe (gestor, admin e agente) vê todas e o total; `scope: "own"`
+// (só as etapas do responsável) não é mais pedido pela tela desde a v1.26.1; o solicitante, nenhuma (o campo vem null).
 export type StageTimerRow = { step: FlowStepKey; label: string; seconds: number; running: boolean };
 export type StageTimers = { scope: "all" | "own"; rows: StageTimerRow[]; total: number | null };
 

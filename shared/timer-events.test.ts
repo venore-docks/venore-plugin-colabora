@@ -41,6 +41,13 @@ describe("historyToEvents", () => {
     expect(events[3]).toMatchObject({ stateId: 8, stateName: "Em andamento", ownerId: 7 });
   });
 
+  it("lê o formato real da API do Zammad 7.x (`type`/`object`/`attribute`)", () => {
+    const real: RawHistory = {
+      history: (RAW.history ?? []).map(({ history_type, history_object, history_attribute, ...rest }) => ({ ...rest, type: history_type, object: history_object, attribute: history_attribute })),
+    };
+    expect(historyToEvents(real, REF)).toEqual(events);
+  });
+
   it("campo que nunca mudou vale o atual do chamado", () => {
     expect(historyToEvents({ history: [] }, REF)).toEqual([expect.objectContaining({ stateId: 8, stateName: "Em andamento", groupId: 21, ownerId: 7 })]);
   });

@@ -7,12 +7,17 @@ import { describeState } from "./ticket-state";
 // Puro: testado em ticket-history.test.ts.
 //
 // Formato do Zammad (um item por mudança; artigos, notificações e e-mails também aparecem e ficam de fora):
-//   { history: [{ history_type: "created" | "updated" | …, history_object: "Ticket" | "Ticket::Article" | …,
-//                 history_attribute: "state" | "owner" | "group" | "priority" | <campo> | null,
+//   { history: [{ type: "created" | "updated" | …, object: "Ticket" | "Ticket::Article" | …,
+//                 attribute: "state" | "owner" | "group" | "priority" | <campo> | null,
 //                 value_from, value_to, created_by_id, created_at }],
 //     assets: { User: { "<id>": { firstname, lastname } } } }
+// A API (`History.list` do Zammad 7.x) manda `type`/`object`/`attribute`; as versões `history_*` são aceitas também.
+// Até a v1.26.0 o plugin lia só `history_*`: o histórico vinha vazio e os cronômetros punham todo o tempo na etapa atual.
 
 export type RawHistoryItem = {
+  type?: string | null;
+  object?: string | null;
+  attribute?: string | null;
   id?: number | null;
   id_from?: number | null;
   id_to?: number | null;
@@ -39,6 +44,17 @@ export type HistoryOptions = {
 // Zammad usa o usuário 1 para o próprio sistema (gatilhos, agendador) e "- -" como nome do responsável vazio.
 const SYSTEM_USER_ID = 1;
 const EMPTY_OWNER = /^[-\s]*$/;
+
+// Itens do histórico com os nomes `history_*` preenchidos, venham eles como `type`/`object`/`attribute` (API do
+// Zammad) ou já como `history_*`.
+export function historyItems(raw: RawHistory): RawHistoryItem[] {
+  return (raw.history ?? []).map((item) => ({
+    ...item,
+    history_type: item.history_type ?? item.type ?? null,
+    history_object: item.history_object ?? item.object ?? null,
+    history_attribute: item.history_attribute ?? item.attribute ?? null,
+  }));
+}
 
 const ATTRIBUTE_KIND: Record<string, TicketHistoryKind> = { state: "state", owner: "owner", group: "group", priority: "priority", customer: "requester" };
 
@@ -76,7 +92,7 @@ function actorName(raw: RawHistory, id: number | null | undefined): string | nul
 
 export function toTicketHistory(raw: RawHistory, options: HistoryOptions = {}): TicketHistoryEntry[] {
   const entries: TicketHistoryEntry[] = [];
-  for (const item of raw.history ?? []) {
+  for (const item of historyItems(raw)) {
     const kind = kindOf(item, options);
     if (!kind || !item.created_at) continue;
     const from = kind === "created" ? null : display(kind, item.value_from, options);

@@ -1,5 +1,5 @@
 import type { TicketEventInput } from "./ticket-store";
-import type { RawHistory, RawHistoryItem } from "./ticket-history";
+import { historyItems, type RawHistory, type RawHistoryItem } from "./ticket-history";
 import { normalizeName } from "./flow";
 
 // Do histórico do Zammad (`GET /ticket_history/:id`) para os EVENTOS que o banco do Colabora guarda (v1.16.0).
@@ -54,7 +54,7 @@ function stateOf(name: string | null | undefined, id: number | null | undefined,
 }
 
 export function historyToEvents(raw: RawHistory, ref: TimerTicketRef): TicketEventInput[] {
-  const changes = (raw.history ?? [])
+  const changes = historyItems(raw)
     .filter((item) => item.history_object === "Ticket" && item.history_type === "updated" && ["state", "group", "owner"].includes(item.history_attribute ?? "") && !Number.isNaN(time(item)))
     .sort((a, b) => time(a) - time(b) || (a.id ?? 0) - (b.id ?? 0));
 

@@ -2,6 +2,20 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.26.1
+
+### Correções
+- **Cronômetros contavam todo o tempo na etapa atual.** O Zammad 7.x devolve o histórico (`GET /ticket_history/:id`)
+  com as chaves `type`/`object`/`attribute`, e o plugin lia só `history_type`/`history_object`/`history_attribute`: o
+  histórico chegava vazio, a seção Histórico ficava sem as mudanças e o cronômetro punha o tempo desde a abertura na
+  etapa atual (ex.: ao passar de Novo para Em análise, as horas de Novo iam junto). Agora as duas formas são lidas
+  (`historyItems` em `shared/ticket-history.ts`), também no registro dos cronômetros do setor (`timer-events.ts`).
+  Os registros antigos se corrigem na próxima leitura do chamado ou em "Atualizar registros".
+
+### Mudanças
+- **Agentes veem todos os cronômetros do chamado.** O card mostra o tempo de cada estado e o total do chamado para
+  gestor, admin e agente (antes o agente via só as etapas do trabalho dele, sem o total). O solicitante segue sem ver.
+
 ## v1.25.0
 
 ### Novidades

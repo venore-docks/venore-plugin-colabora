@@ -249,10 +249,11 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     // Grupos que a pessoa atende: só neles ela troca o solicitante (a mesma regra vale no servidor).
     managedGroupsFor(requester),
   ]);
-  // Cronômetros por etapa: só a equipe (o solicitante nunca os recebe). Gestor/admin, todos; responsável, os dele.
+  // Cronômetros por etapa: só a equipe (o solicitante nunca os recebe). Gestor, admin e agente veem todas as etapas e o
+  // total do chamado (v1.26.1; antes o agente via só as etapas do trabalho dele).
   const stageTimers =
     mode === "agent" && agent && history
-      ? buildStageTimers({ history, createdAt: ticket.created_at, currentStep: state.step, closed: state.closed, now: new Date(), scope: agent.canAllocate ? "all" : "own" })
+      ? buildStageTimers({ history, createdAt: ticket.created_at, currentStep: state.step, closed: state.closed, now: new Date(), scope: "all" })
       : null;
   // Tempo e prazo (v1.19.0): só a equipe, nas etapas de atendimento. O consumo do previsto vem do histórico (só Em
   // andamento, horas úteis); sem histórico, o prazo continua valendo e o consumo fica desconhecido.

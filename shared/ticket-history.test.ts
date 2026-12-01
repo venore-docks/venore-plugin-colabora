@@ -65,4 +65,17 @@ describe("troca de solicitante", () => {
     expect(entry).toMatchObject({ kind: "requester", from: "Gil Gestor", to: "Maria Souza", byName: "Gil Gestor" });
     expect(describeHistoryEntry(entry)).toBe("Solicitante: Gil Gestor → Maria Souza");
   });
+
+  it("lê o formato real da API do Zammad 7.x (`type`/`object`/`attribute`)", () => {
+    const raw: RawHistory = {
+      history: [
+        { type: "created", object: "Ticket", created_by_id: 7, created_at: "2026-12-01T10:00:00.000Z" },
+        { type: "updated", object: "Ticket", attribute: "state", value_from: "Novo", value_to: "Em análise", created_by_id: 9, created_at: "2026-12-01T16:15:00.000Z" },
+        { type: "created", object: "Ticket::Article", created_by_id: 9, created_at: "2026-12-01T16:15:01.000Z" },
+      ],
+    };
+    const entries = toTicketHistory(raw);
+    expect(entries.map((entry) => entry.kind)).toEqual(["created", "state"]);
+    expect(entries[1]).toMatchObject({ from: "Novo", to: "Em análise" });
+  });
 });

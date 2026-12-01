@@ -5,8 +5,8 @@ import { Timer } from "lucide-react";
 import type { StageTimers } from "../../contracts/types";
 import { formatDuration } from "../../shared/stage-timers";
 
-// Cronômetros por etapa (v1.15.0). Só a equipe recebe `timers`: o gestor vê todas as etapas e o total; o responsável,
-// só as etapas do trabalho dele (o servidor já filtra, aqui só se mostra). Recolhido por padrão (é consulta, não
+// Cronômetros por etapa (v1.15.0). Só a equipe recebe `timers`: gestor, admin e agente veem todas as etapas e o total
+// (o servidor decide, aqui só se mostra). Recolhido por padrão (é consulta, não
 // ação), com a etapa em curso e o tempo dela no resumo. A etapa em curso conta ao vivo.
 export function StageTimersPanel({ timers }: { timers: StageTimers }) {
   const [elapsed, setElapsed] = useState(0);
@@ -57,7 +57,7 @@ export function StageTimersPanel({ timers }: { timers: StageTimers }) {
           </p>
         )}
         <p className="text-xs text-muted-foreground">
-          {timers.scope === "all" ? "Tempo corrido, do histórico do chamado. Só a equipe vê os cronômetros." : "Você vê só as etapas do seu atendimento. Tempo corrido."}
+          {timers.scope === "all" ? "Tempo corrido em cada estado, do histórico do chamado. Só a equipe vê os cronômetros." : "Você vê só as etapas do seu atendimento. Tempo corrido."}
         </p>
       </div>
     </details>
