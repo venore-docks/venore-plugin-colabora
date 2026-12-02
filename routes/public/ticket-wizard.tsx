@@ -720,7 +720,7 @@ function DetailsStep({
             if (!filesFull) addFiles(Array.from(event.dataTransfer.files));
           }}
           className={cn(
-            "flex w-full items-center gap-3 rounded-lg border border-dashed p-4 *:pointer-events-none text-start transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+            "flex w-full items-center gap-3 rounded-lg border border-dashed p-4 *:pointer-events-none text-start transition-colors hover:border-foreground/30 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
             dragging && "border-primary bg-muted/60",
           )}
         >

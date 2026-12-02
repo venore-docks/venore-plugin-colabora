@@ -44,7 +44,7 @@ export function AwaitingBadge({ label = "Aguardando você" }: { label?: string }
 // Lista padrão (regra de design): um cartão, linhas separadas por divisórias.
 export const LIST_CLASS = "divide-y overflow-hidden rounded-lg border bg-card";
 export const ROW_LINK_CLASS =
-  "group flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none";
+  "group flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
 
 const DATE_TIME = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 

@@ -36,7 +36,7 @@ function durationLabel(seconds: number, daySeconds: number): string {
 // Um número da faixa: clicável, com uma linha de contexto. A cor fica no contexto que pede ação.
 function Stat({ label, value, suffix, hint, hintClass, valueClass, href }: { label: string; value: string | number; suffix?: string; hint: string; hintClass?: string; valueClass?: string; href: string }) {
   return (
-    <Link href={href} className="block min-w-0 space-y-0.5 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none">
+    <Link href={href} className="block min-w-0 space-y-0.5 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
       <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
         {label}
         <LinkPending />

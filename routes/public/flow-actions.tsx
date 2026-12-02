@@ -126,7 +126,7 @@ export function FlowButton({ label, color, icon, emphasis, prompt, reason, confi
                 key={option.value}
                 className={cn(
                   "flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                  picked === option.value ? "border-foreground/40 bg-muted" : "hover:bg-muted/60",
+                  picked === option.value ? "border-foreground/40 bg-muted" : "hover:bg-muted",
                 )}
               >
                 <input type="radio" name={`${fieldId}-choice`} value={option.value} checked={picked === option.value} onChange={() => setPicked(option.value)} className="size-4" />

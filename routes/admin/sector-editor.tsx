@@ -161,7 +161,7 @@ export function SectorEditor({ sector, parentName, peopleGroups }: Props) {
                   onClick={() => setMode(option.mode)}
                   className={cn(
                     "flex min-w-0 flex-col gap-1 rounded-md border p-3 text-start transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40",
+                    active ? "border-primary bg-primary/5" : "border-border hover:bg-muted",
                   )}
                 >
                   <span className="text-sm font-medium text-foreground">{option.title}</span>
@@ -195,7 +195,7 @@ export function SectorEditor({ sector, parentName, peopleGroups }: Props) {
                           onClick={() => toggleGroup(group.id)}
                           className={cn(
                             "inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                            on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted/40",
+                            on ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted",
                           )}
                         >
                           <span className="truncate">{group.name}</span>

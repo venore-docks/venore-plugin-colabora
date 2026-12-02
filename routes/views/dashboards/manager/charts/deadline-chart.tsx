@@ -64,7 +64,7 @@ export function DeadlineChart({ slices, total }: { slices: DeadlineSlice[]; tota
           <li key={slice.key}>
             <Link
               href={slice.href}
-              className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span

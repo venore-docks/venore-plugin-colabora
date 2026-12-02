@@ -157,7 +157,7 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                           <li key={item.ticketId}>
                             <Link
                               href={surface.detail(item.ticketId)}
-                              className="flex items-baseline justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                              className="flex items-baseline justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                             >
                               <span className="min-w-0">
                                 <span className="block truncate text-sm font-medium text-foreground">{item.title ?? `Chamado ${item.ticketId}`}</span>
@@ -184,7 +184,7 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                           <li key={agent.id}>
                             <Link
                               href={surface.teamAgent(agent.id)}
-                              className="flex items-baseline justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                              className="flex items-baseline justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                             >
                               <span className="min-w-0">
                                 <span className="block truncate text-sm font-medium text-foreground">{agent.name}</span>

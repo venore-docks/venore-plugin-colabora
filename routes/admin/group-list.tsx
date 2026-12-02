@@ -88,7 +88,7 @@ export function GroupList({ groups, sectorNames }: { groups: PeopleGroupSummary[
               href={`/admin/colabora/grupos/${group.id}`}
               className="group block h-full rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <Card className="h-full transition-colors group-hover:bg-muted/40">
+              <Card className="h-full transition-colors group-hover:bg-muted">
                 <CardContent className="flex h-full flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">

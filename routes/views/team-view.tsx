@@ -74,7 +74,7 @@ export async function TeamView({ surfaceKey, query }: { surfaceKey: SurfaceKey; 
               <Link
                 href={surface.queue}
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  "flex items-center justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   queue > 0 ? "border-warning-border bg-warning-soft" : "bg-card",
                 )}
               >
@@ -90,7 +90,7 @@ export async function TeamView({ surfaceKey, query }: { surfaceKey: SurfaceKey; 
 
               <Link
                 href={surface.timers}
-                className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="min-w-0 space-y-0.5">
                   <span className="block text-sm font-semibold text-foreground">Tempos por etapa</span>
@@ -142,7 +142,7 @@ export async function TeamView({ surfaceKey, query }: { surfaceKey: SurfaceKey; 
                         <li key={agent.id}>
                           <Link
                             href={surface.teamAgent(agent.id)}
-                            className="group block space-y-2 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                            className="group block space-y-2 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                           >
                             <span className="flex items-center gap-3">
                               <span className="min-w-0 flex-1">

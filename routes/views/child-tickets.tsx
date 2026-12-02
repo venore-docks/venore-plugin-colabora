@@ -43,7 +43,7 @@ function ChildRow({ child, href }: { child: LinkedTicket; href: string }) {
   const meta = [child.group, child.ownerName ? `com ${child.ownerName}` : "sem responsável"].join(" · ");
   return (
     <li>
-      <Link href={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      <Link href={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{child.title}</span>
           <span className="block truncate text-xs text-muted-foreground">{meta}</span>

@@ -163,7 +163,7 @@ export function ChildTicketDialog({ parentId, isSupervisor, assignees, groups }:
       onClick={() => changeMode(value)}
       className={cn(
         "flex-1 rounded-md border px-3 py-2 text-start text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        mode === value ? "border-foreground/50 bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/50",
+        mode === value ? "border-foreground/50 bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted",
       )}
     >
       <span className="block">{label}</span>

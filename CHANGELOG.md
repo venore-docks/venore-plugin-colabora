@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.26.2
+
+### Correções
+- **Hover de linha e de cartão quase invisível no modo claro.** As listas (Fila, Equipe, Meus chamados, Início do
+  gestor, tempos do setor, filhos do chamado, admin) usavam `hover:bg-muted/50` (e `/40`, `/60`): meio `muted` sobre o
+  cartão dá cerca de 1,06:1. Agora é `hover:bg-muted` (e `focus-visible:bg-muted`) cheio, que com o Aurora 0.2.7 separa
+  do cartão. Só classes; nenhum comportamento muda.
+
 ## v1.26.1
 
 ### Correções
