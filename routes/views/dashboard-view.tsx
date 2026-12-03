@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { BlockedNotice } from "../public/shared";
@@ -25,6 +26,8 @@ export async function DashboardView({ surfaceKey, query }: { surfaceKey: Surface
     );
   }
   const { viewer } = entered;
+  // O Diretor Geral recebe só o relatório dos setores: o Início dele é essa tela.
+  if (viewer.isDirector) redirect(surface.report);
   const firstName = viewer.name.trim().split(/\s+/)[0] || "colaborador";
 
   return (

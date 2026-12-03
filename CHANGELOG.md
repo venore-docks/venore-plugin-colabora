@@ -2,6 +2,16 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.27.0
+
+### Novidades
+- **Relatório dos setores para o Diretor Geral.** Quem tem o papel "Diretor Geral" no Zammad passa a ter a aba
+  Relatório (e só ela, mais os próprios chamados): uma linha por setor principal com em aberto, prazo vencido, sem
+  responsável, entraram, finalizados e tempo mediano até finalizar, com filtro de período (7/30/90 dias) e de tempo
+  (úteis/corrido). Clicar no setor abre os subsetores. Só números, nenhum chamado individual; chamados de teste e
+  resolvidos na abertura ficam fora. O papel precisa de acesso de leitura aos grupos no Zammad. Regras puras em
+  `shared/sector-report.ts`; tela em `routes/views/director-report-view.tsx`.
+
 ## v1.26.2
 
 ### Correções

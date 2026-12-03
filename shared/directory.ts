@@ -2,6 +2,7 @@ import "server-only";
 import { staffRoleOf, type StaffRole } from "./access-rules";
 import type { Requester } from "./requester";
 import { assigneesForGroup, managedGroupIds, memberGroupIds, teamOf, type DirRole, type DirUser } from "./team-rules";
+import { isDirectorRoleName } from "./sector-report";
 import { zammadRequest } from "./zammad-client";
 
 // Papéis, usuários e grupos do Zammad (quem atende o quê), lidos com o token da integração e guardados
@@ -104,4 +105,12 @@ export async function teamFor(requester: Requester): Promise<TeamForResult> {
   const memberGroups: Record<number, number[]> = {};
   for (const member of members) memberGroups[member.id] = memberGroupIds(member, roles, groupIds);
   return { groupIds, members, memberGroups };
+}
+
+// A pessoa tem o papel "Diretor Geral" no Zammad (shared/sector-report.ts)? Falha de leitura = não (falha segura).
+export async function isDirectorFor(requester: Requester): Promise<boolean> {
+  const roles = await loadDirRoles();
+  if (!roles) return false;
+  const mine = new Set(requester.zammadUser.role_ids);
+  return roles.some((role) => mine.has(role.id) && isDirectorRoleName(role.name));
 }

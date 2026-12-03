@@ -23,3 +23,14 @@ describe("navItemsFor: aba Planner", () => {
     expect(app?.href).toBe("/ext/colabora/app/planner");
   });
 });
+
+describe("navegação do Diretor Geral", () => {
+  it("só tem o relatório, mais os próprios chamados", () => {
+    const who = { isStaff: false, isSupervisor: false, isDirector: true };
+    expect(navItemsFor(PORTAL_SURFACE, who).map((item) => item.key)).toEqual(["report", "mine", "new"]);
+  });
+
+  it("os demais papéis não veem o relatório", () => {
+    expect(navItemsFor(PORTAL_SURFACE, { isStaff: true, isSupervisor: true }).map((item) => item.key)).not.toContain("report");
+  });
+});

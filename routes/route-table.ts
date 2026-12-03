@@ -42,6 +42,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/equipe", Component: asPluginPage(portalEntries.Team) },
     { pattern: "colabora/equipe/:agentId", Component: asPluginPage(portalEntries.TeamAgent) },
     { pattern: "colabora/tempos", Component: asPluginPage(portalEntries.Timers) },
+    { pattern: "colabora/relatorio", Component: asPluginPage(portalEntries.Report) },
     { pattern: "colabora/chamado/:ticketId", Component: asPluginPage(portalEntries.Ticket) },
     // Aba Planner: telas do plugin Planner (opcional) na moldura do Colabora.
     { pattern: "colabora/planner", Component: asPluginPage(portalEntries.Planner) },
@@ -63,6 +64,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/app/equipe", Component: asPluginPage(appEntries.Team), ...app },
     { pattern: "colabora/app/equipe/:agentId", Component: asPluginPage(appEntries.TeamAgent), ...app },
     { pattern: "colabora/app/tempos", Component: asPluginPage(appEntries.Timers), ...app },
+    { pattern: "colabora/app/relatorio", Component: asPluginPage(appEntries.Report), ...app },
     { pattern: "colabora/app/chamado/:ticketId", Component: asPluginPage(appEntries.Ticket), ...app },
     { pattern: "colabora/app/planner", Component: asPluginPage(appEntries.Planner), ...app },
     { pattern: "colabora/app/planner/:planId", Component: asPluginPage(appEntries.PlannerPlan), ...app },

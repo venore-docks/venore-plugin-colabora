@@ -50,3 +50,18 @@ export async function searchTicketsByOwner(requester: Requester, ownerId: number
   if (!result.success) return result;
   return { success: true, data: Array.isArray(result.data) ? result.data : [] };
 }
+
+// Chamados de UM setor (abertos e encerrados), os mais recentes, em até `pages` páginas de 100. Para o relatório do
+// Diretor Geral, que lê todos os setores em paralelo. `truncated` = o setor tem mais do que veio (a tela avisa).
+export async function searchTicketsByGroup(requester: Requester, groupId: number, pages = 3): Promise<OperationResult<{ tickets: ZammadExpandedTicket[]; truncated: boolean }>> {
+  const tickets: ZammadExpandedTicket[] = [];
+  for (let page = 1; page <= pages; page += 1) {
+    const query = new URLSearchParams({ query: `group_id:${groupId}`, limit: String(LIMIT), page: String(page), expand: "true", sort_by: "updated_at", order_by: "desc" });
+    const result = await zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}`, { onBehalfOf: requester.email });
+    if (!result.success) return result;
+    const batch = Array.isArray(result.data) ? result.data : [];
+    tickets.push(...batch);
+    if (batch.length < LIMIT) return { success: true, data: { tickets, truncated: false } };
+  }
+  return { success: true, data: { tickets, truncated: true } };
+}

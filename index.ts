@@ -23,6 +23,7 @@ export { agentUpdateTicketHandler as agentUpdateTicket } from "./features/agent-
 export { getAppViewerHandler as getAppViewer } from "./features/get-app-viewer/handler";
 export { getTeamOverviewHandler as getTeamOverview } from "./features/get-team-overview/handler";
 export { getSectorTimersHandler as getSectorTimers } from "./features/get-sector-timers/handler";
+export { getDirectorReportHandler as getDirectorReport } from "./features/get-director-report/handler";
 export { syncSectorTimersHandler as syncSectorTimers } from "./features/sync-sector-timers/handler";
 export { getAdminOverviewHandler as getAdminOverview } from "./features/admin-overview/handler";
 export {
@@ -79,6 +80,7 @@ export type { ChildFormData, GetChildFormInput, GetChildFormResult } from "./fea
 export type { ListAgentTicketsInput, ListAgentTicketsResult } from "./features/list-agent-tickets/types";
 export type { GetTeamOverviewResult, TeamMember, TeamOverview } from "./features/get-team-overview/types";
 export type { GetSectorTimersResult, SectorTimersInput, SectorTimersView } from "./features/get-sector-timers/types";
+export type { DirectorReportData, DirectorReportInput, GetDirectorReportResult } from "./features/get-director-report/types";
 export type { SyncSectorTimersInput, SyncSectorTimersOutcome, SyncSectorTimersResult } from "./features/sync-sector-timers/types";
 export type { AppViewer, GetAppViewerResult } from "./features/get-app-viewer/types";
 export type { ViewAsActive, ViewAsMode, ViewAsPerson, ViewAsStatus } from "./features/view-as/types";

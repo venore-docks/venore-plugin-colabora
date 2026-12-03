@@ -1,4 +1,4 @@
-import { Home, Inbox, Layers, ListChecks, MessagesSquare, PlusCircle, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Home, Inbox, Layers, ListChecks, MessagesSquare, PlusCircle, Users, type LucideIcon } from "lucide-react";
 import type { Surface } from "../../shared/routes";
 
 // Navegação do Colabora, igual nas duas superfícies (pílulas no portal, abas embaixo no app). Quem vê o quê:
@@ -6,11 +6,11 @@ import type { Surface } from "../../shared/routes";
 //   agente       + Atribuídos a mim (só o que lhe foi atribuído)
 //   gestor/admin + Fila (sem responsável) · Equipe (agentes e carga)
 //   equipe       + Planner, quando o plugin Planner está ativo (`hasPlanner`, preenchido em views/context.ts)
-export type NavKey = "home" | "assigned" | "queue" | "team" | "planner" | "mine" | "new";
+export type NavKey = "report" | "home" | "assigned" | "queue" | "team" | "planner" | "mine" | "new";
 
-export type Who = { isStaff: boolean; isSupervisor: boolean; hasPlanner?: boolean };
+export type Who = { isStaff: boolean; isSupervisor: boolean; hasPlanner?: boolean; isDirector?: boolean };
 
-type Audience = "all" | "staff" | "supervisor";
+type Audience = "all" | "staff" | "supervisor" | "director";
 
 type NavDef = {
   key: NavKey;
@@ -23,6 +23,7 @@ type NavDef = {
 };
 
 const DEFS: NavDef[] = [
+  { key: "report", label: "Relatório", shortLabel: "Relatório", icon: BarChart3, audience: "director", hrefOf: (s) => s.report },
   { key: "home", label: "Início", shortLabel: "Início", icon: Home, audience: "all", hrefOf: (s) => s.home },
   { key: "queue", label: "Fila", shortLabel: "Fila", icon: Layers, audience: "supervisor", hrefOf: (s) => s.queue },
   { key: "team", label: "Equipe", shortLabel: "Equipe", icon: Users, audience: "supervisor", hrefOf: (s) => s.team },
@@ -36,6 +37,9 @@ export type NavItem = { key: NavKey; label: string; shortLabel: string; icon: Lu
 
 function visibleTo(def: NavDef, who: Who): boolean {
   if (def.key === "planner" && !who.hasPlanner) return false;
+  // O Diretor Geral só tem o relatório (e, como colaborador, abrir e acompanhar os próprios chamados).
+  if (who.isDirector) return def.key === "report" || def.key === "mine" || def.key === "new";
+  if (def.audience === "director") return false;
   return def.audience === "all" || (def.audience === "staff" && who.isStaff) || (def.audience === "supervisor" && who.isSupervisor);
 }
 
