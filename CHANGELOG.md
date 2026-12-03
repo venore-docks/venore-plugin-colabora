@@ -2,6 +2,40 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.29.0
+
+### Novidades
+- **Responder pergunta o que a mensagem faz com o chamado.** Ao clicar em Enviar uma resposta ao solicitante, a equipe
+  escolhe num diálogo que bloqueia (clicar fora não fecha; Esc e "Voltar e editar a mensagem" voltam sem enviar):
+  - **Sim, aguardar a resposta**: o chamado vai para Aguardando solicitante e o tempo da etapa para. Quando o
+    solicitante responde, o Zammad devolve o chamado à etapa de origem (Em análise ou Em andamento). Ele é lembrado
+    todo dia; sem resposta em 7 dias, o chamado é finalizado com a tag `sem-respostas-do-solicitante`.
+  - **Não, só responder**: a etapa continua e o tempo segue contando.
+  - **Concluir o atendimento** (só o responsável, em Em andamento): a mensagem vai como texto de conclusão e o chamado
+    passa para Concluído. Com chamado filho aberto, a saída aparece desabilitada com o motivo.
+  - Vale para o **gestor** em Em análise e para quem atende em Em andamento. Em **Novo**, responder já inicia a análise
+    (Novo → Em análise); em **Atribuído**, responder já inicia o atendimento (Atribuído → Em andamento). O diálogo diz a
+    mudança antes do envio.
+- **O gestor pode aguardar o solicitante a partir de Em análise** (antes, só de Em andamento). "Retomar sem resposta"
+  volta para a etapa de origem, e o indicador de etapas e a dica do passo mostram para onde o chamado volta.
+
+### Mudanças
+- Saiu o botão **Aguardar solicitante** do Próximo passo e o botão **Enviar e aguardar resposta** da caixa de resposta:
+  a espera é só pelo diálogo, junto da pergunta. O botão Concluir continua, para concluir sem mensagem.
+- A mudança manual para Aguardando solicitante também grava a etapa de volta e o início da espera.
+
+### Zammad (configurar junto com o deploy)
+- Campos `retorno_espera` e `aguardando_desde`, gatilho de volta para Em análise, condição nova no gatilho 30,
+  lembrete diário, finalização em 7 dias e a mensagem no aviso de concluído. Passo a passo para um agente no navegador:
+  `docs/zammad-prompt-responder-aguardar.md`. Sem os campos, o plugin segue funcionando: em Em análise o diálogo só
+  oferece responder, e em Em andamento aguardar volta para Em andamento, como antes.
+
+### Limites conhecidos
+- Escritas novas testadas só contra regras puras e o recorte do Zammad, não contra o Zammad real (roteiro em
+  `docs/plano-responder-e-aguardar.md`).
+- Em Novo e Atribuído são dois envios (iniciar a etapa e depois a mensagem); se a mensagem falhar, o erro avisa que o
+  estado já mudou.
+
 ## v1.28.0
 
 ### Mudanças

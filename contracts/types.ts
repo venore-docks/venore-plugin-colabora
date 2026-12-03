@@ -175,6 +175,17 @@ export type AgentPriorityOption = { id: number; label: string };
 //   canAllocate  gestor/admin: atribui, realoca ou devolve à fila (agente comum NUNCA aloca).
 //   canEdit      muda estado e prioridade: quem trabalha o chamado ou o supervisiona.
 // Chamado sem responsável (fila) só aparece para gestor/admin.
+// O que o diálogo da resposta oferece (shared/reply-outcome.ts). Rótulos prontos: a tela só monta as frases.
+//   fromLabel → baseLabel: a resposta inicia a etapa (Novo → Em análise, Atribuído → Em andamento) quando diferem.
+export type ReplyChoice = {
+  fromLabel: string;
+  baseLabel: string;
+  wait: boolean;
+  // "blocked": há chamado filho aberto (concludeBlocked explica); null: concluir não se aplica.
+  conclude: "ok" | "blocked" | null;
+  concludeBlocked: string | null;
+};
+
 export type AgentControls = {
   canWork: boolean;
   canAllocate: boolean;
@@ -200,8 +211,8 @@ export type AgentControls = {
   // Define o tempo previsto (só gestor/admin do setor). As opções vêm do campo do Zammad.
   canSetEstimate: boolean;
   estimateOptions: { value: string; label: string }[];
-  // A resposta ao solicitante pode já mudar o chamado para Aguardando solicitante ("Enviar e aguardar resposta").
-  canAwaitReply: boolean;
+  // Diálogo da resposta (v1.29.0): o que a resposta pública pode fazer com o chamado. null = envia direto.
+  replyChoice: ReplyChoice | null;
   // O Zammad tem o campo de prazo de entrega (o administrador do setor o edita junto do tempo previsto).
   hasDeadline: boolean;
   // Chamado filho: quem atende ou o gestor cria. `childGroups` = setores para "pedir a outro setor";
@@ -295,6 +306,8 @@ export type TicketDetail = {
   awaitingYou: boolean;
   // Etapa do fluxo da FEM e a explicação dela para quem vê (null fora do fluxo).
   flowStep: FlowStepKey | null;
+  // Em Aguardando solicitante: a etapa para onde o chamado volta quando ele responder (Em análise ou Em andamento).
+  waitOrigin: FlowStepKey | null;
   flowHint: string | null;
   // Decisões do solicitante neste passo (só para quem abriu o chamado; vazio nos demais casos).
   customerActions: CustomerActionOption[];

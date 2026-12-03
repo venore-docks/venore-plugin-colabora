@@ -147,6 +147,14 @@ O Colabora é a referência dessa regra.
   Nunca das listas. A guarda do "Agir como" NÃO usa essas regras (continua só a tag `teste`, lida sem cache).
   Filtro de setores: `shared/sector-tree.ts` (puro; `?setor=<id>` exato ou `?area=<principal>` inteiro) +
   `routes/views/sector-filter.tsx` (cliente, "+N") + `sector-filter-links.ts`; vale no Início, Tempos e Fila (`countOf` dá o número de chamados); a Equipe só entende `?setor=`.
+- **Diálogo da resposta (v1.29.0)**: resposta PÚBLICA da equipe em Novo/Em análise (gestor) e Atribuído/Em andamento
+  (responsável) abre um diálogo que bloqueia (`ReplyOutcomeDialog` em `routes/public/ticket-actions.tsx`): aguardar o
+  solicitante, só responder ou concluir (só o responsável em Em andamento; filho aberto desabilita). Novo/Atribuído
+  iniciam a etapa (Em análise/Em andamento) pelo `agentUpdateTicket`. Regra pura ÚNICA em `shared/reply-outcome.ts`
+  (`replyPlan`, tela via `AgentControls.replyChoice` e servidor em `reply-ticket`). Aguardar grava `retorno_espera` (volta)
+  e `aguardando_desde` no mesmo PUT; gatilhos e agendador do Zammad fazem a volta, o lembrete diário e o Finalizado em 7
+  dias (tag `sem-respostas-do-solicitante`). Sem os campos no Zammad, Em análise não aguarda. Não há mais botão
+  "Aguardar solicitante" no Próximo passo; "Retomar sem resposta" volta à origem. Plano: `docs/plano-responder-e-aguardar.md`.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.

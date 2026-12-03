@@ -4,7 +4,7 @@ import { FEM_SCHEMA_LIVE } from "./__fixtures__/fem-schema-live";
 import { validateField } from "./answers";
 import type { WizardField } from "../contracts/types";
 import { buildSectorForms, resolveForm } from "./form";
-import { allowedTargets, canMoveTo, customerMustDecide, flowStepOf, staffActionsFor } from "./flow";
+import { allowedTargets, canMoveTo, customerMustDecide, flowStepOf, staffActionsFor, staffHintFor } from "./flow";
 import { QUEUE_BUCKETS, STAGES, STAGE_GROUPS, bucketOf, countBuckets } from "./queue-buckets";
 import { requesterRepliedAfterAgent } from "./requester-reply";
 import { isAwaitingDecision, isAwaitingRequester, isCustomerWaiting, isOpenTicket } from "./ticket-state";
@@ -129,9 +129,21 @@ describe("fluxo: Aguardando solicitante", () => {
     expect(canMoveTo("atribuido", "aguardando_solicitante", agente)).toBe(false);
   });
 
-  it("o botão exige o texto da pergunta e existe a saída manual", () => {
-    expect(staffActionsFor("em_andamento", agente).find((action) => action.target === "aguardando_solicitante")).toMatchObject({ label: "Aguardar solicitante", reason: "required" });
+  it("v1.29.0: o gestor também aguarda a partir de Em análise e retoma para lá", () => {
+    expect(canMoveTo("em_analise", "aguardando_solicitante", gestor)).toBe(true);
+    expect(canMoveTo("em_analise", "aguardando_solicitante", agente)).toBe(false);
+    expect(canMoveTo("aguardando_solicitante", "em_analise", gestor)).toBe(true);
+    expect(canMoveTo("aguardando_solicitante", "em_analise", agente)).toBe(false);
+    expect(canMoveTo("novo", "aguardando_solicitante", gestor)).toBe(false);
+  });
+
+  it("saída manual: Retomar sem resposta volta só para a etapa de origem", () => {
     expect(staffActionsFor("aguardando_solicitante", agente)).toMatchObject([{ target: "em_andamento", label: "Retomar sem resposta" }]);
+    expect(staffActionsFor("aguardando_solicitante", gestor)).toMatchObject([{ target: "em_andamento", label: "Retomar sem resposta" }]);
+    expect(staffActionsFor("aguardando_solicitante", gestor, "em_analise")).toMatchObject([{ target: "em_analise", label: "Retomar sem resposta" }]);
+    // "Iniciar análise" não aparece fora de Novo, Autorizado e Reavaliação.
+    expect(staffActionsFor("aguardando_solicitante", gestor, "em_analise").some((action) => action.label === "Iniciar análise")).toBe(false);
+    expect(staffHintFor("aguardando_solicitante", { ...gestor, hasOwner: false, waitOrigin: "em_analise" })).toMatch(/volta sozinho para Em análise.*7 dias/);
   });
 
   it("para o solicitante o chamado espera ele (aparece em “Aguardando você”)", () => {

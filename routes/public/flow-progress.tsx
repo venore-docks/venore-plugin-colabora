@@ -16,12 +16,14 @@ function pathFor(step: FlowStepKey): FlowStepKey[] {
   return step === "nao_autorizado" || step === "reavaliacao" ? AFTER_DENIAL : MAIN;
 }
 
-// Em pausa e Aguardando solicitante não são etapas a mais: o chamado continua na etapa de Em andamento, parado.
-export function FlowProgress({ step }: { step: FlowStepKey }) {
+// Em pausa e Aguardando solicitante não são etapas a mais: o chamado continua na etapa de origem, parado (Em
+// andamento; Aguardando solicitante também pode vir de Em análise, v1.29.0).
+export function FlowProgress({ step, waitOrigin = null }: { step: FlowStepKey; waitOrigin?: FlowStepKey | null }) {
   const path = pathFor(step);
   const parked = step === "em_pausa" || step === "aguardando_solicitante";
   const parkedLabel = step === "aguardando_solicitante" ? "aguardando solicitante" : "em pausa";
-  const current = path.indexOf(parked ? "em_andamento" : step);
+  const parkedAt = step === "aguardando_solicitante" && waitOrigin ? waitOrigin : "em_andamento";
+  const current = path.indexOf(parked ? parkedAt : step);
   const closed = isFinalStep(step);
   const label = closed ? "Encerrado" : `Etapa ${current + 1} de ${path.length} · ${parked ? parkedLabel : "em aberto"}`;
   return (

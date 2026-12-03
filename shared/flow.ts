@@ -16,6 +16,8 @@
 // não os aplica, então o plugin repete a regra no servidor):
 //   gestor (supervisor)  Novo/Em análise/Autorizado/Reavaliação → Em análise, Autorizado, Não autorizado, Reavaliação
 //   agente (responsável) Atribuído → Em andamento ("Iniciar atendimento"); Em andamento ↔ Concluído
+//   Aguardando solicitante (v1.29.0) a partir de Em análise (gestor) ou Em andamento (gestor e responsável), pelo
+//                        diálogo da resposta (shared/reply-outcome.ts); volta à etapa de origem (`retorno_espera`)
 //   cliente              NUNCA muda estado: manda um artigo com a palavra de controle no ASSUNTO e os
 //                        gatilhos do Zammad fazem a transição (e as tags/avisos).
 //
@@ -40,7 +42,7 @@ export const FLOW_STEPS: Record<FlowStep, StepInfo> = {
   reavaliacao: { label: "Reavaliação", color: "warning", closed: false, hint: "Reenviado: o gestor vai analisar de novo." },
   em_andamento: { label: "Em andamento", color: "primary", closed: false, hint: "Um responsável está trabalhando no pedido." },
   em_pausa: { label: "Em pausa", color: "warning", closed: false, hint: "O atendimento está pausado e volta para Em andamento quando for retomado." },
-  aguardando_solicitante: { label: "Aguardando solicitante", color: "info", closed: false, hint: "Esperando a resposta do solicitante. O chamado volta para Em andamento quando ele responder." },
+  aguardando_solicitante: { label: "Aguardando solicitante", color: "info", closed: false, hint: "Esperando a resposta do solicitante. O chamado volta para a etapa anterior quando ele responder." },
   concluido: { label: "Concluído", color: "success", closed: false, hint: "Entregue. Confira e dê o seu retorno." },
   finalizado: { label: "Finalizado", color: "neutral", closed: true, hint: "Chamado finalizado." },
 };
@@ -186,10 +188,13 @@ const WORKER_MOVES: Partial<Record<FlowStep, FlowStep[]>> = {
   concluido: ["em_andamento"],
 };
 // Pausar e retomar: o responsável E o gestor do setor (decisão de 27/11/2026).
+// Aguardar o solicitante (v1.29.0): o gestor também a partir de Em análise; a volta é para a etapa de origem
+// (`retorno_espera`, shared/reply-outcome.ts).
 const SUPERVISOR_MOVES: Partial<Record<FlowStep, FlowStep[]>> = {
+  em_analise: ["aguardando_solicitante"],
   em_andamento: ["em_pausa", "aguardando_solicitante"],
   em_pausa: ["em_andamento"],
-  aguardando_solicitante: ["em_andamento"],
+  aguardando_solicitante: ["em_andamento", "em_analise"],
 };
 
 export type FlowActor = { supervisor: boolean; worker: boolean };
@@ -231,7 +236,7 @@ export type StaffActionInfo = {
 };
 
 const STAFF_ACTIONS: StaffActionInfo[] = [
-  { target: "em_analise", label: "Iniciar análise", color: "warning", reason: "none", prompt: "", done: "Chamado em análise." },
+  { target: "em_analise", from: ["novo", "autorizado", "reavaliacao"], label: "Iniciar análise", color: "warning", reason: "none", prompt: "", done: "Chamado em análise." },
   { target: "autorizado", label: "Autorizar", color: "success", reason: "none", prompt: "", done: "Chamado autorizado. Agora atribua um responsável." },
   {
     target: "nao_autorizado",
@@ -261,18 +266,10 @@ const STAFF_ACTIONS: StaffActionInfo[] = [
     done: "Atendimento pausado.",
   },
   { target: "em_andamento", from: ["em_pausa"], label: "Retomar", color: "primary", reason: "none", prompt: "", done: "Atendimento retomado." },
-  // Aguardar o solicitante: o texto é a pergunta/pedido ao solicitante (vai como nota PÚBLICA no mesmo envio e o
-  // gatilho do Zammad avisa por e-mail). Quando ele responde, o gatilho 30 devolve o chamado a Em andamento.
-  {
-    target: "aguardando_solicitante",
-    label: "Aguardar solicitante",
-    color: "info",
-    reason: "required",
-    prompt: "O que você precisa que o solicitante responda? Ele recebe este texto por e-mail e o tempo de trabalho para de contar.",
-    done: "Chamado aguardando a resposta do solicitante.",
-  },
-  // Voltar a Em andamento sem esperar a resposta (o gatilho só age quando o solicitante escreve).
+  // Aguardar o solicitante NÃO é botão (v1.29.0): é uma das saídas do diálogo da resposta (shared/reply-outcome.ts),
+  // para a pergunta e a espera irem juntas. Aqui fica só a saída manual, para a etapa de origem.
   { target: "em_andamento", from: ["aguardando_solicitante"], label: "Retomar sem resposta", color: "primary", reason: "none", prompt: "", done: "Atendimento retomado." },
+  { target: "em_analise", from: ["aguardando_solicitante"], label: "Retomar sem resposta", color: "primary", reason: "none", prompt: "", done: "Análise retomada." },
 ];
 
 // Campo do Zammad com o motivo da pausa (obrigatório ao entrar em Em pausa — regra 800).
@@ -286,8 +283,9 @@ export function inProgressToPause<T extends { id: number; state?: string | null 
   return ownerTickets.filter((ticket) => ticket.id !== ticketId && flowStepOf(ticket.state) === "em_andamento");
 }
 
-export function staffActionsFor(current: FlowStep, actor: FlowActor): StaffActionInfo[] {
-  const targets = allowedTargets(current, actor);
+// `waitOrigin`: em Aguardando solicitante, a etapa para onde o chamado volta (só a saída para ela aparece).
+export function staffActionsFor(current: FlowStep, actor: FlowActor, waitOrigin: FlowStep = "em_andamento"): StaffActionInfo[] {
+  const targets = allowedTargets(current, actor).filter((target) => current !== "aguardando_solicitante" || target === waitOrigin);
   return STAFF_ACTIONS.filter((action) => targets.includes(action.target) && (!action.from || action.from.includes(current)));
 }
 
@@ -302,7 +300,7 @@ export function customerMustDecide(step: FlowStep | null): boolean {
 }
 
 // Dica do passo para a equipe (o que fazer agora). null = nada a sugerir.
-export function staffHintFor(step: FlowStep, actor: FlowActor & { hasOwner: boolean }): string | null {
+export function staffHintFor(step: FlowStep, actor: FlowActor & { hasOwner: boolean; waitOrigin?: FlowStep }): string | null {
   if (actor.supervisor && step === "novo") return "Novo pedido: inicie a análise, autorize ou não autorize.";
   if (actor.supervisor && step === "reavaliacao") return "O solicitante reenviou o pedido. Leia a explicação e decida de novo.";
   if (actor.supervisor && step === "autorizado" && !actor.hasOwner) return "Atribua um responsável: ao atribuir, o chamado passa para Atribuído.";
@@ -310,7 +308,9 @@ export function staffHintFor(step: FlowStep, actor: FlowActor & { hasOwner: bool
   if (actor.supervisor && step === "atribuido") return "Aguardando o responsável iniciar o atendimento.";
   if (actor.worker && step === "em_pausa") return "Atendimento pausado. Toque em Retomar quando voltar a trabalhar nele.";
   if (actor.supervisor && step === "em_pausa") return "Atendimento pausado. O responsável retoma quando voltar a trabalhar nele.";
-  if (step === "aguardando_solicitante") return "Esperando a resposta do solicitante. Quando ele responder, o chamado volta sozinho para Em andamento.";
+  if (step === "aguardando_solicitante") {
+    return `Esperando a resposta do solicitante. Quando ele responder, o chamado volta sozinho para ${FLOW_STEPS[actor.waitOrigin ?? "em_andamento"].label}. Ele é lembrado todo dia; sem resposta em 7 dias, o chamado é finalizado.`;
+  }
   if (step === "concluido") return "Aguardando o solicitante aprovar ou pedir ajustes (finaliza sozinho em 48 h).";
   if (step === "nao_autorizado") return "Não autorizado. O solicitante pode reenviar com explicação.";
   return null;

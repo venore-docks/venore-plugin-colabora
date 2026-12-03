@@ -23,6 +23,7 @@ import {
 import { loadAgentOptions, loadTicketForViewer } from "../../shared/own-ticket";
 import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
+import { waitFields } from "../../shared/reply-outcome";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import { resolveAllocation } from "../../shared/team-rules";
@@ -164,6 +165,12 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
   // motivo da pausa vem do diálogo; tempo previsto e prazo, se ninguém definiu, ganham o padrão de 1 dia útil.
   const targetState = typeof body.state_id === "number" && body.state_id !== ticket.state_id ? states.find((state) => state.id === body.state_id) : undefined;
   const targetStep = targetState ? flowStepOf(targetState.name) : null;
+  // Aguardando solicitante pelo seletor manual: grava a etapa de volta e o início da espera, como o diálogo da
+  // resposta (os gatilhos e o agendador do Zammad dependem deles).
+  if (targetStep === "aguardando_solicitante") {
+    const origin = flowStepOf(ticket.state);
+    if (origin) Object.assign(body, waitFields(origin, attributes, new Date()));
+  }
   if (targetStep === "em_pausa") {
     const reasons = flattenOptions(attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => option.value);
     const pauseReason = (input.pauseReason ?? "").trim();

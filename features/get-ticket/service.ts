@@ -2,7 +2,8 @@ import { articleAuthorId, requesterChangeBlock } from "../../shared/requester-ch
 import { toTicketHistory, type RawHistory } from "../../shared/ticket-history";
 import { formatGroupName } from "../../shared/format";
 import { zammadRequest } from "../../shared/zammad-client";
-import type { AgentControls, CustomerActionOption, FieldOption, LinkedTicket, StaffFlowAction, TicketAttachmentInfo, TicketHistoryEntry, TicketMessage, TimeBudget } from "../../contracts/types";
+import { replyPlan, returnOptions, waitOrigin } from "../../shared/reply-outcome";
+import type { AgentControls, ReplyChoice, CustomerActionOption, FieldOption, LinkedTicket, StaffFlowAction, TicketAttachmentInfo, TicketHistoryEntry, TicketMessage, TimeBudget } from "../../contracts/types";
 import { DEADLINE_FIELD, deadlineToLocal } from "../../shared/deadline";
 import { listPluginNotes } from "../../shared/ticket-store";
 import { flattenOptions } from "../../shared/workflow";
@@ -111,7 +112,7 @@ async function buildAgentControls(
   mode: ViewerMode,
   role: StaffRole,
   estimateChoices: EstimateOption[] | null,
-  extra: { openChildren: number; childGroups: { id: number; label: string }[]; pauseReasons: FieldOption[]; hasDeadline: boolean },
+  extra: { openChildren: number; childGroups: { id: number; label: string }[]; pauseReasons: FieldOption[]; hasDeadline: boolean; returnOptions: string[]; waitOrigin: FlowStep },
 ): Promise<AgentControls | null> {
   if (mode !== "agent") return null;
   const meId = requester.zammadUser.id;
@@ -127,18 +128,31 @@ async function buildAgentControls(
   let states = allStates;
   let flowActions: StaffFlowAction[] = [];
   let flowHint: string | null = null;
-  let canAwaitReply = false;
+  let replyChoice: ReplyChoice | null = null;
   if (step) {
     const targets = allowedTargets(step, actor);
-    canAwaitReply = targets.includes("aguardando_solicitante") && allStates.some((state) => flowStepOf(state.name) === "aguardando_solicitante");
+    const hasStep = (target: FlowStep) => allStates.some((state) => flowStepOf(state.name) === target);
+    // Diálogo da resposta: mesma regra do servidor (reply-ticket). Só para quem escreve no chamado.
+    const plan = canCommentTicket(mode, role, ticket.owner_id, meId)
+      ? replyPlan(step, actor, { hasStep, canReturnTo: (target) => extra.returnOptions.includes(target), openChildren: extra.openChildren })
+      : null;
+    replyChoice = plan
+      ? {
+          fromLabel: FLOW_STEPS[plan.from].label,
+          baseLabel: FLOW_STEPS[plan.base].label,
+          wait: plan.wait,
+          conclude: plan.conclude,
+          concludeBlocked: plan.conclude === "blocked" ? childrenBlockMessage(extra.openChildren) : null,
+        }
+      : null;
     states = allStates.filter((state) => state.id === ticket.state_id || targets.includes(flowStepOf(state.name) as FlowStep));
-    flowActions = staffActionsFor(step, actor).flatMap((action) => {
+    flowActions = staffActionsFor(step, actor, extra.waitOrigin).flatMap((action) => {
       const state = allStates.find((candidate) => flowStepOf(candidate.name) === action.target);
       // Pausar: o diálogo pede o motivo (opções do campo `motivo_pausa` do Zammad).
       const choice = action.target === "em_pausa" && extra.pauseReasons.length > 0 ? { field: PAUSE_REASON_FIELD, options: extra.pauseReasons } : null;
       return state ? [{ stateId: state.id, target: action.target, label: action.label, prompt: action.prompt, color: action.color, reason: action.reason, done: action.done, choice }] : [];
     });
-    flowHint = staffHintFor(step, { ...actor, hasOwner: !isUnassigned(ticket.owner_id) });
+    flowHint = staffHintFor(step, { ...actor, hasOwner: !isUnassigned(ticket.owner_id), waitOrigin: extra.waitOrigin });
     // Filho aberto bloqueia concluir o pai (o servidor também recusa, em agent-update-ticket).
     if (extra.openChildren > 0) {
       const blocked = (stateName: string) => flowStepOf(stateName) === "concluido";
@@ -165,7 +179,7 @@ async function buildAgentControls(
     canComment: canCommentTicket(mode, role, ticket.owner_id, meId),
     canSetEstimate: estimateChoices !== null && canSetEstimate(mode, role),
     estimateOptions: estimateChoices ?? [],
-    canAwaitReply,
+    replyChoice,
     hasDeadline: extra.hasDeadline,
     canCreateChild: work || allocate,
     childGroups: work || allocate ? extra.childGroups : [],
@@ -238,7 +252,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginNotes, managedGroups] = await Promise.all([
     ticket.customer_id === meId ? Promise.resolve(null) : getPerson(ticket.customer_id),
     ticket.owner_id && ticket.owner_id !== meId ? getPerson(ticket.owner_id) : Promise.resolve(null),
-    buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline }),
+    buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline, returnOptions: returnOptions(attributes), waitOrigin: waitOrigin(raw) }),
     canManageTicketState(requester),
     // Tags são da equipe (marcas internas do fluxo): o solicitante não as vê.
     mode === "agent" ? loadTicketTags(requester, [ticket]).then((found) => found.get(ticket.id) ?? []) : Promise.resolve([] as string[]),
@@ -301,6 +315,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
       stateColor: state.color,
       closed: state.closed,
       flowStep: state.step,
+      waitOrigin: state.step === "aguardando_solicitante" ? waitOrigin(raw) : null,
       flowHint: state.step ? FLOW_STEPS[state.step].hint : null,
       customerActions,
       customerCanReply: canReply,

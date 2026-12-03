@@ -91,6 +91,10 @@ Pegadinhas que custaram tempo:
   aparece para cliente, agente e administrador, editável só pelo administrador (fluxos 613/614). Testado na UI
   em 19/11/2026.
 - `Data sugerida para atendimento`, `Local de uso` (Manutenção) e outros campos por setor.
+- **v1.29.0** `retorno_espera` ("Volta da espera", seleção `em_analise`/`em_andamento`) e `aguardando_desde`
+  ("Aguardando desde", data e hora): só agentes, só na edição, somente leitura. O plugin grava os dois no mesmo PUT que
+  leva a Aguardando solicitante; os gatilhos de volta e o agendador dependem deles. Configuração:
+  `docs/zammad-prompt-responder-aguardar.md`.
 
 ### 1.6 Gatilhos (Administração → Gatilho)
 
@@ -108,6 +112,8 @@ Palavras de controle no **Assunto** do artigo do cliente (o plugin manda; ver §
 | Notificação - Chamado atribuído (v1.9.0, novo) | Modo especialista: Estado foi alterado + Estado é Atribuído | e-mail ao cliente "Seu chamado #… foi atribuído a #{ticket.owner.fullname}". Necessário porque o plugin já grava Atribuído no mesmo PUT da atribuição e o gatilho acima (Estado é Autorizado) não dispara |
 | Notificação - Chamado em andamento (v1.9.0, novo) | Modo especialista: Estado foi alterado + Estado é Em andamento + Estado anterior era Atribuído | e-mail ao cliente "Seu chamado #… está em andamento" (o aviso que antes saía na atribuição) |
 | Notificação - Chamado autorizado / concluído / em análise / não autorizado (avisa o cliente) | Modo especialista: Estado foi alterado + Estado é X (Não autorizado também exige **artigo público**) | e-mail público ao cliente (Não autorizado leva `Motivo: #{article.body_as_text}`) |
+| Solicitante respondeu (Aguardando solicitante → Em andamento), id 30 | Estado é Aguardando solicitante; Remetente é Cliente; **v1.29.0**: Volta da espera **não é** Em análise (vale também para campo vazio, chamados antigos) | Em andamento |
+| Solicitante respondeu (Aguardando solicitante → Em análise, v1.29.0) | as mesmas + Volta da espera **é** Em análise | Em análise |
 | Sincronizar Prioridade - Baixa / Alta / Urgente | Na **criação**: Prioridade sugerida é X | Prioridade → X ("Normal" desligado: já é o padrão) |
 | auto reply (on new tickets) | padrão | ativo |
 
@@ -120,6 +126,12 @@ Palavras de controle no **Assunto** do artigo do cliente (o plugin manda; ver §
 ### 1.7 Agendador
 
 "Finalizar chamados concluídos após 48h": Estado é Concluído (com 48 h sem atualização) → Finalizado.
+
+v1.29.0 (espera do solicitante, pelo campo `aguardando_desde`, não pela última atualização: o lembrete atualiza o chamado):
+- "Lembrete - Aguardando solicitante": todo dia às 09:00; Aguardando solicitante + Aguardando desde antes de 1 dia →
+  e-mail público ao cliente.
+- "Finalizar - sem resposta do solicitante (7 dias)": todo dia às 09:30; Aguardando solicitante + Aguardando desde antes
+  de 7 dias → Finalizado + tag `sem-respostas-do-solicitante` + e-mail ao cliente.
 
 ### 1.8 Visões gerais
 
@@ -139,6 +151,8 @@ atual, Estado Em andamento/Concluído).
 | Gestor | Atribuir responsável (em Autorizado) | `PUT owner_id` + `state_id` = **Atribuído** no mesmo envio (v1.9.0; sem o estado no Zammad, só `owner_id` e o gatilho leva a Em andamento). Devolver à fila um Atribuído volta a Autorizado |
 | Agente (responsável) | **Iniciar atendimento** (em Atribuído, v1.9.0) | `PUT state_id` = Em andamento |
 | Agente (responsável) | Concluir (texto opcional) / Voltar para em andamento | `PUT state_id` (+ nota pública se houver texto) |
+| Equipe | **Resposta ao solicitante** em Novo/Em análise (gestor) ou Atribuído/Em andamento (v1.29.0, diálogo da resposta) | Novo/Atribuído: primeiro `PUT state_id` = Em análise/Em andamento (como os botões). Depois: só responder = `POST /ticket_articles` (`email`); aguardar = UM `PUT` com `state_id` = Aguardando solicitante + `article` (`email`) + `retorno_espera` + `aguardando_desde`; concluir = UM `PUT` com `state_id` = Concluído + `article` = nota **pública** |
+| Equipe | Retomar sem resposta (em Aguardando solicitante) | `PUT state_id` = a etapa de `retorno_espera` (Em análise ou Em andamento) |
 | Equipe | Ver o histórico do chamado (v1.9.0) | `GET /ticket_history/:id` em nome da pessoa (exige papel de agente) |
 
 **O cliente NUNCA manda `state_id`.** O Zammad não protege o estado no servidor; a regra "cliente não muda

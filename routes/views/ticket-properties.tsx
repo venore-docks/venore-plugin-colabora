@@ -70,7 +70,7 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
             {ticket.pluginNotes[0].text} · {formatDateTime(ticket.pluginNotes[0].createdAt)}
           </p>
         )}
-        {ticket.flowStep && <FlowProgress step={ticket.flowStep} />}
+        {ticket.flowStep && <FlowProgress step={ticket.flowStep} waitOrigin={ticket.waitOrigin} />}
         {ticket.parent && <ParentLink parent={ticket.parent} surfaceKey={surfaceKey} />}
         {agent && <TagChips tags={ticket.tags} stateLabel={ticket.stateLabel} />}
         {/* Equipe do setor troca o solicitante (inclusive quem abriu o chamado para si e o vê como solicitante). */}

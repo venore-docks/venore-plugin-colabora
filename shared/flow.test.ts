@@ -163,8 +163,9 @@ describe("equipe (espelha os Core Workflows 600–607)", () => {
     expect(staffActionsFor("em_andamento", agente)).toMatchObject([
       { target: "concluido", reason: "optional", color: "success" },
       { target: "em_pausa", label: "Pausar" },
-      { target: "aguardando_solicitante", label: "Aguardar solicitante", reason: "required" },
     ]);
+    // Aguardar o solicitante é saída do diálogo da resposta (v1.29.0), não botão.
+    expect(staffActionsFor("em_andamento", agente).some((action) => action.target === "aguardando_solicitante")).toBe(false);
   });
 
   it("dica: autorizado sem responsável pede atribuição", () => {

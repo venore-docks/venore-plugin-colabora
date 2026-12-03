@@ -1,16 +1,21 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import { canAllocate, canCommentTicket, canWorkTicket } from "../../shared/access-rules";
 import { composeReplyBody, validateAttachments, validateReply } from "../../shared/answers";
+import { childrenBlockMessage, openChildren } from "../../shared/children";
 import { articleAuthorId } from "../../shared/requester-choice";
 import { articleVisibleText, cleanSenderName, makeExcerpt } from "../../shared/html-text";
 import { loadAgentOptions, loadArticles, loadTicketForViewer, resolveStateId } from "../../shared/own-ticket";
 import { getPerson } from "../../shared/people";
 import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
+import { type ReplyOutcome, type ReplyPlan, outcomeAllowed, replyPlan, returnOptions, waitFields } from "../../shared/reply-outcome";
 import { failure } from "../../shared/results";
-import { canMoveTo, customerCanReply, customerReplyBlockedMessage, flowStepOf } from "../../shared/flow";
+import { loadSchema } from "../../shared/schema";
+import { FLOW_STEPS, type FlowStep, customerCanReply, customerReplyBlockedMessage, flowStepOf } from "../../shared/flow";
+import { loadLinkedTickets } from "../../shared/ticket-links";
 import { describeState } from "../../shared/ticket-state";
 import { zammadRequest } from "../../shared/zammad-client";
+import { agentUpdateTicket } from "../agent-update-ticket/service";
 import type { ReplyTicketInput, ReplyTicketResult } from "./types";
 
 export async function replyTicket(requester: Requester, input: ReplyTicketInput): Promise<ReplyTicketResult> {
@@ -42,6 +47,10 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
   }
   // Nota interna é só do agente: no modo solicitante o campo é ignorado (nunca vira nota).
   const internal = agentMode && Boolean(input.internal);
+  const outcome: ReplyOutcome = input.outcome ?? (input.awaitReply ? "wait" : "reply");
+  if (outcome !== "reply" && (!agentMode || internal)) {
+    return finish(failure("outcome_not_allowed", "Só uma resposta da equipe ao solicitante muda o andamento do chamado."));
+  }
 
   let quote: { author: string; excerpt: string } | null = null;
   if (input.quoteArticleId) {
@@ -83,28 +92,32 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
     payload = { ...common, type: "email", sender: "Agent", internal: false, to: customer.email };
   }
 
-  // "Enviar e aguardar resposta": só o agente, resposta pública, chamado Em andamento. Um único PUT do chamado leva o
-  // artigo e o estado juntos (nada fica pela metade); o solicitante recebe o e-mail e o gatilho 30 do Zammad devolve o
-  // chamado a Em andamento quando ele responder.
-  if (input.awaitReply) {
-    if (!agentMode || internal) return finish(failure("await_not_allowed", "Só uma resposta ao solicitante pode aguardar a resposta dele."));
-    const actor = { supervisor: canAllocate(mode, viewed.data.role), worker: canWorkTicket(mode, ticket.owner_id, meId) };
-    if (!step || !canMoveTo(step, "aguardando_solicitante", actor)) {
-      return finish(failure("await_not_allowed", "Este chamado não pode aguardar o solicitante agora (precisa estar Em andamento)."));
+  // Diálogo da resposta (v1.29.0): a resposta pública da equipe no fluxo da FEM pode iniciar a etapa (Novo → Em
+  // análise, Atribuído → Em andamento), aguardar o solicitante ou concluir. As mesmas regras da tela (replyPlan).
+  if (agentMode && !internal && step) {
+    const role = viewed.data.role;
+    const actor = { supervisor: canAllocate(mode, role), worker: canWorkTicket(mode, ticket.owner_id, meId) };
+    const [options, schema] = await Promise.all([loadAgentOptions(), loadSchema()]);
+    const states = options.success ? options.data.states : [];
+    const attributes = schema.success ? schema.data.attributes : [];
+    const stateOf = (target: FlowStep) => states.find((state) => flowStepOf(state.name) === target);
+    const returns = returnOptions(attributes);
+    let children = 0;
+    if (outcome === "conclude") {
+      const { children: linked } = await loadLinkedTickets(requester, ticket.id);
+      children = openChildren(linked.map((child) => ({ closed: describeState(child.state ?? "").closed })));
     }
-    const options = await loadAgentOptions();
-    const waitingState = options.success ? options.data.states.find((state) => flowStepOf(state.name) === "aguardando_solicitante") : undefined;
-    if (!waitingState) return finish(failure("await_unavailable", "O Zammad não tem o estado “Aguardando solicitante”."));
-    const article = { ...payload };
-    delete article.ticket_id;
-    const updated = await zammadRequest(`tickets/${ticket.id}`, {
-      method: "PUT",
-      onBehalfOf: writeAs(requester),
-      timeoutMs: 45000,
-      body: { state_id: waitingState.id, article },
-    });
-    if (!updated.success) return finish(updated);
-    return finish({ success: true, data: { reopened: false, waiting: true } });
+    const plan = replyPlan(step, actor, { hasStep: (target) => Boolean(stateOf(target)), canReturnTo: (target) => returns.includes(target), openChildren: children });
+    if (!outcomeAllowed(plan, outcome)) {
+      if (outcome === "conclude" && plan?.conclude === "blocked") return finish(failure("children_open", childrenBlockMessage(children)));
+      return finish(
+        failure(
+          "outcome_not_allowed",
+          outcome === "wait" ? "Este chamado não pode aguardar o solicitante agora (precisa estar Em análise ou Em andamento)." : "Este chamado não pode ser concluído por aqui.",
+        ),
+      );
+    }
+    if (plan) return finish(await replyWithOutcome(requester, ticket.id, plan, outcome, payload, { stateOf, attributes }));
   }
 
   const created = await zammadRequest<{ id: number }>("ticket_articles", {
@@ -130,5 +143,50 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
       reopened = updated.success;
     }
   }
-  return finish({ success: true, data: { reopened, waiting: false } });
+  return finish({ success: true, data: { reopened, waiting: false, concluded: false, movedTo: null } });
+}
+
+// Aplica a saída escolhida no diálogo da resposta.
+//   1. Novo/Atribuído: a etapa base começa pelo mesmo caminho do botão (agent-update-ticket: valida a transição, preenche
+//      tempo previsto e prazo exigidos, pausa o outro Em andamento do agente).
+//   2. "reply": publica a resposta. "wait": UM PUT leva a resposta, Aguardando solicitante, a etapa de volta
+//      (`retorno_espera`) e o início da espera (`aguardando_desde`). "conclude": UM PUT leva Concluído e a mensagem como
+//      nota PÚBLICA (o aviso de "concluído" do Zammad lê #{article.body_as_text}; e-mail aqui seriam dois e-mails).
+async function replyWithOutcome(
+  requester: Requester,
+  ticketId: number,
+  plan: ReplyPlan,
+  outcome: ReplyOutcome,
+  payload: Record<string, unknown>,
+  env: { stateOf: (step: FlowStep) => { id: number; label: string } | undefined; attributes: Parameters<typeof waitFields>[1] },
+): Promise<ReplyTicketResult> {
+  let movedTo: string | null = null;
+  if (plan.base !== plan.from && outcome !== "conclude") {
+    const baseState = env.stateOf(plan.base);
+    if (!baseState) return failure("state_unavailable", `O Zammad não tem o estado “${FLOW_STEPS[plan.base].label}”.`);
+    const started = await agentUpdateTicket(requester, { ticketId, stateId: baseState.id });
+    if (!started.success) return started;
+    movedTo = baseState.label;
+  }
+  // A etapa já mudou: se a mensagem falhar agora, a pessoa precisa saber que o estado ficou.
+  const partial = (message: string) => (movedTo ? `O chamado passou para ${movedTo}, mas a mensagem não foi enviada: ${message}` : message);
+
+  if (outcome === "reply") {
+    const created = await zammadRequest<{ id: number }>("ticket_articles", { method: "POST", onBehalfOf: writeAs(requester), timeoutMs: 45000, body: payload });
+    if (!created.success) return { success: false, error: { ...created.error, message: partial(created.error.message) } };
+    return { success: true, data: { reopened: false, waiting: false, concluded: false, movedTo } };
+  }
+
+  const target = outcome === "wait" ? env.stateOf("aguardando_solicitante") : env.stateOf("concluido");
+  if (!target) return failure("state_unavailable", partial(`O Zammad não tem o estado “${outcome === "wait" ? "Aguardando solicitante" : "Concluído"}”.`));
+  const article: Record<string, unknown> = { ...payload };
+  delete article.ticket_id;
+  if (outcome === "conclude") {
+    article.type = "note";
+    delete article.to;
+  }
+  const body: Record<string, unknown> = { state_id: target.id, article, ...(outcome === "wait" ? waitFields(plan.base, env.attributes, new Date()) : {}) };
+  const updated = await zammadRequest(`tickets/${ticketId}`, { method: "PUT", onBehalfOf: writeAs(requester), timeoutMs: 45000, body });
+  if (!updated.success) return { success: false, error: { ...updated.error, message: partial(updated.error.message) } };
+  return { success: true, data: { reopened: false, waiting: outcome === "wait", concluded: outcome === "conclude", movedTo: target.label } };
 }

@@ -19,6 +19,8 @@ import {
   cn,
 } from "@venore/plugin-sdk/ui";
 import { ATTACHMENT_LIMITS, DESCRIPTION_MAX, formatBytes, validateAttachments, validateReply } from "../../shared/answers";
+import type { ReplyChoice } from "../../contracts/types";
+import type { ReplyOutcome } from "../../shared/reply-outcome";
 import { changeTicketStateAction, replyTicketAction } from "./actions";
 import { useReplyQuote } from "./reply-context";
 
@@ -100,7 +102,15 @@ function writeDraft(ticketId: number, kind: DraftKind, text: string) {
   }
 }
 
-export function ReplyBox({ ticketId, closed, agent = null }: { ticketId: number; closed: boolean; agent?: { canWork: boolean; canAwait?: boolean; blockedMessage?: string } | null }) {
+export function ReplyBox({
+  ticketId,
+  closed,
+  agent = null,
+}: {
+  ticketId: number;
+  closed: boolean;
+  agent?: { canWork: boolean; choice?: ReplyChoice | null; blockedMessage?: string } | null;
+}) {
   const router = useRouter();
   // Um rascunho por aba (resposta ao solicitante × nota interna): trocar de aba não perde o que foi escrito.
   // `edited` guarda o que foi digitado nesta visita; enquanto a aba não foi editada, vale o que estava no sessionStorage
@@ -113,6 +123,8 @@ export function ReplyBox({ ticketId, closed, agent = null }: { ticketId: number;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [chosenInternal, setChosenInternal] = useState(false);
+  // Diálogo da resposta (v1.29.0): aberto ao enviar uma resposta pública que muda o andamento do chamado.
+  const [asking, setAsking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const { quote, setQuote } = useReplyQuote();
@@ -134,19 +146,29 @@ export function ReplyBox({ ticketId, closed, agent = null }: { ticketId: number;
     );
   }
 
-  function submit(event: React.FormEvent, awaitReply = false) {
+  // Enviar: a resposta pública da equipe que muda o andamento abre o diálogo (a pessoa escolhe o que a mensagem faz);
+  // nota interna, resposta do solicitante e etapas sem escolha enviam direto.
+  function submit(event: React.FormEvent) {
     event.preventDefault();
     const problem = validateReply(message) ?? validateAttachments(files);
     setError(problem);
     if (problem) return;
+    if (agent?.choice && !internal) {
+      setAsking(true);
+      return;
+    }
+    send("reply");
+  }
 
+  function send(outcome: ReplyOutcome) {
+    setAsking(false);
     const formData = new FormData();
     formData.set("ticketId", String(ticketId));
     formData.set("message", message);
     if (quote) formData.set("quoteArticleId", String(quote.articleId));
     if (agent) formData.set("asAgent", "1");
     if (internal) formData.set("internal", "1");
-    if (awaitReply) formData.set("awaitReply", "1");
+    if (agent && !internal) formData.set("outcome", outcome);
     files.forEach((file) => formData.append("attachments", file));
     startTransition(async () => {
       const result = await replyTicketAction(formData);
@@ -154,9 +176,7 @@ export function ReplyBox({ ticketId, closed, agent = null }: { ticketId: number;
         toast.error(result.error);
         return;
       }
-      toast.success(
-        internal ? "Nota salva." : result.data.waiting ? "Mensagem enviada. O chamado aguarda a resposta do solicitante." : result.data.reopened ? "Mensagem enviada e chamado reaberto." : "Mensagem enviada.",
-      );
+      toast.success(sentMessage(internal, result.data));
       setMessage("");
       setFiles([]);
       setQuote(null);
@@ -301,24 +321,96 @@ export function ReplyBox({ ticketId, closed, agent = null }: { ticketId: number;
           </Button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {agent?.canAwait && !internal && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              title="Envia a mensagem e deixa o chamado aguardando a resposta do solicitante (o tempo de trabalho para de contar)"
-              onClick={(event) => submit(event, true)}
-            >
-              <Hourglass className="size-4" />
-              Enviar e aguardar resposta
-            </Button>
-          )}
           <Button type="submit" variant={internal ? "outline" : "default"} disabled={pending} title={agent ? "Ctrl+Enter (⌘+Enter) envia" : undefined}>
             <Send className="size-4" />
             {pending ? "Enviando…" : internal ? "Salvar nota" : "Enviar"}
           </Button>
         </div>
       </div>
+      {agent?.choice && <ReplyOutcomeDialog open={asking} onOpenChange={setAsking} choice={agent.choice} message={message} onChoose={send} />}
     </form>
+  );
+}
+
+function sentMessage(internal: boolean, data: { reopened: boolean; waiting: boolean; concluded: boolean; movedTo: string | null }): string {
+  if (internal) return "Nota salva.";
+  if (data.waiting) return "Mensagem enviada. O chamado aguarda a resposta do solicitante.";
+  if (data.concluded) return "Atendimento concluído. O solicitante vai conferir.";
+  if (data.movedTo) return `Mensagem enviada. O chamado passou para ${data.movedTo}.`;
+  return data.reopened ? "Mensagem enviada e chamado reaberto." : "Mensagem enviada.";
+}
+
+// Diálogo da resposta (v1.29.0; plano em docs/plano-responder-e-aguardar.md). Bloqueia: clicar fora não fecha, Esc e
+// "Voltar e editar" voltam à caixa sem enviar. As saídas têm o mesmo peso (nenhuma é a principal) e o foco começa em
+// "Voltar": um Enter distraído nunca escolhe o andamento do chamado. Cada saída diz o que acontece, com o nome da etapa.
+function ReplyOutcomeDialog({
+  open,
+  onOpenChange,
+  choice,
+  message,
+  onChoose,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  choice: ReplyChoice;
+  message: string;
+  onChoose: (outcome: ReplyOutcome) => void;
+}) {
+  const { fromLabel, baseLabel } = choice;
+  const moves = fromLabel !== baseLabel;
+  const asks = choice.wait || choice.conclude !== null;
+  const option =
+    "flex min-h-16 w-full flex-col items-start gap-1 rounded-lg border bg-card p-3 text-start transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60";
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{asks ? "Você precisa da resposta do solicitante para continuar?" : `Responder e passar para ${baseLabel}?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {moves ? `Ao responder, o chamado sai de ${fromLabel} e passa para ${baseLabel}.` : "Escolha o que esta mensagem faz com o chamado."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <blockquote className="line-clamp-2 border-s-2 border-s-foreground/30 ps-3 text-sm text-muted-foreground">{message}</blockquote>
+        <div className="grid gap-2">
+          {choice.wait && (
+            <button type="button" className={option} onClick={() => onChoose("wait")}>
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <Hourglass className="size-4" />
+                Sim, aguardar a resposta
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {moves ? `${fromLabel} → ${baseLabel} → Aguardando solicitante. ` : "O chamado passa para Aguardando solicitante. "}O tempo de {baseLabel} para de contar e o
+                chamado volta para {baseLabel} quando ele responder. Ele é lembrado todo dia; sem resposta em 7 dias, o chamado é finalizado.
+              </span>
+            </button>
+          )}
+          <button type="button" className={option} onClick={() => onChoose("reply")}>
+            <span className="flex items-center gap-2 font-medium text-foreground">
+              <Send className="size-4" />
+              {asks ? "Não, só responder" : "Responder"}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {moves ? `O chamado passa para ${baseLabel} e o tempo dessa etapa segue contando.` : `O chamado continua em ${baseLabel} e o tempo segue contando.`}
+            </span>
+          </button>
+          {choice.conclude && (
+            <button type="button" className={option} disabled={choice.conclude === "blocked"} onClick={() => onChoose("conclude")}>
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <CircleCheck className="size-4" />
+                Concluir o atendimento
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {choice.conclude === "blocked"
+                  ? (choice.concludeBlocked ?? "Há chamado filho em aberto.")
+                  : "A mensagem vai como texto de conclusão e o chamado passa para Concluído. O solicitante aprova ou pede ajustes; sem resposta, o chamado é finalizado em 48 h."}
+              </span>
+            </button>
+          )}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Voltar e editar a mensagem</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

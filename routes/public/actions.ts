@@ -6,6 +6,7 @@ import { isPluginActive } from "@venore/plugin-sdk";
 import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
 import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
+import type { ReplyOutcome } from "../../shared/reply-outcome";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
 // Toda action passa pelo handler do barrel (autorização + conta no Zammad lá dentro). Servem às DUAS
@@ -83,8 +84,11 @@ export async function searchRequestersAction(term: string): Promise<ZammadAction
   return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
 }
 
-// FormData: `ticketId`, `message`, `quoteArticleId?`, `asAgent?` ("1"), `internal?` ("1") + `attachments`.
-export async function replyTicketAction(formData: FormData): Promise<ZammadActionResult<{ reopened: boolean; waiting: boolean }>> {
+// FormData: `ticketId`, `message`, `quoteArticleId?`, `asAgent?` ("1"), `internal?` ("1"), `outcome?` ("reply" | "wait" |
+// "conclude", diálogo da resposta) + `attachments`.
+export async function replyTicketAction(
+  formData: FormData,
+): Promise<ZammadActionResult<{ reopened: boolean; waiting: boolean; concluded: boolean; movedTo: string | null }>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const ticketId = Number(formData.get("ticketId"));
   const quoteId = Number(formData.get("quoteArticleId"));
@@ -95,11 +99,15 @@ export async function replyTicketAction(formData: FormData): Promise<ZammadActio
     attachments: await readAttachments(formData),
     asAgent: formData.get("asAgent") === "1",
     internal: formData.get("internal") === "1",
-    awaitReply: formData.get("awaitReply") === "1",
+    outcome: parseOutcome(formData.get("outcome")),
   });
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateTicket(ticketId);
   return { ok: true, data: result.data };
+}
+
+function parseOutcome(value: FormDataEntryValue | null): ReplyOutcome {
+  return value === "wait" || value === "conclude" ? value : "reply";
 }
 
 // Resumo de um chamado para o diálogo "Analisar" da fila do gestor (carregado só quando o diálogo abre).
