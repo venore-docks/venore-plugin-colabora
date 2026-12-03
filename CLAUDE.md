@@ -260,7 +260,8 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   declarar também aqui fecha um ciclo, e o core bloqueia os dois plugins (`resolve-dependencies.ts`). Daqui para lá: `shared/planner-bridge.ts` (contrato estrutural do
   barrel dele; mudar lá = mudar aqui), aba `planner` em `nav.ts` (só equipe e só com `viewer.hasPlanner`, preenchido em
   `context.ts`), telas `routes/views/planner-view.tsx` (moldura do Colabora + conteúdo do Planner) e a seção no chamado
-  `routes/views/ticket-planner.tsx` (depois de "Chamados filhos"). De lá para cá: o barrel exporta
+  `routes/views/ticket-planner.tsx` (v1.28.0: no TOPO da coluna da conversa em `ticket-view.tsx`, não nas propriedades
+  nem na barra contextual; o bloco recolhe e o "Editar planner" abre um diálogo, tudo do lado do Planner). De lá para cá: o barrel exporta
   `getPlannerTicketContext` (`features/get-planner-context`: equipe do chamado pela mesma regra da tela, `viewerMode`
   "agent", e a equipe do setor com e-mail; "ver como" = null) e `PORTAL_TICKET_BASE`.
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em

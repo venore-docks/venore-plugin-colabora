@@ -2,6 +2,13 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.28.0
+
+### Mudanças
+- **Planner no topo da conversa do chamado.** O bloco do Planner saiu das propriedades (barra contextual no desktop) e
+  passou a ser o primeiro item da coluna da conversa, em todas as larguras e nas duas superfícies. O bloco recolhe e
+  lembra a escolha no navegador. Pede o Planner v0.3.0 (sem ele, o bloco segue funcionando, só sem recolher).
+
 ## v1.27.0
 
 ### Novidades

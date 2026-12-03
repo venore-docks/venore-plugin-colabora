@@ -9,6 +9,7 @@ import { ReplyBox } from "../public/ticket-actions";
 import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
 import { loadTicketForView } from "./ticket-data";
+import { TicketPlanner } from "./ticket-planner";
 import { TicketProperties } from "./ticket-properties";
 
 // A conversa de um chamado, nas duas superfícies. Solicitante: vê as mensagens e responde. Agente (chamado
@@ -41,6 +42,7 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
   // chamado raiz, que então volta para a lista.
   const backHref = ticket.parent ? surface.detail(ticket.parent.id) : agent ? (ticket.owner === null ? surface.queue : surface.assigned) : surface.mine;
   const backLabel = ticket.parent ? `Voltar ao chamado pai #${ticket.parent.number}` : undefined;
+  const readOnly = Boolean(viewer.viewingAs && !viewer.viewingAs.acting);
 
   return (
     <ColaboraFrame
@@ -54,10 +56,15 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
     >
       <ReplyProvider>
         <div className="max-w-3xl space-y-4 pb-6">
+          {/* Planner do chamado (plugin Planner, opcional): no topo da coluna da conversa, em todas as larguras e nas
+              duas superfícies (não na barra contextual). O bloco recolhe; a escolha fica no navegador. Só a equipe,
+              fora do "ver como". */}
+          {agent && !readOnly && <TicketPlanner ticketId={ticket.id} surfaceKey={surfaceKey} />}
+
           {/* Portal: no desktop as propriedades estão na barra contextual (ticket-sidebar.tsx) e aqui fica só a
               conversa; no celular e no app, empilhadas acima dela. */}
           <div className={surfaceKey === "portal" ? "lg:hidden" : undefined}>
-            <TicketProperties ticket={ticket} surfaceKey={surfaceKey} readOnly={Boolean(viewer.viewingAs && !viewer.viewingAs.acting)} />
+            <TicketProperties ticket={ticket} surfaceKey={surfaceKey} readOnly={readOnly} />
           </div>
 
           {agent && ticket.customerWaiting && (

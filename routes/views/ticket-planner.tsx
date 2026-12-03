@@ -2,7 +2,8 @@ import { getPlannerTicketContextHandler } from "../../features/get-planner-conte
 import { loadPlanner, plannerLinksFor } from "../../shared/planner-bridge";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 
-// Seção "Planner" do chamado (plugin Planner, opcional), logo abaixo de "Chamados filhos". Só a equipe do chamado:
+// Bloco "Planner" do chamado (plugin Planner, opcional), no topo da coluna da conversa (ticket-view.tsx; nunca na
+// barra contextual, senão sairia duas vezes no portal). Só a equipe do chamado:
 // o contexto (chamado + equipe do setor) sai daqui, depois da mesma checagem da tela do chamado, e o Planner confia
 // nele. Sem o Planner ativo, ou sem acesso de equipe, nada aparece.
 export async function TicketPlanner({ ticketId, surfaceKey }: { ticketId: number; surfaceKey: SurfaceKey }) {
