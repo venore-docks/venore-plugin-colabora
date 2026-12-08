@@ -3,6 +3,10 @@
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
 ## v1.33.0
+## v1.33.1
+
+Corrige o tipo do resumo "Meus chamados" do painel do solicitante, que ainda esperava o id numérico ao montar o link do chamado.
+
 
 O endereço do chamado passa a levar o número (#37117) em vez do id interno do Zammad: /colabora/chamado/37117. Links antigos por id (push, Planner, /chamados/:id) seguem funcionando e redirecionam.
 

@@ -4,7 +4,7 @@ import type { CustomerDashboardData } from "../../../../features/get-customer-da
 import type { CustomerStats } from "../../../../shared/customer-stats";
 import { AwaitingBadge, LIST_CLASS, ROW_LINK_CLASS, StateBadge, formatDateTime } from "../../../public/shared";
 
-type Surface = { mine: string; detail: (ticketId: number) => string };
+type Surface = { mine: string; detail: (ticketNumber: string | number) => string };
 
 // Os números dos pedidos da pessoa numa frase (regra de design: tile grande só quando o número é a decisão).
 export function mineSentence(stats: CustomerStats): string {
