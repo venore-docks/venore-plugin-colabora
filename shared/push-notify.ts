@@ -1,6 +1,7 @@
 import "server-only";
 import { findUserByEmail } from "@venore/plugin-sdk/auth";
-import { installableAppIconUrl, isWebPushEnabled, sendPushToActor } from "@venore/plugin-sdk/web-push";
+import { isNotificationsEnabled, notify } from "@venore/plugin-sdk/notifications";
+import { installableAppIconUrl, isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { ZammadArticle, ZammadExpandedTicket, ZammadUser } from "../contracts/zammad";
 import { articleAuthorId } from "./requester-choice";
 import { articleVisibleText } from "./html-text";
@@ -85,7 +86,8 @@ async function deliver(ticketId: number, messages: readonly PushMessage[]): Prom
       if (!email) return;
       const user = await findUserByEmail({ email });
       if (!user.success || !user.data?.id) return;
-      await sendPushToActor(user.data.id, { title: message.title, body: message.body, url, tag: message.tag, icon });
+      // `notify` aplica o liga/desliga do admin (global e por plugin) e descarta sem erro quando desligado.
+      await notify({ source: "colabora", actorId: user.data.id, title: message.title, body: message.body, url, tag: message.tag, icon });
     }),
   );
 }
@@ -108,7 +110,7 @@ async function processChange(ticketId: number, readers: readonly string[]): Prom
 // Uma mudança por vez por chamado (webhook e escrita do portal chegam juntos). `readers`: e-mails no Zammad de quem
 // pode ler o chamado (quem agiu, o responsável, o solicitante), na ordem de preferência.
 export async function notifyTicketChange(ticketId: number, readers: readonly (string | null | undefined)[]): Promise<void> {
-  if (!isWebPushEnabled() || !Number.isInteger(ticketId) || ticketId <= 0) return;
+  if (!isWebPushEnabled() || !(await isNotificationsEnabled()) || !Number.isInteger(ticketId) || ticketId <= 0) return;
   const valid = [...new Set(readers.map((reader) => reader?.trim().toLowerCase()).filter((reader): reader is string => Boolean(reader)))];
   if (valid.length === 0) return;
   const previous = locks.get(ticketId) ?? Promise.resolve();
@@ -138,7 +140,8 @@ export async function notifyFromWebhook(ticketId: number, payload: unknown): Pro
 
 export function scheduleFromWrite(info: ZammadWriteInfo): void {
   const ticketId = ticketIdOfWrite(info);
-  if (!ticketId || !isWebPushEnabled()) return;
+  if (!ticketId) return;
+  // O gate (push configurado + admin ligado) fica em notifyTicketChange, que é assíncrono.
   setTimeout(() => {
     void notifyTicketChange(ticketId, [info.onBehalfOf]);
   }, AFTER_WRITE_DELAY_MS);

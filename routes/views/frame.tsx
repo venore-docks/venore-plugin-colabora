@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
-import { Button, cn } from "@venore/plugin-sdk/ui";
+import { Button, cn, PushToggle } from "@venore/plugin-sdk/ui";
+import { isNotificationsEnabled } from "@venore/plugin-sdk/notifications";
+import { isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { AppViewer } from "../../index";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { AppShell } from "../app/shell";
@@ -32,7 +34,7 @@ export type FrameProps = {
   children: React.ReactNode;
 };
 
-export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, backHref, backLabel, counts, actions, children }: FrameProps) {
+export async function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, backHref, backLabel, counts, actions, children }: FrameProps) {
   const surface = surfaceFor(surfaceKey);
   if (surfaceKey === "app") {
     return (
@@ -60,6 +62,7 @@ export function ColaboraFrame({ surfaceKey, viewer, active, title, subtitle, bac
   // rolagem), contador discreto. "Abrir chamado" não é aba: vira botão de contorno no canto do título, em TODAS as
   // telas (inclusive o chamado), menos a própria tela de abertura e o Início do colaborador — lá a lista de setores
   // já é o "abrir chamado". O Início da equipe (gestor/agente) não tem esse atalho, então o botão aparece.
+  const pushOn = isWebPushEnabled() && (await isNotificationsEnabled());
   const items = viewer ? navItemsFor(surface, viewer).filter((item) => item.key !== "new") : [];
   const newTicketAction =
     viewer && actions === undefined && active !== "new" && !(active === "home" && !viewer.isStaff) ? (

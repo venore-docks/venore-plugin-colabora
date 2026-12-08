@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn, PushToggle } from "@venore/plugin-sdk/ui";
+import { isNotificationsEnabled } from "@venore/plugin-sdk/notifications";
 import { isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { NavItem, NavKey } from "../views/nav";
 import { LinkPending } from "../public/link-pending";
@@ -11,7 +12,7 @@ import { LinkPending } from "../public/link-pending";
 // views/nav.ts (as mesmas pílulas do portal, por papel).
 export type AppNav = { active: NavKey; items: NavItem[]; counts?: Partial<Record<NavKey, number>> };
 
-export function AppShell({
+export async function AppShell({
   title,
   subtitle,
   backHref,
@@ -27,6 +28,8 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const items = nav?.items ?? [];
+  // Sino só aparece com o push configurado e o admin ligado (/admin/settings/notifications).
+  const pushOn = isWebPushEnabled() && (await isNotificationsEnabled());
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -47,11 +50,19 @@ export function AppShell({
           </div>
           {/* Avisos push (v1.20.0): no app instalado não há menu principal, então o sino fica no cabeçalho. É aqui
               que o iPhone consegue ativar (push no iOS só funciona com o app na tela de início). */}
-          {isWebPushEnabled() && <PushToggle variant="icon" />}
+          {pushOn && <PushToggle variant="icon" />}
         </div>
       </header>
 
-      <main className={cn("mx-auto w-full max-w-2xl flex-1 px-4 py-4", nav && "pb-28")}>{children}</main>
+      <main className={cn("mx-auto w-full max-w-2xl flex-1 px-4 py-4", nav && "pb-28")}>
+        {/* Convite para ativar os avisos neste aparelho; some ao ativar ou dispensar. */}
+        {pushOn && (
+          <div className="mb-4">
+            <PushToggle variant="prompt" />
+          </div>
+        )}
+        {children}
+      </main>
 
       {nav && items.length > 0 && (
         <nav aria-label="Navegação do app" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.30.0
+
+### Novidades
+- **Convite para ativar os avisos**: um cartão no topo das telas (app e portal) convida a pessoa a ativar os avisos neste aparelho. Some ao ativar ou dispensar; no iPhone fora do app instalado explica como instalar.
+
+### Mudanças
+- Os avisos push agora passam pelo `notify` do core e respeitam o liga/desliga do admin (`/admin/settings/notifications`, global e por plugin). Com o global desligado, o sino e o convite somem e nada é enviado. **Requer core 0.9.50.**
+
 ## v1.29.0
 
 ### Novidades
