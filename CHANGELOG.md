@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.31.0
+
+- Avisos push: o responsável é avisado de mudança de estado feita por outra pessoa; o solicitante, quando o chamado troca de responsável; os gestores do setor, quando um chamado entra na fila (Novo ou Reavaliação).
+
 ## v1.30.1
 
 - Alinha a versão do manifesto (a v1.30.0 saiu com o manifesto em 1.29.0). Mesmo conteúdo da v1.30.0.

@@ -83,6 +83,20 @@ export async function assigneesFor(groupId: number): Promise<DirUser[]> {
   return users && roles ? assigneesForGroup(groupId, users, roles) : [];
 }
 
+// Gestores do setor (papel "manager" que tem o grupo como dono): quem recebe aviso de chamado novo na fila.
+// Admin fica de fora (receberia de todos os setores). Falha de leitura = ninguém.
+export async function managersOfGroup(groupId: number): Promise<number[]> {
+  const [users, roles] = await Promise.all([loadDirUsers(), loadDirRoles()]);
+  if (!users || !roles) return [];
+  const rolesById = new Map(roles.map((role) => [role.id, role]));
+  return assigneesForGroup(groupId, users, roles)
+    .filter((user) => {
+      const own = user.roleIds.map((id) => rolesById.get(id)).filter((role): role is DirRole => Boolean(role));
+      return staffRoleOf(own.map((role) => role.permissions), own.map((role) => role.name ?? "")) === "manager";
+    })
+    .map((user) => user.id);
+}
+
 // Grupos que a pessoa atende (`full`/`change`): neles ela pode abrir chamado em nome de outra pessoa
 // (shared/requester-choice.ts). Falha de leitura = nenhum (falha segura).
 export async function managedGroupsFor(requester: Requester): Promise<number[]> {

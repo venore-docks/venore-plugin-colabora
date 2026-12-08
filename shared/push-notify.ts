@@ -3,6 +3,7 @@ import { findUserByEmail } from "@venore/plugin-sdk/auth";
 import { isNotificationsEnabled, notify } from "@venore/plugin-sdk/notifications";
 import { installableAppIconUrl, isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { ZammadArticle, ZammadExpandedTicket, ZammadUser } from "../contracts/zammad";
+import { managersOfGroup } from "./directory";
 import { articleAuthorId } from "./requester-choice";
 import { articleVisibleText } from "./html-text";
 import { diffForPush, snapshotOf, startingSnapshot, SYSTEM_USER_ID, ticketIdOfWrite, type PushArticle, type PushMessage, type PushTicket, type ZammadWriteInfo } from "./push-diff";
@@ -101,7 +102,11 @@ async function processChange(ticketId: number, readers: readonly string[]): Prom
   const stored = await getPushState(ticketId);
   const createdRecently = Date.now() - Date.parse(read.ticket.created_at) < RECENT_MS;
   const previous = stored ? { stateName: stored.stateName, ownerId: stored.ownerId, lastArticleId: stored.lastArticleId } : startingSnapshot(createdRecently, articles);
-  const messages = diffForPush(previous, ticket, articles);
+  // Gestores só são buscados quando o chamado entra na fila (evita ler o diretório a cada mudança).
+  const base = diffForPush(previous, ticket, articles, [-1]);
+  const enteredQueue = base.some((message) => message.kind === "queue");
+  const managerIds = enteredQueue && ticket.groupId ? await managersOfGroup(ticket.groupId).catch(() => []) : [];
+  const messages = enteredQueue ? diffForPush(previous, ticket, articles, managerIds) : base;
   // Retrato gravado ANTES de enviar: outra chamada para a mesma mudança não avisa de novo.
   await savePushState({ ticketId, ...snapshotOf(ticket, articles, previous) });
   await deliver(ticketId, messages);

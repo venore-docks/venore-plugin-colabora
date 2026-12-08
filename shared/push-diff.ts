@@ -4,8 +4,10 @@ import { flowStepOf, normalizeName } from "./flow";
 //
 // Compara o último retrato do chamado que já gerou avisos (`previous`, do banco) com o chamado agora e os artigos novos,
 // e devolve QUEM (id no Zammad) recebe O QUÊ. Ninguém é avisado do que ele mesmo fez. Regras:
-//   - solicitante: mudança de estado feita por outra pessoa; resposta pública da equipe (não nota interna);
-//   - responsável: chamado atribuído a ele por outra pessoa; o solicitante respondeu; nota interna de outra pessoa.
+//   - solicitante: mudança de estado ou de responsável feita por outra pessoa; resposta pública da equipe (não nota interna);
+//   - responsável: chamado atribuído a ele por outra pessoa; mudança de estado de outra pessoa; o solicitante respondeu;
+//     nota interna de outra pessoa;
+//   - gestores do setor (`managerIds`): chamado que entra na fila deles (estado Novo ou Reavaliação).
 // Sem retrato anterior (primeira vez que o chamado passa por aqui) não há aviso, só o retrato é gravado; exceto chamado
 // recém-aberto (`createdRecently`): aí o retrato de partida é "aberto, sem responsável, só o 1º artigo".
 
@@ -20,12 +22,13 @@ export type PushTicket = {
   stateName: string;
   ownerId: number | null;
   customerId: number;
+  groupId?: number | null;
   updatedById: number | null;
 };
 
 export type PushArticle = { id: number; internal: boolean; createdById: number; text: string };
 
-export type PushKind = "state" | "assigned" | "reply" | "customer_reply" | "internal_note";
+export type PushKind = "state" | "assigned" | "owner_changed" | "queue" | "reply" | "customer_reply" | "internal_note";
 
 export type PushMessage = { recipientId: number; kind: PushKind; title: string; body: string; tag: string };
 
@@ -60,18 +63,37 @@ export function snapshotOf(ticket: PushTicket, articles: readonly PushArticle[],
   return { stateName: ticket.stateName, ownerId: ticket.ownerId, lastArticleId: maxArticle };
 }
 
-export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, articles: readonly PushArticle[]): PushMessage[] {
+export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, articles: readonly PushArticle[], managerIds: readonly number[] = []): PushMessage[] {
   if (!previous) return [];
   const messages: PushMessage[] = [];
   const owner = realOwner(ticket.ownerId);
   const tag = `colabora-${ticket.id}`;
 
-  if (previous.stateName !== null && normalizeName(previous.stateName) !== normalizeName(ticket.stateName) && ticket.updatedById !== ticket.customerId) {
+  const stateChanged = previous.stateName === null || normalizeName(previous.stateName) !== normalizeName(ticket.stateName);
+  const stateChangedFromKnown = previous.stateName !== null && stateChanged;
+  if (stateChangedFromKnown && ticket.updatedById !== ticket.customerId) {
     messages.push({ recipientId: ticket.customerId, kind: "state", title: stateTitle(ticket), body: ticket.title, tag });
   }
+  if (stateChangedFromKnown && owner && ticket.updatedById !== owner && owner !== ticket.customerId) {
+    messages.push({ recipientId: owner, kind: "state", title: `Chamado #${ticket.number}: ${ticket.stateName}`, body: ticket.title, tag });
+  }
 
-  if (owner && owner !== realOwner(previous.ownerId) && ticket.updatedById !== owner) {
+  const ownerChanged = owner !== null && owner !== realOwner(previous.ownerId);
+  if (owner && ownerChanged && ticket.updatedById !== owner) {
     messages.push({ recipientId: owner, kind: "assigned", title: `Chamado #${ticket.number} atribuído a você`, body: ticket.title, tag });
+  }
+  // O solicitante sabe quando o chamado ganha (ou troca de) responsável, se não foi ele quem mexeu.
+  if (ownerChanged && previous.stateName !== null && ticket.updatedById !== ticket.customerId && owner !== ticket.customerId) {
+    messages.push({ recipientId: ticket.customerId, kind: "owner_changed", title: `Chamado #${ticket.number} tem um novo responsável`, body: ticket.title, tag });
+  }
+
+  // Entrada na fila do gestor: estado passou a Novo/Reavaliação (ou o chamado acabou de ser aberto).
+  const step = flowStepOf(ticket.stateName);
+  if (stateChanged && (step === "novo" || step === "reavaliacao")) {
+    for (const managerId of managerIds) {
+      if (managerId === ticket.updatedById) continue;
+      messages.push({ recipientId: managerId, kind: "queue", title: step === "novo" ? `Novo chamado #${ticket.number} na fila` : `Chamado #${ticket.number} reenviado para reavaliação`, body: ticket.title, tag });
+    }
   }
 
   const fresh = articles.filter((article) => article.id > previous.lastArticleId).sort((a, b) => a.id - b.id);

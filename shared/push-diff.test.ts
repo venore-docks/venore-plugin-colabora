@@ -29,12 +29,12 @@ describe("diffForPush", () => {
   });
 
   it("estado mudado pelo próprio solicitante (gatilho da decisão) não avisa ele", () => {
-    expect(diffForPush(before, ticket({ stateName: "Finalizado", updatedById: CUSTOMER }), [])).toEqual([]);
+    expect(diffForPush(before, ticket({ stateName: "Finalizado", updatedById: CUSTOMER }), []).some((m) => m.recipientId === CUSTOMER)).toBe(false);
   });
 
   it("atribuição avisa o novo responsável, nunca quem se atribuiu nem a fila", () => {
-    expect(diffForPush({ ...before, ownerId: 1 }, ticket(), [])).toEqual([expect.objectContaining({ recipientId: AGENT, kind: "assigned" })]);
-    expect(diffForPush({ ...before, ownerId: 1 }, ticket({ updatedById: AGENT }), [])).toEqual([]);
+    expect(diffForPush({ ...before, ownerId: 1 }, ticket(), []).filter((m) => m.recipientId === AGENT)).toEqual([expect.objectContaining({ kind: "assigned" })]);
+    expect(diffForPush({ ...before, ownerId: 1 }, ticket({ updatedById: AGENT }), []).some((m) => m.recipientId === AGENT)).toBe(false);
     expect(diffForPush(before, ticket({ ownerId: 1 }), [])).toEqual([]);
   });
 
@@ -79,5 +79,23 @@ describe("retratos", () => {
   it("o novo retrato guarda o maior artigo visto", () => {
     expect(snapshotOf(ticket(), [article(4, AGENT), article(9, AGENT)], before)).toEqual({ stateName: "Em andamento", ownerId: AGENT, lastArticleId: 9 });
     expect(snapshotOf(ticket(), [], before).lastArticleId).toBe(3);
+  });
+
+  it("responsável é avisado de mudança de estado feita por outra pessoa, não da própria", () => {
+    expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [])).toEqual(
+      expect.arrayContaining([expect.objectContaining({ recipientId: AGENT, kind: "state" })]),
+    );
+    expect(diffForPush(before, ticket({ stateName: "Em pausa", updatedById: AGENT }), []).some((m) => m.recipientId === AGENT)).toBe(false);
+  });
+
+  it("solicitante é avisado quando o responsável muda", () => {
+    const messages = diffForPush({ ...before, ownerId: 1 }, ticket(), []);
+    expect(messages).toEqual(expect.arrayContaining([expect.objectContaining({ recipientId: CUSTOMER, kind: "owner_changed" })]));
+  });
+
+  it("chamado que entra na fila avisa os gestores, menos quem agiu", () => {
+    const queued = diffForPush({ ...before, stateName: null, ownerId: 1 }, ticket({ stateName: "Novo", ownerId: 1, updatedById: CUSTOMER }), [], [MANAGER, 11, CUSTOMER]);
+    expect(queued.filter((m) => m.kind === "queue").map((m) => m.recipientId)).toEqual([MANAGER, 11]);
+    expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [], [MANAGER]).some((m) => m.kind === "queue")).toBe(false);
   });
 });
