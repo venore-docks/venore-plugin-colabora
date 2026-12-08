@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, Switch } from "@venore/plugin-sdk/ui";
-import { PUSH_EVENTS, type PushAudience } from "../../shared/push-config";
+import { PUSH_EVENTS, type PushAudience } from "../../shared/push-events";
 import type { PushKind } from "../../shared/push-diff";
 import { savePushConfigAction } from "./actions";
 

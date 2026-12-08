@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.2
+
+Corrige o build de produção: o formulário de avisos do admin importava código de servidor (settings) no navegador. O catálogo de avisos passou para `shared/push-events.ts`, sem dependências de servidor.
+
 ## v1.33.1
 
 Corrige o tipo do resumo "Meus chamados" do painel do solicitante, que ainda esperava o id numérico ao montar o link do chamado.
