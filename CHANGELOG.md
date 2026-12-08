@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.4
+
+- O botão "Ativar avisos" do menu lateral saiu do plugin: passou a ser do sistema de notificações do core (0.9.54), que o mostra no site e no admin. Requer core 0.9.54 ou superior para o botão aparecer.
+
 ## v1.33.3
 
 - Correção: quem abriu o chamado e não é o responsável (ex.: gestor do próprio setor) responde como solicitante: sem o diálogo da resposta, e o Zammad devolve o chamado de Aguardando solicitante. Os controles de gestão e a nota interna continuam.

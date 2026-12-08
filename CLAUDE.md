@@ -262,7 +262,7 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   `colabora.push_state` com o chamado atual) e `shared/push-notify.ts` (lê chamado/artigos em nome do responsável ou do
   solicitante, grava o retrato ANTES de enviar, uma mudança por vez por chamado). Entradas: toda escrita do
   `zammadRequest` (`notifyWrite` → `scheduleFromWrite`, 2,5 s depois) e o webhook `routes/api/zammad-webhook.ts` (HMAC SHA1
-  com `COLABORA_WEBHOOK_SECRET`). Botão: outlet `rail.bottom` (`routes/push-outlet.tsx`) e sino no `AppShell`. Regra
+  com `COLABORA_WEBHOOK_SECRET`). Botão do menu do portal: é do CORE (sistema de notificações, core 0.9.54); o plugin só tem o sino no `AppShell`. Regra
   nova de aviso = caso em `push-diff.test.ts`.
 - **Planner (v1.21.0)**: plugin `venore-plugin-planner`, usado nos dois sentidos, sempre por
   `importActivePluginBarrel` (nunca import direto). Só o Planner declara a dependência (opcional, para o Colabora):

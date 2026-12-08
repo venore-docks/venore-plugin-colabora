@@ -76,7 +76,7 @@ agente comum (quem quiser ver usa o Zammad).
 
 ### Avisos push (v1.20.0)
 
-A pessoa ativa em **"Ativar avisos"**, no pé do menu principal do portal (gaveta do menu no celular), ou no **sino** do
+A pessoa ativa em **"Ativar avisos"**, no pé do menu lateral (botão do core; gaveta do menu no celular), ou no **sino** do
 cabeçalho do app. O aviso vai para a conta do portal com o mesmo e-mail da pessoa no Zammad, em todo aparelho onde ela
 ativou. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+), por isso o sino fica no app.
 
