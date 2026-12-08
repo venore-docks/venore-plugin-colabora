@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.32.0
+
+Nova aba Avisos no admin (/admin/colabora/notificacoes): liga/desliga cada situação de aviso push. Novo aviso: o responsável é avisado quando perde o chamado. Respostas e notas internas passam a mostrar o título do chamado.
+
 ## v1.31.0
 
 - Avisos push: o responsável é avisado de mudança de estado feita por outra pessoa; o solicitante, quando o chamado troca de responsável; os gestores do setor, quando um chamado entra na fila (Novo ou Reavaliação).

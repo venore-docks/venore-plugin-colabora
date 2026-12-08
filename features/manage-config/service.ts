@@ -3,8 +3,9 @@ import { failure } from "../../shared/results";
 import { clearSchemaCache, loadSchema } from "../../shared/schema";
 import { parseGroupConfig, readPeopleGroups, readWizardConfig, writeWizardConfig } from "../../shared/wizard-config";
 import { clearManagerSnapshots } from "../../shared/manager-snapshot";
+import { writePushConfig } from "../../shared/push-config";
 import { writeTestRules } from "../../shared/test-rules";
-import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput, SaveTestRulesInput, SaveTestRulesResult } from "./types";
+import type { ReloadSchemaResult, SaveAppNameInput, SaveConfigResult, SaveGroupConfigInput, SaveIntroInput, SavePushConfigInput, SavePushConfigResult, SaveTestRulesInput, SaveTestRulesResult } from "./types";
 
 export async function saveGroupConfig(actorId: string, input: SaveGroupConfigInput): Promise<SaveConfigResult> {
   const handle = beginOperation({ useCase: "colabora.save-group-config", actor: { id: actorId, type: "user" }, kind: "write" });
@@ -53,4 +54,12 @@ export async function reloadSchema(): Promise<ReloadSchemaResult> {
   const schema = await loadSchema({ fresh: true });
   if (!schema.success) return schema;
   return { success: true, data: { fetchedAt: schema.data.fetchedAt } };
+}
+
+// Avisos push por situação (v1.32.0). O envio lê o setting a cada mudança: vale já no próximo aviso.
+export async function savePushConfig(actorId: string, input: SavePushConfigInput): Promise<SavePushConfigResult> {
+  const handle = beginOperation({ useCase: "colabora.save-push-config", actor: { id: actorId, type: "user" }, kind: "write" });
+  const result = await writePushConfig(input.config);
+  endOperation(handle, result);
+  return result;
 }

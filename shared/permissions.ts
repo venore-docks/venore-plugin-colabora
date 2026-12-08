@@ -21,3 +21,5 @@ export const GROUPS_SETTING_KEY = "colabora.groups";
 export const TEST_RULES_SETTING_KEY = "colabora.test-rules";
 // Setting onde a configuração ficava antes da troca de chave: lida só como reserva (ver wizard-config.ts).
 export const LEGACY_WIZARD_SETTING_KEY = "zammad.wizard";
+// Avisos push ligados/desligados por situação (v1.32.0; shared/push-config.ts). Leitura pública no core: só tipos de aviso.
+export const PUSH_SETTING_KEY = "colabora.push";

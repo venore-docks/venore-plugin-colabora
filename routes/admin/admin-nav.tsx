@@ -14,6 +14,7 @@ const SECTIONS = [
   { href: `${BASE}/grupos`, label: "Grupos de pessoas", exact: false },
   { href: `${BASE}/app`, label: "App", exact: false },
   { href: `${BASE}/textos`, label: "Textos", exact: false },
+  { href: `${BASE}/notificacoes`, label: "Avisos", exact: false },
   { href: `${BASE}/testes`, label: "Chamados de teste", exact: false },
 ];
 

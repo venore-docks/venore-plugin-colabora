@@ -28,7 +28,7 @@ export type PushTicket = {
 
 export type PushArticle = { id: number; internal: boolean; createdById: number; text: string };
 
-export type PushKind = "state" | "assigned" | "owner_changed" | "queue" | "reply" | "customer_reply" | "internal_note";
+export type PushKind = "state" | "owner_state" | "assigned" | "unassigned" | "owner_changed" | "queue" | "reply" | "customer_reply" | "internal_note";
 
 export type PushMessage = { recipientId: number; kind: PushKind; title: string; body: string; tag: string };
 
@@ -75,12 +75,17 @@ export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, a
     messages.push({ recipientId: ticket.customerId, kind: "state", title: stateTitle(ticket), body: ticket.title, tag });
   }
   if (stateChangedFromKnown && owner && ticket.updatedById !== owner && owner !== ticket.customerId) {
-    messages.push({ recipientId: owner, kind: "state", title: `Chamado #${ticket.number}: ${ticket.stateName}`, body: ticket.title, tag });
+    messages.push({ recipientId: owner, kind: "owner_state", title: `Chamado #${ticket.number}: ${ticket.stateName}`, body: ticket.title, tag });
   }
 
   const ownerChanged = owner !== null && owner !== realOwner(previous.ownerId);
   if (owner && ownerChanged && ticket.updatedById !== owner) {
     messages.push({ recipientId: owner, kind: "assigned", title: `Chamado #${ticket.number} atribuído a você`, body: ticket.title, tag });
+  }
+  // Quem perdeu o chamado (passou a outra pessoa ou ficou sem responsável) é avisado, se não foi ele quem mexeu.
+  const formerOwner = realOwner(previous.ownerId);
+  if (formerOwner && formerOwner !== owner && formerOwner !== ticket.updatedById && formerOwner !== ticket.customerId) {
+    messages.push({ recipientId: formerOwner, kind: "unassigned", title: `Chamado #${ticket.number} saiu das suas mãos`, body: ticket.title, tag });
   }
   // O solicitante sabe quando o chamado ganha (ou troca de) responsável, se não foi ele quem mexeu.
   if (ownerChanged && previous.stateName !== null && ticket.updatedById !== ticket.customerId && owner !== ticket.customerId) {
@@ -98,7 +103,8 @@ export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, a
 
   const fresh = articles.filter((article) => article.id > previous.lastArticleId).sort((a, b) => a.id - b.id);
   for (const article of fresh) {
-    const body = snippet(article.text) || ticket.title;
+    const detail = snippet(article.text);
+    const body = detail ? `${ticket.title}\n${detail}` : ticket.title;
     if (article.createdById === ticket.customerId) {
       if (owner && owner !== article.createdById) {
         messages.push({ recipientId: owner, kind: "customer_reply", title: `O solicitante respondeu no chamado #${ticket.number}`, body, tag });

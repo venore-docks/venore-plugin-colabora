@@ -35,7 +35,7 @@ describe("diffForPush", () => {
   it("atribuição avisa o novo responsável, nunca quem se atribuiu nem a fila", () => {
     expect(diffForPush({ ...before, ownerId: 1 }, ticket(), []).filter((m) => m.recipientId === AGENT)).toEqual([expect.objectContaining({ kind: "assigned" })]);
     expect(diffForPush({ ...before, ownerId: 1 }, ticket({ updatedById: AGENT }), []).some((m) => m.recipientId === AGENT)).toBe(false);
-    expect(diffForPush(before, ticket({ ownerId: 1 }), [])).toEqual([]);
+    expect(diffForPush(before, ticket({ ownerId: 1 }), []).map((m) => m.kind)).toEqual(["unassigned"]);
   });
 
   it("artigos novos: resposta pública ao solicitante, resposta do solicitante e nota interna ao responsável", () => {
@@ -56,7 +56,8 @@ describe("diffForPush", () => {
     const long = "a".repeat(300);
     const messages = diffForPush(before, ticket(), [article(4, AGENT), article(5, AGENT, false, long)]);
     expect(messages).toHaveLength(1);
-    expect(messages[0].body).toHaveLength(140);
+    expect(messages[0].body).toBe(`Impressora
+${"a".repeat(139)}…`);
   });
 });
 
@@ -83,7 +84,7 @@ describe("retratos", () => {
 
   it("responsável é avisado de mudança de estado feita por outra pessoa, não da própria", () => {
     expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [])).toEqual(
-      expect.arrayContaining([expect.objectContaining({ recipientId: AGENT, kind: "state" })]),
+      expect.arrayContaining([expect.objectContaining({ recipientId: AGENT, kind: "owner_state" })]),
     );
     expect(diffForPush(before, ticket({ stateName: "Em pausa", updatedById: AGENT }), []).some((m) => m.recipientId === AGENT)).toBe(false);
   });
@@ -97,5 +98,13 @@ describe("retratos", () => {
     const queued = diffForPush({ ...before, stateName: null, ownerId: 1 }, ticket({ stateName: "Novo", ownerId: 1, updatedById: CUSTOMER }), [], [MANAGER, 11, CUSTOMER]);
     expect(queued.filter((m) => m.kind === "queue").map((m) => m.recipientId)).toEqual([MANAGER, 11]);
     expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [], [MANAGER]).some((m) => m.kind === "queue")).toBe(false);
+  });
+});
+
+describe("avisos por situação (v1.32.0)", () => {
+  it("quem perdeu o chamado é avisado, menos se foi ele quem mexeu", () => {
+    const moved = diffForPush({ ...before, ownerId: AGENT }, ticket({ ownerId: 12, updatedById: MANAGER }), []);
+    expect(moved.filter((m) => m.recipientId === AGENT)).toEqual([expect.objectContaining({ kind: "unassigned" })]);
+    expect(diffForPush({ ...before, ownerId: AGENT }, ticket({ ownerId: 12, updatedById: AGENT }), []).some((m) => m.kind === "unassigned")).toBe(false);
   });
 });

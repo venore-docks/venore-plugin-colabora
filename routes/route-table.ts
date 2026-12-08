@@ -6,6 +6,7 @@ import AdminGroupsPage from "./admin/grupos/page";
 import AdminSectorEditPage from "./admin/setores/editar-page";
 import AdminSectorsPage from "./admin/setores/page";
 import AdminTestsPage from "./admin/testes/page";
+import AdminNotificationsPage from "./admin/notificacoes/page";
 import AdminTextsPage from "./admin/textos/page";
 import { getAppIcon } from "./api/app-icon";
 import { getAppManifest } from "./api/app-manifest";
@@ -31,6 +32,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "grupos/:groupId", Component: asPluginPage(AdminGroupPage) },
     { pattern: "app", Component: asPluginPage(AdminAppPage) },
     { pattern: "textos", Component: asPluginPage(AdminTextsPage) },
+    { pattern: "notificacoes", Component: asPluginPage(AdminNotificationsPage) },
     { pattern: "testes", Component: asPluginPage(AdminTestsPage) },
   ],
   public: [

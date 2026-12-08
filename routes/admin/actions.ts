@@ -14,7 +14,7 @@ import {
   updatePeopleGroupHandler,
 } from "../../features/manage-people-groups/handler";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
-import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
+import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, savePushConfigHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
 
 // Resultado das actions: `data` só nas que devolvem algo. A autorização é de cada handler (settings.manage).
 export type AdminActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -64,6 +64,11 @@ export async function saveTestRulesAction(rules: unknown): Promise<AdminActionRe
     revalidatePath("/colabora", "layout");
     revalidatePath("/ext/colabora/app", "layout");
   });
+}
+
+// Avisos push por situação: só o envio lê o setting, nenhuma tela do portal muda.
+export async function savePushConfigAction(config: unknown): Promise<AdminActionResult> {
+  return run(() => savePushConfigHandler({ config }), nothing);
 }
 
 export async function reloadSchemaAction(): Promise<AdminActionResult> {
