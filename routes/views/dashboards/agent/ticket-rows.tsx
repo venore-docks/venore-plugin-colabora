@@ -53,7 +53,8 @@ export function AgentTicketList({
   calendar,
 }: {
   tickets: TicketSummary[];
-  hrefFor: (ticketId: number) => string;
+  /** Link da conversa pelo NÚMERO do chamado (#37117), como `surface.detail`. */
+  hrefFor: (ticketNumber: string) => string;
   now: Date;
   label: string;
   calendar?: SerializedCalendar;
@@ -61,7 +62,7 @@ export function AgentTicketList({
   return (
     <ul className={LIST_CLASS} aria-label={label}>
       {tickets.map((ticket) => (
-        <AgentTicketRow key={ticket.id} ticket={ticket} href={hrefFor(ticket.id)} now={now} calendar={calendar} />
+        <AgentTicketRow key={ticket.id} ticket={ticket} href={hrefFor(ticket.number)} now={now} calendar={calendar} />
       ))}
     </ul>
   );

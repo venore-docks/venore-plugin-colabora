@@ -47,7 +47,7 @@ export type QueueRow = {
 export type NowMember = {
   id: number;
   name: string;
-  current: { id: number; title: string; budget: TimeBudget } | null;
+  current: { id: number; number: string; title: string; budget: TimeBudget } | null;
   others: TimeBudget[];
   open: number;
   paused: number;

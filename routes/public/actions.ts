@@ -25,27 +25,17 @@ async function readAttachments(formData: FormData): Promise<TicketAttachment[]> 
   return attachments;
 }
 
-// Tudo que mostra listas ou contagens de chamados, nas DUAS superfícies (portal e app).
+// Tudo o que mostra chamados, nas DUAS superfícies (portal e app): listas, contagens, a página de cada agente
+// (/equipe/:id), Tempos e a conversa (/chamado/:número). Por layout porque a conversa é aberta pelo NÚMERO e as
+// actions só conhecem o id (v1.33.5: revalidar /chamado/id/:id não alcançava a página do número).
 function revalidateLists(): void {
-  for (const surface of [PORTAL_SURFACE, APP_SURFACE]) {
-    revalidatePath(surface.home);
-    revalidatePath(surface.mine);
-    revalidatePath(surface.assigned);
-    revalidatePath(surface.queue);
-    revalidatePath(surface.team);
-  }
+  for (const surface of [PORTAL_SURFACE, APP_SURFACE]) revalidatePath(surface.home, "layout");
 }
 
 // "Ver como" troca QUEM está olhando: nenhuma página guardada (listas, chamados, moldura) pode servir o que a pessoa
 // anterior via. Invalida tudo, inclusive o cache do roteador do navegador (que o revalidatePath por página não alcança).
 function revalidateEverything(): void {
   revalidatePath("/", "layout");
-}
-
-function revalidateTicket(ticketId: number): void {
-  revalidateLists();
-  revalidatePath(PORTAL_SURFACE.detailById(ticketId));
-  revalidatePath(APP_SURFACE.detailById(ticketId));
 }
 
 // FormData: `payload` (JSON com groupId, title, description, answers) + `attachments` (arquivos).
@@ -102,7 +92,7 @@ export async function replyTicketAction(
     outcome: parseOutcome(formData.get("outcome")),
   });
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(ticketId);
+  revalidateLists();
   return { ok: true, data: result.data };
 }
 
@@ -162,8 +152,7 @@ export async function createChildTicketAction(input: CreateChildTicketInput): Pr
     answers: input.answers && typeof input.answers === "object" && !Array.isArray(input.answers) ? input.answers : {},
   });
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(Number(input.parentId));
-  revalidateTicket(result.data.id);
+  revalidateLists();
   return { ok: true, data: result.data };
 }
 
@@ -184,7 +173,7 @@ export async function customerRespondAction(input: CustomerRespondInput): Promis
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await customerRespond({ ticketId: Number(input.ticketId), action: input.action, reason: input.reason ?? null });
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(Number(input.ticketId));
+  revalidateLists();
   return { ok: true, data: { message: result.data.message } };
 }
 
@@ -192,7 +181,7 @@ export async function changeTicketStateAction(ticketId: number, action: "close" 
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await changeTicketState({ ticketId, action });
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(ticketId);
+  revalidateLists();
   return { ok: true, data: result.data };
 }
 
@@ -234,7 +223,7 @@ export async function agentUpdateTicketAction(input: AgentUpdateInput): Promise<
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await agentUpdateTicket(input);
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(input.ticketId);
+  revalidateLists();
   return { ok: true, data: result.data };
 }
 
@@ -243,6 +232,6 @@ export async function changeRequesterAction(ticketId: number, customerId: number
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await changeRequester({ ticketId: Number(ticketId), customerId: Number(customerId) });
   if (!result.success) return { ok: false, error: result.error.message };
-  revalidateTicket(Number(ticketId));
+  revalidateLists();
   return { ok: true, data: result.data };
 }

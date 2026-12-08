@@ -21,7 +21,8 @@ export function TicketGroup({
 }: {
   title: string;
   tickets: TicketSummary[];
-  hrefFor: (ticketId: number) => string;
+  /** Link da conversa pelo NÚMERO do chamado (#37117), como `surface.detail`. */
+  hrefFor: (ticketNumber: string) => string;
   waiting?: boolean;
   muted?: boolean;
   showRequester?: boolean;
@@ -40,7 +41,7 @@ export function TicketGroup({
       <ul className={LIST_CLASS}>
         {tickets.map((ticket) => (
           <li key={ticket.id}>
-            <Link href={hrefFor(ticket.id)} className={ROW_LINK_CLASS}>
+            <Link href={hrefFor(ticket.number)} className={ROW_LINK_CLASS}>
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className={cn("block truncate text-sm font-medium", muted ? "text-muted-foreground" : "text-foreground")}>{ticket.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">

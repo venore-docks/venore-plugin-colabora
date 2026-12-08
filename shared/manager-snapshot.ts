@@ -17,15 +17,20 @@ import { onZammadWrite } from "./zammad-client";
 // fica em memória (shared/snapshot-cache.ts): trocar de aba, setor ou ordem na Fila não volta ao Zammad.
 //
 //   - fresca por COLABORA_QUEUE_CACHE_SECONDS (padrão 20 s; 0 desliga);
-//   - até 5 min depois, entrega o que tem na hora e atualiza em segundo plano;
-//   - toda escrita do plugin no Zammad (atribuir, autorizar, responder…) descarta o cache;
-//   - mudança feita direto no Zammad aparece em até esse tempo.
+//   - até 1 min depois, entrega o que tem na hora e atualiza em segundo plano (v1.33.5: eram 5 min, e o Início, que
+//     costuma ser a primeira tela depois de um tempo parado, mostrava a leitura antiga);
+//   - toda escrita do plugin no Zammad (atribuir, autorizar, responder…) descarta o cache, e de novo alguns segundos
+//     depois, para pegar o que os gatilhos do Zammad mudam em seguida (estado, responsável);
+//   - o webhook do Zammad (routes/api/zammad-webhook.ts) também descarta: mudança feita direto no Zammad aparece na
+//     próxima tela; sem o webhook, em até 1 min.
 // Por gestor (os grupos que ele enxerga definem o que o Zammad devolve). Uma leitura só (v1.18.0): a busca já traz
 // abertos e encerrados (os 100 mais recentes de cada responsável) e o modo "só abertos" filtra essa mesma leitura. Assim
 // a aba Finalizado e o Início do gestor (que conta os finalizados) não custam buscas a mais.
 
 const MAX_MEMBERS = 40;
-const STALE_MS = 5 * 60 * 1000;
+const STALE_MS = 60 * 1000;
+// Os gatilhos do Zammad rodam depois da escrita (mesma espera dos avisos push, shared/push-notify.ts).
+const AFTER_TRIGGERS_MS = 3_000;
 
 export type ManagerSnapshotRaw = {
   members: { id: number; name: string }[];
@@ -57,10 +62,13 @@ const cache = (holder.__colaboraManagerSnapshots ??= new SwrCache<ManagerSnapsho
 }));
 if (!holder.__colaboraManagerSnapshotsWired) {
   holder.__colaboraManagerSnapshotsWired = true;
-  onZammadWrite(() => cache.invalidate());
+  onZammadWrite(() => {
+    cache.invalidate();
+    setTimeout(() => cache.invalidate(), AFTER_TRIGGERS_MS);
+  });
 }
 
-// Para os testes (e para um "recarregar" explícito, se um dia houver).
+// Para os testes e para o webhook do Zammad (mudança feita fora do portal).
 export function clearManagerSnapshots(): void {
   cache.invalidate();
 }

@@ -180,7 +180,7 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
         calendar={data.calendar}
         measuredAt={data.measuredAt}
         agentHref={Object.fromEntries(data.now.map((member) => [member.id, surface.teamAgent(member.id)]))}
-        ticketHref={Object.fromEntries(data.now.flatMap((member) => (member.current ? [[member.current.id, surface.detailById(member.current.id)]] : [])))}
+        ticketHref={Object.fromEntries(data.now.flatMap((member) => (member.current ? [[member.current.id, surface.detail(member.current.number)]] : [])))}
       />
 
       {/* Prazos e carga também são do momento. Sem chamado aberto na equipe, o "Agora no setor" já disse tudo. */}

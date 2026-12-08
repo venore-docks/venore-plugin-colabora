@@ -481,7 +481,7 @@ function nowInSector(
     return {
       id: member.id,
       name: member.name,
-      current: currentTicket && currentBudget ? { id: currentTicket.id, title: currentTicket.title, budget: currentBudget } : null,
+      current: currentTicket && currentBudget ? { id: currentTicket.id, number: String(currentTicket.number), title: currentTicket.title, budget: currentBudget } : null,
       others: tickets.flatMap((ticket) => (ticket.id === currentTicket?.id ? [] : (budgets.get(ticket.id) ?? []))),
       open: tickets.length,
       paused: tickets.filter((ticket) => flowStepOf(ticket.state) === "em_pausa").length,

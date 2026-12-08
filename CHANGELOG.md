@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.5
+
+- Correção: Início (agente), Atribuídos a mim, Meus chamados e a página de cada agente da Equipe montavam o link do chamado com o id interno do Zammad no lugar do número (/colabora/chamado/196 em vez de /colabora/chamado/37195). A lista passa o número. "Agora no setor" e Tempos do setor também linkam direto pelo número, sem o redirecionamento.
+- Início com dados antigos: a leitura da equipe em cache era entregue até 5 min depois (o Início, primeira tela depois de um tempo parado, mostrava o retrato velho). Agora: até 1 min; o webhook do Zammad descarta o cache (mudança feita direto no Zammad ou por gatilho aparece na próxima tela); e toda escrita do portal descarta de novo 3 s depois, para pegar o que os gatilhos mudam em seguida.
+- As actions revalidam todo o /colabora (e o app) por layout: antes revalidavam /chamado/id/:id, que não alcançava a conversa aberta pelo número, nem /equipe/:id e Tempos.
+
 ## v1.33.4
 
 - O botão "Ativar avisos" do menu lateral saiu do plugin: passou a ser do sistema de notificações do core (0.9.54), que o mostra no site e no admin. Requer core 0.9.54 ou superior para o botão aparecer.

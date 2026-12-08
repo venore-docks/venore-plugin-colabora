@@ -1,10 +1,11 @@
 import { after } from "next/server";
 import { asPluginApiHandler, isPluginActive } from "@venore/plugin-sdk";
+import { clearManagerSnapshots } from "../../shared/manager-snapshot";
 import { notifyFromWebhook } from "../../shared/push-notify";
 import { isValidZammadSignature, webhookTicketId } from "../../shared/webhook-signature";
 
 // POST /api/colabora/webhook/zammad — webhook do Zammad (v1.20.0), disparado por um gatilho a cada mudança de chamado.
-// Hoje serve aos avisos push (o que muda direto no Zammad, inclusive pelos gatilhos). PÚBLICO, mas só aceita corpo
+// Serve aos avisos push e descarta a leitura da equipe em cache (o que muda direto no Zammad, inclusive pelos gatilhos). PÚBLICO, mas só aceita corpo
 // assinado: no Zammad, o webhook usa o "Token de assinatura HMAC SHA1" = COLABORA_WEBHOOK_SECRET (variável de
 // ambiente; nunca setting). Responde logo e trabalha depois da resposta (`after`).
 const MAX_BODY = 512 * 1024;
@@ -29,6 +30,8 @@ export const postZammadWebhook = asPluginApiHandler(async (request) => {
   const ticketId = webhookTicketId(payload);
   if (!ticketId) return Response.json({ ok: true, ignored: "sem chamado" });
 
+  // O chamado mudou no Zammad: Fila, Início, Equipe e carga leem de novo na próxima tela (v1.33.5).
+  clearManagerSnapshots();
   after(() => notifyFromWebhook(ticketId, payload));
   return Response.json({ ok: true });
 });

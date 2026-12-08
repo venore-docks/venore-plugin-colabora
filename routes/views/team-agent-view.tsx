@@ -46,7 +46,7 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
   const nowMember: NowMember = {
     id: agentId,
     name: member?.name ?? "",
-    current: working?.budget ? { id: working.id, title: working.title, budget: working.budget } : null,
+    current: working?.budget ? { id: working.id, number: working.number, title: working.title, budget: working.budget } : null,
     others: list.flatMap((ticket) => (ticket.id === working?.id || !ticket.budget ? [] : [ticket.budget])),
     open: list.length,
     paused: list.filter((ticket) => ticket.budget?.step === "em_pausa").length,
@@ -79,7 +79,7 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
             calendar={tickets.data.calendar}
             measuredAt={measuredAt}
             agentHref={{}}
-            ticketHref={nowMember.current ? { [nowMember.current.id]: surface.detailById(nowMember.current.id) } : {}}
+            ticketHref={nowMember.current ? { [nowMember.current.id]: surface.detail(nowMember.current.number) } : {}}
             compact
           />
         )}
