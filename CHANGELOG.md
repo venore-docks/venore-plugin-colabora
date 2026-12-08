@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.6
+
+- Início do gestor: o número ao lado de cada setor no filtro passa a ser o de chamados em aberto (como na Fila), e não mais a quantidade de subsetores. Conta como o resto do Início: sem os chamados de teste. Em Tempos por etapa, os setores ficam sem número.
+
 ## v1.33.5
 
 - Correção: Início (agente), Atribuídos a mim, Meus chamados e a página de cada agente da Equipe montavam o link do chamado com o id interno do Zammad no lugar do número (/colabora/chamado/196 em vez de /colabora/chamado/37195). A lista passa o número. "Agora no setor" e Tempos do setor também linkam direto pelo número, sem o redirecionamento.

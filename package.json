@@ -1,6 +1,6 @@
 {
   "name": "@venore/plugin-colabora",
-  "version": "1.33.5",
+  "version": "1.33.6",
   "description": "Colabora: chamados do Venore Docks em passos guiados, com o Zammad como motor (campos, regras e fila lidos do próprio Zammad).",
   "repository": {
     "type": "git",

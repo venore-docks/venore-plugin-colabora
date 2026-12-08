@@ -67,7 +67,8 @@ export type ManagerDashboardInput = { groupId?: number; area?: string; days?: Pe
 export type AttentionRow = QueueRow & { reason: AttentionReason; waitMs: number };
 
 export type ManagerDashboardData = {
-  filters: { sectors: SectorNode[]; selection: SectorSelection; days: Period; basis: TimeBasis };
+  // `openByGroup`: chamados em aberto (fora os de teste) por grupo, em TODOS os setores, para o número dos chips do filtro.
+  filters: { sectors: SectorNode[]; selection: SectorSelection; days: Period; basis: TimeBasis; openByGroup: Record<number, number> };
   kpis: ManagerKpis;
   // Prazos dos chamados em atendimento (shared/manager-insights.ts).
   deadlines: DeadlineSummary;

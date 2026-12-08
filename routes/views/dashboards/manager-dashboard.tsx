@@ -115,7 +115,9 @@ function ManagerBody({ surface, data }: { surface: Surface; data: ManagerDashboa
       tempo: "tempo" in params ? params.tempo : tempo,
     });
   };
-  const sectorLinks = sectorFilterLinks(filters.sectors, filters.selection, (selection) => home({ selection }));
+  const sectorLinks = sectorFilterLinks(filters.sectors, filters.selection, (selection) => home({ selection }), (ids) =>
+    ids.reduce((sum, id) => sum + (filters.openByGroup[id] ?? 0), 0),
+  );
   const hasSectors = filters.sectors.length > 1 || filters.sectors.some((node) => node.children.length > 0);
   const unit = filters.basis === "uteis" ? "úteis" : "corridos";
 

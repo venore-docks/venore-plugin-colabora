@@ -3,8 +3,8 @@ import type { SectorChipLink } from "./sector-filter";
 
 // Os chips do filtro de setores a partir da árvore e da seleção atual. `href` monta o link de uma seleção mantendo os
 // outros filtros da tela. Setor principal sem subsetores filtra pelo grupo dele; com subsetores, pela área inteira.
-// `countOf` (opcional, a Fila): quantos chamados há nos grupos dados; o número do chip passa a ser esse. Sem ele (Início,
-// Tempos), o número do setor principal é quantos subsetores ele tem.
+// `countOf` (opcional; Fila e Início): quantos chamados há nos grupos dados; o número do chip é esse. Sem ele (Tempos), o
+// chip não tem número (v1.33.6: antes mostrava quantos subsetores o setor principal tem, e parecia contagem de chamados).
 export function sectorFilterLinks(tree: readonly SectorNode[], selection: SectorSelection, href: (selection: SectorSelection) => string, countOf?: (groupIds: number[]) => number) {
   const open = activeArea(tree, selection);
   const idsOf = (node: SectorNode) => [...(node.groupId !== null ? [node.groupId] : []), ...node.children.map((child) => child.id)];
@@ -18,7 +18,7 @@ export function sectorFilterLinks(tree: readonly SectorNode[], selection: Sector
   const areas: SectorChipLink[] = tree.map((node) =>
     node.children.length === 0 && node.groupId !== null
       ? { key: node.area, label: node.label, href: href({ groupId: node.groupId }), active: selection.groupId === node.groupId, count: countOf?.([node.groupId]) }
-      : { key: node.area, label: node.label, href: href({ area: node.area }), active: open?.area === node.area, count: countOf ? countOf(idsOf(node)) : node.children.length },
+      : { key: node.area, label: node.label, href: href({ area: node.area }), active: open?.area === node.area, count: countOf?.(idsOf(node)) },
   );
   const sub =
     open && open.children.length > 0

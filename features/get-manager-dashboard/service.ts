@@ -227,6 +227,9 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
   const groupIds = [...new Set([...team.groupIds, ...everything.filter(isOpenTicket).map((ticket) => ticket.group_id)])];
   const sectors = buildSectorTree(groupIds.map((id) => ({ id, name: rawNames.get(id) ?? `Setor #${id}` })));
   const selection = normalizeSelection(sectors, { groupId: input.groupId, area: input.area });
+  // Número de cada chip do filtro (v1.33.6): chamados em aberto do grupo, com qualquer setor escolhido.
+  const openByGroup: Record<number, number> = {};
+  for (const ticket of everything) if (isOpenTicket(ticket)) openByGroup[ticket.group_id] = (openByGroup[ticket.group_id] ?? 0) + 1;
   const chosen = selectedGroupIds(sectors, selection);
   const inGroup = (ticket: ZammadExpandedTicket) => chosen === null || chosen.includes(ticket.group_id);
   const selectedGroups = chosen ?? groupIds;
@@ -349,7 +352,7 @@ export async function getManagerDashboard(requester: Requester, input: ManagerDa
     success: true,
     data: {
       data: {
-        filters: { sectors, selection, days, basis },
+        filters: { sectors, selection, days, basis, openByGroup },
         kpis,
         deadlines,
         flow: { ...flow, openNow: open.length },
