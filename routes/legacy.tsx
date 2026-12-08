@@ -31,7 +31,7 @@ export function legacyEntries(surface: Surface) {
     },
     Ticket: async ({ params }: { params: Promise<{ ticketId: string }> }) => {
       const { ticketId } = await params;
-      redirect(surface.detail(Number(ticketId)));
+      redirect(surface.detailById(Number(ticketId)));
     },
   };
 }

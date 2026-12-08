@@ -16,9 +16,9 @@ import { TicketProperties } from "./ticket-properties";
 // atribuído a ele): vê também as notas internas e o solicitante, e atende (responde, nota, estado, prioridade).
 // Gestor/admin: vê chamados da equipe e da fila e ALOCA (atribui/realoca/devolve à fila).
 // (Dono dos controles: allocation-controls.tsx = gestor; attendance-controls.tsx = agente.)
-export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: SurfaceKey; ticketId: number }) {
+export async function TicketView({ surfaceKey, ticketNumber }: { surfaceKey: SurfaceKey; ticketNumber: string }) {
   const surface = surfaceFor(surfaceKey);
-  const entered = await enterSurface(surface.detail(ticketId));
+  const entered = await enterSurface(surface.detail(ticketNumber));
   if (!entered.ok) {
     return (
       <ColaboraFrame surfaceKey={surfaceKey} viewer={null} active={null} title="Chamado" backHref={surface.mine}>
@@ -28,7 +28,7 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
   }
   const { viewer } = entered;
 
-  const result = await loadTicketForView(ticketId);
+  const result = await loadTicketForView(ticketNumber);
   if (!result.success) {
     return (
       <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active={null} title="Chamado" backHref={surface.mine}>
@@ -40,7 +40,7 @@ export async function TicketView({ surfaceKey, ticketId }: { surfaceKey: Surface
   const agent = ticket.agent;
   // Chamado filho volta para o PAI (que, se também for filho, volta para o dele…): a cadeia inteira de volta até o
   // chamado raiz, que então volta para a lista.
-  const backHref = ticket.parent ? surface.detail(ticket.parent.id) : agent ? (ticket.owner === null ? surface.queue : surface.assigned) : surface.mine;
+  const backHref = ticket.parent ? surface.detail(ticket.parent.number) : agent ? (ticket.owner === null ? surface.queue : surface.assigned) : surface.mine;
   const backLabel = ticket.parent ? `Voltar ao chamado pai #${ticket.parent.number}` : undefined;
   const readOnly = Boolean(viewer.viewingAs && !viewer.viewingAs.acting);
 

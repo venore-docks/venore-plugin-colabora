@@ -1,4 +1,5 @@
-import type { SurfaceKey } from "../shared/routes";
+import { notFound, redirect } from "next/navigation";
+import { surfaceFor, type SurfaceKey } from "../shared/routes";
 import { AssignedView } from "./views/assigned-view";
 import { DashboardView } from "./views/dashboard-view";
 import { DirectorReportView } from "./views/director-report-view";
@@ -10,6 +11,7 @@ import { QueueView } from "./views/queue-view";
 import { SectorTimersPageView } from "./views/sector-timers-view";
 import { TeamAgentView } from "./views/team-agent-view";
 import { TeamView } from "./views/team-view";
+import { loadTicketByIdForView } from "./views/ticket-data";
 import { TicketView } from "./views/ticket-view";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -34,9 +36,17 @@ function entriesFor(surfaceKey: SurfaceKey) {
       const { agentId } = await params;
       return <TeamAgentView surfaceKey={surfaceKey} agentId={Number(agentId)} />;
     },
-    Ticket: async ({ params }: { params: Promise<{ ticketId: string }> }) => {
+    Ticket: async ({ params }: { params: Promise<{ ticketNumber: string }> }) => {
+      const { ticketNumber } = await params;
+      return <TicketView surfaceKey={surfaceKey} ticketNumber={ticketNumber} />;
+    },
+    // /chamado/id/:id (link por id interno: push, Planner, endereços antigos): redireciona para /chamado/:número.
+    TicketById: async ({ params }: { params: Promise<{ ticketId: string }> }) => {
       const { ticketId } = await params;
-      return <TicketView surfaceKey={surfaceKey} ticketId={Number(ticketId)} />;
+      const id = Number(ticketId);
+      const result = Number.isInteger(id) && id > 0 ? await loadTicketByIdForView(id) : null;
+      if (result?.success) redirect(surfaceFor(surfaceKey).detail(result.data.number));
+      notFound();
     },
     // Aba Planner (plugin Planner, opcional): sem ele, 404.
     Planner: async ({ searchParams }: { searchParams: SearchParams }) => <PlannerHomeView surfaceKey={surfaceKey} query={normalizeQuery(await searchParams)} />,

@@ -43,7 +43,7 @@ export function MineSummary({ data, surface }: { data: CustomerDashboardData; su
         <ul className={LIST_CLASS}>
           {latest.map((ticket) => (
             <li key={ticket.id}>
-              <Link href={surface.detail(ticket.id)} className={ROW_LINK_CLASS}>
+              <Link href={surface.detail(ticket.number)} className={ROW_LINK_CLASS}>
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="block truncate text-sm font-medium text-foreground">{ticket.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">

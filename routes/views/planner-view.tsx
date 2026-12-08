@@ -90,13 +90,13 @@ export async function PlannerPlanView({ surfaceKey, planId, query }: { surfaceKe
       actions={
         ticket ? (
           <Button asChild variant="outline" size="sm">
-            <Link href={surface.detail(ticket.id)}>Abrir chamado</Link>
+            <Link href={surface.detail(ticket.number)}>Abrir chamado</Link>
           </Button>
         ) : null
       }
     >
       {surfaceKey === "app" && ticket && (
-        <Link href={surface.detail(ticket.id)} className="inline-flex text-sm font-medium text-primary hover:underline">
+        <Link href={surface.detail(ticket.number)} className="inline-flex text-sm font-medium text-primary hover:underline">
           Abrir o chamado #{ticket.number}
         </Link>
       )}

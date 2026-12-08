@@ -79,7 +79,7 @@ export async function TeamAgentView({ surfaceKey, agentId }: { surfaceKey: Surfa
             calendar={tickets.data.calendar}
             measuredAt={measuredAt}
             agentHref={{}}
-            ticketHref={nowMember.current ? { [nowMember.current.id]: surface.detail(nowMember.current.id) } : {}}
+            ticketHref={nowMember.current ? { [nowMember.current.id]: surface.detailById(nowMember.current.id) } : {}}
             compact
           />
         )}

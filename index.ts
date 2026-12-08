@@ -71,7 +71,7 @@ export type { CreateTicketInput, CreateTicketResult, TicketAttachment } from "./
 export type { RequesterOption, SearchRequestersResult } from "./features/search-requesters/types";
 export type { ChangeRequesterInput, ChangeRequesterOutcome, ChangeRequesterResult } from "./features/change-requester/types";
 export type { ListMyTicketsResult } from "./features/list-my-tickets/types";
-export type { GetTicketInput, GetTicketResult } from "./features/get-ticket/types";
+export type { GetTicketHandlerInput, GetTicketInput, GetTicketResult } from "./features/get-ticket/types";
 export type { ReplyTicketInput, ReplyTicketResult } from "./features/reply-ticket/types";
 export type { ChangeTicketStateInput, ChangeTicketStateResult } from "./features/change-ticket-state/types";
 export type { CustomerRespondInput, CustomerRespondResult } from "./features/customer-respond/types";

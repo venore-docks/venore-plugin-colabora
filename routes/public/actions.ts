@@ -44,8 +44,8 @@ function revalidateEverything(): void {
 
 function revalidateTicket(ticketId: number): void {
   revalidateLists();
-  revalidatePath(PORTAL_SURFACE.detail(ticketId));
-  revalidatePath(APP_SURFACE.detail(ticketId));
+  revalidatePath(PORTAL_SURFACE.detailById(ticketId));
+  revalidatePath(APP_SURFACE.detailById(ticketId));
 }
 
 // FormData: `payload` (JSON com groupId, title, description, answers) + `attachments` (arquivos).

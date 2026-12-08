@@ -242,7 +242,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
     setIndex(0);
   }
 
-  if (created) return <CreatedScreen ticket={created} onRestart={restart} detailHref={paths.detail(created.id)} />;
+  if (created) return <CreatedScreen ticket={created} onRestart={restart} detailHref={paths.detail(created.number)} />;
 
   if (sectors.length === 0) {
     return (

@@ -156,7 +156,7 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                         {data.slowest.map((item) => (
                           <li key={item.ticketId}>
                             <Link
-                              href={surface.detail(item.ticketId)}
+                              href={surface.detailById(item.ticketId)}
                               className="flex items-baseline justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                             >
                               <span className="min-w-0">

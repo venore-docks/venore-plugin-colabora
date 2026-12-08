@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.0
+
+O endereço do chamado passa a levar o número (#37117) em vez do id interno do Zammad: /colabora/chamado/37117. Links antigos por id (push, Planner, /chamados/:id) seguem funcionando e redirecionam.
+
 ## v1.32.0
 
 Nova aba Avisos no admin (/admin/colabora/notificacoes): liga/desliga cada situação de aviso push. Novo aviso: o responsável é avisado quando perde o chamado. Respostas e notas internas passam a mostrar o título do chamado.

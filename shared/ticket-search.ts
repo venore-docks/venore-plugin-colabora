@@ -65,3 +65,17 @@ export async function searchTicketsByGroup(requester: Requester, groupId: number
   }
   return { success: true, data: { tickets, truncated: true } };
 }
+
+// Id interno do chamado a partir do NÚMERO (o #37117 que a pessoa vê e que vai na URL). Em nome de quem pergunta: o
+// Zammad só devolve o que os grupos dela permitem, então chamado alheio dá "não encontrado" como um que não existe.
+// O número é comparado por igualdade exata (a busca é por texto e poderia trazer parecidos).
+export async function findTicketIdByNumber(requester: Requester, ticketNumber: string): Promise<OperationResult<number>> {
+  const number = ticketNumber.trim();
+  if (!/^\d{1,18}$/.test(number)) return { success: false, error: { code: "ticket_not_found", message: "Chamado não encontrado." } };
+  const query = new URLSearchParams({ query: `number:${number}`, limit: "5" });
+  const result = await zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}&expand=true`, { onBehalfOf: requester.email });
+  if (!result.success) return result;
+  const found = Array.isArray(result.data) ? result.data.find((ticket) => String(ticket.number) === number) : undefined;
+  if (!found) return { success: false, error: { code: "ticket_not_found", message: "Chamado não encontrado." } };
+  return { success: true, data: found.id };
+}

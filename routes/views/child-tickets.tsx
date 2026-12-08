@@ -31,7 +31,7 @@ export function ChildTickets({ ticket, surfaceKey }: { ticket: TicketDetail; sur
       {ticket.children.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {ticket.children.map((child) => (
-            <ChildRow key={child.id} child={child} href={surface.detail(child.id)} />
+            <ChildRow key={child.id} child={child} href={surface.detail(child.number)} />
           ))}
         </ul>
       )}
@@ -59,7 +59,7 @@ export function ParentLink({ parent, surfaceKey }: { parent: LinkedTicket; surfa
   return (
     <p className="text-sm text-muted-foreground">
       Faz parte de{" "}
-      <Link href={surfaceFor(surfaceKey).detail(parent.id)} className="font-medium text-foreground hover:underline">
+      <Link href={surfaceFor(surfaceKey).detail(parent.number)} className="font-medium text-foreground hover:underline">
         #{parent.number} · {parent.title}
       </Link>
     </p>

@@ -31,8 +31,10 @@ export type Surface = {
   teamAgent: (agentId: number) => string;
   /** Tempo por etapa do setor (gestor, admin). */
   timers: string;
-  /** A conversa de um chamado. */
-  detail: (ticketId: number) => string;
+  /** A conversa de um chamado, pelo NÚMERO do chamado (o #37117 que a pessoa vê), não pelo id interno do Zammad. */
+  detail: (ticketNumber: string | number) => string;
+  /** Mesmo chamado pelo id interno: só redireciona para `detail` (links antigos, push, Planner). */
+  detailById: (ticketId: number) => string;
   /** Aba Planner (plugin Planner, opcional): a área e um planner. */
   planner: string;
   plannerPlan: (planId: string) => string;
@@ -50,14 +52,15 @@ function makeSurface(key: SurfaceKey, base: string): Surface {
     report: `${base}/relatorio`,
     teamAgent: (agentId) => `${base}/equipe/${agentId}`,
     timers: `${base}/tempos`,
-    detail: (ticketId) => `${base}/chamado/${ticketId}`,
+    detail: (ticketNumber) => `${base}/chamado/${encodeURIComponent(String(ticketNumber))}`,
+    detailById: (ticketId) => `${base}/chamado/id/${ticketId}`,
     planner: `${base}/planner`,
     plannerPlan: (planId) => `${base}/planner/${planId}`,
   };
 }
 
-/** Base do link de um chamado no portal: o Planner, na tela própria dele (/planner), monta `${base}/${id}`. */
-export const PORTAL_TICKET_BASE = `${PORTAL_BASE}/chamado`;
+/** Base do link de um chamado POR ID no portal: o Planner monta `${base}/${id}` e a rota redireciona para o número. */
+export const PORTAL_TICKET_BASE = `${PORTAL_BASE}/chamado/id`;
 
 export const PORTAL_SURFACE: Surface = makeSurface("portal", PORTAL_BASE);
 export const APP_SURFACE: Surface = makeSurface("app", APP_BASE);

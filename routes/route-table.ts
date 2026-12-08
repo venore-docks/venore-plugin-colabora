@@ -45,7 +45,8 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/equipe/:agentId", Component: asPluginPage(portalEntries.TeamAgent) },
     { pattern: "colabora/tempos", Component: asPluginPage(portalEntries.Timers) },
     { pattern: "colabora/relatorio", Component: asPluginPage(portalEntries.Report) },
-    { pattern: "colabora/chamado/:ticketId", Component: asPluginPage(portalEntries.Ticket) },
+    { pattern: "colabora/chamado/id/:ticketId", Component: asPluginPage(portalEntries.TicketById) },
+    { pattern: "colabora/chamado/:ticketNumber", Component: asPluginPage(portalEntries.Ticket) },
     // Aba Planner: telas do plugin Planner (opcional) na moldura do Colabora.
     { pattern: "colabora/planner", Component: asPluginPage(portalEntries.Planner) },
     { pattern: "colabora/planner/:planId", Component: asPluginPage(portalEntries.PlannerPlan) },
@@ -56,7 +57,7 @@ export const colaboraRouteTable: PluginRouteTable = {
   ],
   // Barra contextual do chamado no portal (desktop): as propriedades saem da coluna principal, que fica só com a
   // conversa. Casada pelo dispatcher único do slot @sidebarContextual do core.
-  sidebarContextual: [{ pattern: "colabora/chamado/:ticketId", Component: asPluginPage(TicketSidebar) }],
+  sidebarContextual: [{ pattern: "colabora/chamado/:ticketNumber", Component: asPluginPage(TicketSidebar) }],
   standalone: [
     { pattern: "colabora/app", Component: asPluginPage(appEntries.Home), ...app },
     { pattern: "colabora/app/meus", Component: asPluginPage(appEntries.Mine), ...app },
@@ -67,7 +68,8 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/app/equipe/:agentId", Component: asPluginPage(appEntries.TeamAgent), ...app },
     { pattern: "colabora/app/tempos", Component: asPluginPage(appEntries.Timers), ...app },
     { pattern: "colabora/app/relatorio", Component: asPluginPage(appEntries.Report), ...app },
-    { pattern: "colabora/app/chamado/:ticketId", Component: asPluginPage(appEntries.Ticket), ...app },
+    { pattern: "colabora/app/chamado/id/:ticketId", Component: asPluginPage(appEntries.TicketById), ...app },
+    { pattern: "colabora/app/chamado/:ticketNumber", Component: asPluginPage(appEntries.Ticket), ...app },
     { pattern: "colabora/app/planner", Component: asPluginPage(appEntries.Planner), ...app },
     { pattern: "colabora/app/planner/:planId", Component: asPluginPage(appEntries.PlannerPlan), ...app },
     // App instalado antes do Colabora (start_url /ext/zammad/app): redireciona.

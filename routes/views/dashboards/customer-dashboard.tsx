@@ -50,7 +50,7 @@ export async function CustomerDashboard({ surfaceKey, compact = false }: Dashboa
 function AwaitingNotice({ data, surface }: { data: CustomerDashboardData; surface: Surface }) {
   if (!data.ticketsOk || data.stats.awaitingYou === 0) return null;
   const only = data.stats.awaitingYou === 1 ? data.latest.find((ticket) => ticket.awaitingYou && !ticket.closed) : undefined;
-  const href = only ? surface.detail(only.id) : `${surface.mine}?filtro=aguardando`;
+  const href = only ? surface.detail(only.number) : `${surface.mine}?filtro=aguardando`;
   return (
     <Link
       href={href}

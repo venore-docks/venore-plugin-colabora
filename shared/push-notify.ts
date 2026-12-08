@@ -81,7 +81,7 @@ function toPushTicket(ticket: ZammadExpandedTicket): PushTicket {
 async function deliver(ticketId: number, messages: readonly PushMessage[]): Promise<void> {
   if (messages.length === 0) return;
   const icon = (await installableAppIconUrl(APP_KEY).catch(() => null)) ?? undefined;
-  const url = APP_SURFACE.detail(ticketId);
+  const url = APP_SURFACE.detailById(ticketId);
   await Promise.all(
     messages.map(async (message) => {
       const email = await zammadEmail(message.recipientId);

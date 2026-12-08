@@ -32,6 +32,6 @@ export const loadPlanner = cache(() => importActivePluginBarrel<PlannerBarrel>("
 
 /** Endereços do Planner dentro desta superfície do Colabora (portal ou app). */
 export function plannerLinksFor(surface: Surface): PlannerLinks {
-  // `detail(id)` é `${home}/chamado/${id}` nas duas superfícies.
-  return { home: surface.planner, planBase: surface.planner, ticketBase: `${surface.home}/chamado` };
+  // O Planner só tem o id interno: `${home}/chamado/id/${id}` redireciona para a URL com o número do chamado.
+  return { home: surface.planner, planBase: surface.planner, ticketBase: `${surface.home}/chamado/id` };
 }

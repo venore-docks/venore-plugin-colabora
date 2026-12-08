@@ -133,7 +133,7 @@ function OpenOverview({
                 <QueueRow
                   key={ticket.id}
                   ticket={ticket}
-                  href={surface.detail(ticket.id)}
+                  href={surface.detail(ticket.number)}
                   options={allocation.byGroup[ticket.groupId] ?? []}
                   suggestedId={allocation.suggestedByGroup[ticket.groupId] ?? null}
                   flowStateIds={flowStateIds}
@@ -343,7 +343,7 @@ export async function QueueView({ surfaceKey, query }: { surfaceKey: SurfaceKey;
                       <QueueRow
                         key={ticket.id}
                         ticket={ticket}
-                        href={surface.detail(ticket.id)}
+                        href={surface.detail(ticket.number)}
                         options={result.data.allocation.byGroup[ticket.groupId] ?? []}
                         suggestedId={result.data.allocation.suggestedByGroup[ticket.groupId] ?? null}
                         flowStateIds={result.data.flowStateIds}
