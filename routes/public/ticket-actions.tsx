@@ -109,7 +109,7 @@ export function ReplyBox({
 }: {
   ticketId: number;
   closed: boolean;
-  agent?: { canWork: boolean; choice?: ReplyChoice | null; blockedMessage?: string } | null;
+  agent?: { canWork: boolean; choice?: ReplyChoice | null; asRequester?: boolean; blockedMessage?: string } | null;
 }) {
   const router = useRouter();
   // Um rascunho por aba (resposta ao solicitante × nota interna): trocar de aba não perde o que foi escrito.
@@ -255,7 +255,7 @@ export function ReplyBox({
           }
         }}
         placeholder={
-          internal ? "Só a equipe vê esta nota. O solicitante não recebe nada…" : agent ? "Escreva ao solicitante. Ele recebe por e-mail…" : "Escreva a sua mensagem…"
+          internal ? "Só a equipe vê esta nota. O solicitante não recebe nada…" : agent && !agent.asRequester ? "Escreva ao solicitante. Ele recebe por e-mail…" : "Escreva a sua mensagem…"
         }
         aria-invalid={Boolean(error)}
         className={cn("text-base", internal && "bg-card")}

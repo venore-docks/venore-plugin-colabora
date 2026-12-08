@@ -66,6 +66,13 @@ export function viewerMode(input: AccessInput): ViewerMode | null {
   return null;
 }
 
+// Quem abriu o chamado e não é o responsável escreve ao público como SOLICITANTE (artigo `web`/Cliente, sem o diálogo
+// da resposta), mesmo sendo o gestor do setor, que mantém os controles de gestão e a nota interna. Como Agente, a
+// resposta não disparava os gatilhos de volta do Zammad e o diálogo oferecia "aguardar" a própria pessoa.
+export function repliesAsRequester(customerId: number, ownerId: number | null | undefined, meId: number): boolean {
+  return customerId === meId && ownerId !== meId;
+}
+
 // Responder (ao solicitante ou nota) exige o chamado COM a pessoa.
 export function canWorkTicket(mode: ViewerMode | null, ownerId: number | null | undefined, meId: number): boolean {
   return mode === "agent" && ownerId === meId;

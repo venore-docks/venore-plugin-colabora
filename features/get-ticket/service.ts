@@ -24,7 +24,7 @@ import {
   type FlowStep,
 } from "../../shared/flow";
 import type { ZammadArticle, ZammadExpandedTicket } from "../../contracts/zammad";
-import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket, isUnassigned, type StaffRole, type ViewerMode } from "../../shared/access-rules";
+import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket, isUnassigned, repliesAsRequester, type StaffRole, type ViewerMode } from "../../shared/access-rules";
 import { ESTIMATE_FIELD, estimateLabel, estimateOptions, type EstimateOption } from "../../shared/estimate";
 import { loadSchema } from "../../shared/schema";
 import { assigneesFor, managedGroupsFor } from "../../shared/directory";
@@ -118,6 +118,7 @@ async function buildAgentControls(
   const meId = requester.zammadUser.id;
   const allocate = canAllocate(mode, role);
   const work = canWorkTicket(mode, ticket.owner_id, meId);
+  const asRequester = repliesAsRequester(ticket.customer_id, ticket.owner_id, meId);
   const [options, assignees] = await Promise.all([loadAgentOptions(), allocate ? assigneesFor(ticket.group_id) : Promise.resolve([])]);
   const allStates = options.success ? options.data.states : [];
 
@@ -133,7 +134,7 @@ async function buildAgentControls(
     const targets = allowedTargets(step, actor);
     const hasStep = (target: FlowStep) => allStates.some((state) => flowStepOf(state.name) === target);
     // Diálogo da resposta: mesma regra do servidor (reply-ticket). Só para quem escreve no chamado.
-    const plan = canCommentTicket(mode, role, ticket.owner_id, meId)
+    const plan = !asRequester && canCommentTicket(mode, role, ticket.owner_id, meId)
       ? replyPlan(step, actor, { hasStep, canReturnTo: (target) => extra.returnOptions.includes(target), openChildren: extra.openChildren })
       : null;
     replyChoice = plan
@@ -180,6 +181,7 @@ async function buildAgentControls(
     canSetEstimate: estimateChoices !== null && canSetEstimate(mode, role),
     estimateOptions: estimateChoices ?? [],
     replyChoice,
+    repliesAsRequester: asRequester,
     hasDeadline: extra.hasDeadline,
     canCreateChild: work || allocate,
     childGroups: work || allocate ? extra.childGroups : [],

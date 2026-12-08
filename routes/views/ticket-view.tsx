@@ -125,7 +125,7 @@ export async function TicketView({ surfaceKey, ticketNumber }: { surfaceKey: Sur
             <ReplyBox
               ticketId={ticket.id}
               closed={ticket.closed}
-              agent={agent ? { canWork: agent.canComment, choice: agent.replyChoice, blockedMessage: blockedMessage(ticket.owner?.name ?? null, agent.canAllocate) } : null}
+              agent={agent ? { canWork: agent.canComment, choice: agent.replyChoice, asRequester: agent.repliesAsRequester, blockedMessage: blockedMessage(ticket.owner?.name ?? null, agent.canAllocate) } : null}
             />
           )}
         </div>

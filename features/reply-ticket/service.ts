@@ -1,5 +1,5 @@
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
-import { canAllocate, canCommentTicket, canWorkTicket } from "../../shared/access-rules";
+import { canAllocate, canCommentTicket, canWorkTicket, repliesAsRequester } from "../../shared/access-rules";
 import { composeReplyBody, validateAttachments, validateReply } from "../../shared/answers";
 import { childrenBlockMessage, openChildren } from "../../shared/children";
 import { articleAuthorId } from "../../shared/requester-choice";
@@ -42,12 +42,15 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
   // Fluxo da FEM: em Concluído/Não autorizado o solicitante responde pelos botões (customer-respond); em
   // Finalizado não reabre. Uma mensagem solta em Concluído cairia no gatilho de reserva "pede ajustes".
   const step = flowStepOf(ticket.state);
-  if (!agentMode && step && !customerCanReply(step)) {
-    return finish(failure("reply_blocked", customerReplyBlockedMessage(step)));
-  }
   // Nota interna é só do agente: no modo solicitante o campo é ignorado (nunca vira nota).
   const internal = agentMode && Boolean(input.internal);
-  const outcome: ReplyOutcome = input.outcome ?? (input.awaitReply ? "wait" : "reply");
+  // A mensagem pública de quem abriu o chamado (e não o atende) é de solicitante, mesmo na visão da equipe.
+  const asRequester = !internal && (!agentMode || repliesAsRequester(ticket.customer_id, ticket.owner_id, meId));
+  if (asRequester && step && !customerCanReply(step)) {
+    return finish(failure("reply_blocked", customerReplyBlockedMessage(step)));
+  }
+  // Tela antiga pode mandar uma saída do diálogo: para o solicitante ela é ignorada e a mensagem só é enviada.
+  const outcome: ReplyOutcome = asRequester ? "reply" : (input.outcome ?? (input.awaitReply ? "wait" : "reply"));
   if (outcome !== "reply" && (!agentMode || internal)) {
     return finish(failure("outcome_not_allowed", "Só uma resposta da equipe ao solicitante muda o andamento do chamado."));
   }
@@ -81,7 +84,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
   };
 
   let payload: Record<string, unknown>;
-  if (!agentMode) {
+  if (asRequester) {
     payload = { ...common, type: "web", sender: "Customer", internal: false };
   } else if (internal) {
     payload = { ...common, type: "note", sender: "Agent", internal: true };
@@ -94,7 +97,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
 
   // Diálogo da resposta (v1.29.0): a resposta pública da equipe no fluxo da FEM pode iniciar a etapa (Novo → Em
   // análise, Atribuído → Em andamento), aguardar o solicitante ou concluir. As mesmas regras da tela (replyPlan).
-  if (agentMode && !internal && step) {
+  if (!asRequester && !internal && step) {
     const role = viewed.data.role;
     const actor = { supervisor: canAllocate(mode, role), worker: canWorkTicket(mode, ticket.owner_id, meId) };
     const [options, schema] = await Promise.all([loadAgentOptions(), loadSchema()]);
@@ -132,7 +135,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
   // "new"; se falhar, a mensagem já foi enviada (a equipe é avisada do mesmo jeito) — não é erro.
   // Só FORA do fluxo da FEM: lá o cliente nunca muda estado (os gatilhos fazem isso).
   let reopened = false;
-  if (!agentMode && !step && describeState(ticket.state ?? "").closed) {
+  if (asRequester && !step && describeState(ticket.state ?? "").closed) {
     const stateId = await resolveStateId("new");
     if (stateId.success) {
       const updated = await zammadRequest(`tickets/${ticket.id}`, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAllocate, canCommentTicket, canEditTicket, canSeeQueue, canSetEstimate, canSetPriority, canWorkTicket, isSupervisor, isUnassigned, staffRoleOf, viewerMode, type StaffRole } from "./access-rules";
+import { canAllocate, canCommentTicket, canEditTicket, canSeeQueue, canSetEstimate, canSetPriority, canWorkTicket, isSupervisor, isUnassigned, repliesAsRequester, staffRoleOf, viewerMode, type StaffRole } from "./access-rules";
 
 const base = { customerId: 10, ownerId: 20, meId: 99, role: "customer" as StaffRole, asAgent: true };
 
@@ -149,5 +149,18 @@ describe("o que cada papel pode fazer no chamado", () => {
   it("sem responsável = id 1, nulo ou 0", () => {
     expect([1, null, undefined, 0].map(isUnassigned)).toEqual([true, true, true, true]);
     expect(isUnassigned(5)).toBe(false);
+  });
+});
+
+describe("repliesAsRequester", () => {
+  it("quem abriu e não atende responde como solicitante, mesmo gestor do setor", () => {
+    expect(repliesAsRequester(93, 94, 93)).toBe(true);
+    expect(repliesAsRequester(93, 1, 93)).toBe(true);
+    expect(repliesAsRequester(93, null, 93)).toBe(true);
+  });
+  it("o responsável e quem não abriu o chamado respondem como equipe", () => {
+    expect(repliesAsRequester(93, 93, 93)).toBe(false);
+    expect(repliesAsRequester(93, 94, 94)).toBe(false);
+    expect(repliesAsRequester(93, 94, 20)).toBe(false);
   });
 });

@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.33.3
+
+- Correção: quem abriu o chamado e não é o responsável (ex.: gestor do próprio setor) responde como solicitante: sem o diálogo da resposta, e o Zammad devolve o chamado de Aguardando solicitante. Os controles de gestão e a nota interna continuam.
+
 ## v1.33.2
 
 Corrige o build de produção: o formulário de avisos do admin importava código de servidor (settings) no navegador. O catálogo de avisos passou para `shared/push-events.ts`, sem dependências de servidor.

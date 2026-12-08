@@ -213,6 +213,8 @@ export type AgentControls = {
   estimateOptions: { value: string; label: string }[];
   // Diálogo da resposta (v1.29.0): o que a resposta pública pode fazer com o chamado. null = envia direto.
   replyChoice: ReplyChoice | null;
+  // A pessoa abriu o chamado e não o atende: a resposta pública vai como solicitante.
+  repliesAsRequester: boolean;
   // O Zammad tem o campo de prazo de entrega (o administrador do setor o edita junto do tempo previsto).
   hasDeadline: boolean;
   // Chamado filho: quem atende ou o gestor cria. `childGroups` = setores para "pedir a outro setor";
