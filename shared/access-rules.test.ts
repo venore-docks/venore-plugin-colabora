@@ -164,3 +164,15 @@ describe("repliesAsRequester", () => {
     expect(repliesAsRequester(93, 94, 20)).toBe(false);
   });
 });
+
+describe("capStaffRole (ver só com meu papel)", () => {
+  it("só restringe, nunca amplia", async () => {
+    const { capStaffRole } = await import("./access-rules");
+    expect(capStaffRole("admin", null)).toBe("admin");
+    expect(capStaffRole("admin", "manager")).toBe("manager");
+    expect(capStaffRole("admin", "agent")).toBe("agent");
+    expect(capStaffRole("manager", "agent")).toBe("agent");
+    expect(capStaffRole("agent", "manager")).toBe("agent");
+    expect(capStaffRole("customer", "agent")).toBe("customer");
+  });
+});

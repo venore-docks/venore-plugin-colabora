@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.34.0
+
+- Novo seletor "Ver com o papel" (Administrador, Gestor do setor, Agente) para quem administra o portal e também atende: vê o Colabora só com o papel do Zammad, sem os setores e poderes de administrador. Só restringe e vale por 8 h.
+
 ## v1.33.6
 
 - Início do gestor: o número ao lado de cada setor no filtro passa a ser o de chamados em aberto (como na Fila), e não mais a quantidade de subsetores. Conta como o resto do Início: sem os chamados de teste. Em Tempos por etapa, os setores ficam sem número.

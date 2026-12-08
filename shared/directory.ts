@@ -1,5 +1,6 @@
 import "server-only";
-import { staffRoleOf, type StaffRole } from "./access-rules";
+import { capStaffRole, staffRoleOf, type StaffRole } from "./access-rules";
+import { readRoleView } from "./role-view";
 import type { Requester } from "./requester";
 import { assigneesForGroup, managedGroupIds, memberGroupIds, teamOf, type DirRole, type DirUser } from "./team-rules";
 import { isDirectorRoleName } from "./sector-report";
@@ -71,10 +72,12 @@ export async function staffRoleFor(requester: Requester): Promise<StaffRole> {
   if (!roles) return "customer";
   const mine = new Set(requester.zammadUser.role_ids);
   const own = roles.filter((role) => mine.has(role.id));
-  return staffRoleOf(
+  const real = staffRoleOf(
     own.map((role) => role.permissions),
     own.map((role) => role.name ?? ""),
   );
+  // "Ver só com meu papel": só vale para o próprio admin (não no "ver como" de outra pessoa) e só restringe.
+  return requester.viewAs ? real : capStaffRole(real, await readRoleView(requester.actorId));
 }
 
 // Quem pode receber chamados deste grupo (para o gestor alocar).
@@ -125,6 +128,7 @@ export async function teamFor(requester: Requester): Promise<TeamForResult> {
 export async function isDirectorFor(requester: Requester): Promise<boolean> {
   const roles = await loadDirRoles();
   if (!roles) return false;
+  if (!requester.viewAs && (await readRoleView(requester.actorId))) return false;
   const mine = new Set(requester.zammadUser.role_ids);
   return roles.some((role) => mine.has(role.id) && isDirectorRoleName(role.name));
 }

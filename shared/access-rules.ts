@@ -40,6 +40,15 @@ export function staffRoleOf(rolePermissions: string[][], roleNames: readonly str
   return roleNames.some((name) => SECTOR_MANAGER_ROLE.test(name)) ? "manager" : "agent";
 }
 
+// "Ver só com meu papel" (admin do portal): limita o papel real a no máximo `cap`. Nunca amplia (customer continua
+// customer). Ordem: customer < agent < manager < admin.
+export type RoleViewCap = "manager" | "agent";
+const ROLE_RANK: Record<StaffRole, number> = { customer: 0, agent: 1, manager: 2, admin: 3 };
+export function capStaffRole(real: StaffRole, cap: RoleViewCap | null): StaffRole {
+  if (!cap) return real;
+  return ROLE_RANK[real] > ROLE_RANK[cap] ? cap : real;
+}
+
 export type AccessInput = {
   customerId: number;
   ownerId: number | null | undefined;

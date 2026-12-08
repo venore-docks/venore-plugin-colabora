@@ -32,6 +32,7 @@ export {
   startViewAsHandler as startViewAs,
   stopViewAsHandler as stopViewAs,
 } from "./features/view-as/handler";
+export { getRoleViewHandler as getRoleView, setRoleViewHandler as setRoleView } from "./features/role-view/handler";
 export {
   saveGroupConfigHandler as saveGroupConfig,
   saveIntroHandler as saveIntro,

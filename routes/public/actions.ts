@@ -3,7 +3,7 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, searchViewAsTargets, startViewAs, stopViewAs } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
 import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
 import type { ReplyOutcome } from "../../shared/reply-outcome";
@@ -199,6 +199,15 @@ export async function startViewAsAction(targetId: string, mode: ViewAsMode = "re
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateEverything();
   return { ok: true, data: result.data };
+}
+
+// "Ver só com meu papel": null = visão completa de administrador.
+export async function setRoleViewAction(role: "manager" | "agent" | null): Promise<ZammadActionResult<null>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await setRoleView(role === "manager" || role === "agent" ? role : null);
+  if (!result.success) return { ok: false, error: result.error.message };
+  revalidateEverything();
+  return { ok: true, data: null };
 }
 
 export async function stopViewAsAction(): Promise<ZammadActionResult<null>> {

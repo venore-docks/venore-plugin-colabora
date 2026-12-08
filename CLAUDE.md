@@ -77,6 +77,7 @@ O Colabora é a referência dessa regra.
   real; como o alvo só se ele for da equipe, porque o Zammad torna público o artigo de cliente).
   `COLABORA_ACT_AS_ALLOW_REAL=1` libera chamados reais e alvos admin. Handler de escrita NOVO: envolver em `runActAs`
   e usar `writeAs`. E2E no Zammad real: `scripts/e2e-act-as.mjs --confirm`.
+- **"Ver com o papel" (admin do portal que também atende)**: cookie `colabora_role_view` (`shared/role-view.ts`, `manager`|`agent`) só RESTRINGE: `capStaffRole` limita o papel de `staffRoleFor` e `requesterIsColaboraAdmin` vira falso (formulário deixa de liberar todos os setores). Só vale para o próprio admin, conferido a cada leitura, e não no "ver como" de outra pessoa. Seletor em `routes/views/role-view-switch.tsx`.
 - **Só Finalizado encerra (v1.10.0)**: `FLOW_STEPS` marca `closed` só em Finalizado; Não autorizado (o solicitante
   reenvia) e Concluído são chamados em aberto — entram nas listas, na carga da equipe e na regra do pai com filho em
   aberto. O Zammad continua com o tipo "fechado" em Não autorizado (docs §1.1); o plugin decide pelo NOME do estado.

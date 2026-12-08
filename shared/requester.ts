@@ -6,6 +6,7 @@ import { authorizeActor } from "@venore/plugin-sdk/rbac";
 import type { ZammadUser } from "../contracts/zammad";import { COLABORA_PERMISSIONS } from "./permissions";
 import { failure } from "./results";
 import { findZammadUserByEmail } from "./schema";
+import { readRoleView } from "./role-view";
 import { readViewAs, userHasAnyPermission } from "./view-as";
 
 // Quem está abrindo/consultando chamados: usuário logado no portal, com `colabora.tickets`, e a conta
@@ -29,7 +30,9 @@ export type Requester = {
 // permissão da PESSOA VISTA — senão o admin veria tudo e o teste não mostraria o que ela vê de verdade.
 export async function requesterIsColaboraAdmin(requester: Requester): Promise<boolean> {
   if (requester.viewAs) return userHasAnyPermission(requester.actorId, COLABORA_PERMISSIONS.settingsManage);
-  return (await authorizeActor(COLABORA_PERMISSIONS.settingsManage)).authorized;
+  const authz = await authorizeActor(COLABORA_PERMISSIONS.settingsManage);
+  // "Ver só com meu papel": o admin do portal deixa de enxergar todos os setores e vê só o que o papel dele libera.
+  return authz.authorized && !(await readRoleView(authz.actorId));
 }
 
 export const VIEW_AS_READ_ONLY = "Você está no modo “ver como”, que é só leitura. Saia dele para abrir, responder ou alterar chamados.";
