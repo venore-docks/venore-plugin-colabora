@@ -3,6 +3,7 @@ import type { OperationResult } from "@venore/plugin-sdk";
 import type { ZammadExpandedTicket } from "../contracts/zammad";
 import { UNASSIGNED_OWNER_ID } from "./access-rules";
 import { teamFor } from "./directory";
+import { keepManagedGroups } from "./team-rules";
 import type { Requester } from "./requester";
 import { SwrCache } from "./snapshot-cache";
 import { isSelfResolvedTicket } from "./self-service";
@@ -87,8 +88,8 @@ async function fetchSnapshot(requester: Requester): Promise<OperationResult<Mana
     success: true,
     data: {
       members,
-      unassigned: unassigned.data,
-      perMember: perMember.map((found) => (found.success ? found.data : [])),
+      unassigned: keepManagedGroups(unassigned.data, team.groupIds),
+      perMember: perMember.map((found) => (found.success ? keepManagedGroups(found.data, team.groupIds) : [])),
       taggedIds: tests.success ? tests.data : [],
       testRules,
       // Sem a busca das tags, a leitura não vai para o cache (a próxima tenta de novo). Nessa leitura, as outras regras

@@ -11,7 +11,7 @@ import { loadAgentOptions, loadTicketForViewer } from "../../shared/own-ticket";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
-import { transferBlock, transferNote, transferTargetStep, validateTransferReason } from "../../shared/sector-transfer";
+import { transferBlock, transferGroupsAllowedByZammad, transferNote, transferTargetStep, validateTransferReason } from "../../shared/sector-transfer";
 import { describeState } from "../../shared/ticket-state";
 import { missingForChange } from "../../shared/transition";
 import { zammadRequest } from "../../shared/zammad-client";
@@ -61,6 +61,14 @@ export async function transferSector(requester: Requester, input: TransferSector
   // O Zammad aplica os obrigatórios da tela de edição também na API (422): melhor avisar antes, com o nome do campo.
   const schema = await loadSchema();
   if (schema.success) {
+    // Core Workflows de grupo na tela de edição (ex.: grupos ocultos para quem tem função de cliente): o Zammad recusa
+    // o group_id fora da lista com "Invalid value".
+    const allowed = transferGroupsAllowedByZammad(schema.data, requester.zammadUser.role_ids);
+    if (allowed && !allowed.has(groupId)) {
+      return finish(
+        failure("transfer_not_allowed", "O Zammad não deixa você mandar chamados para esse setor (regra de grupos por função). Peça ao administrador do Zammad para liberar o setor na sua função."),
+      );
+    }
     const missing = missingForChange(schema.data, ticket as unknown as Record<string, unknown>, body, { roleIds: requester.zammadUser.role_ids, userId: meId });
     if (missing.length > 0) {
       return finish(failure("missing_fields", `Para transferir, o Zammad exige: ${missing.map((field) => field.label).join(", ")}. Peça ao administrador do setor para preencher.`));

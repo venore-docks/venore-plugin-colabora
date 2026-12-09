@@ -1,4 +1,6 @@
+import type { ZammadSchema } from "../contracts/zammad";
 import type { FlowStep } from "./flow";
+import { allowedGroupIds } from "./workflow";
 
 // Transferir o chamado para outro setor (v1.36.0): ex.: aberto na Tecnologia, mas é a Manutenção que executa.
 // Puro: testado em sector-transfer.test.ts; vale na tela (`AgentControls.canTransfer`) e no servidor (transfer-sector).
@@ -27,6 +29,15 @@ export function transferBlock(input: TransferBlockInput): string | null {
   if (input.closed) return "Chamado finalizado não muda de setor.";
   if (input.step === "concluido") return "Chamado concluído aguarda a confirmação do solicitante e não muda de setor.";
   return null;
+}
+
+// Grupos que os Core Workflows da tela de EDIÇÃO deixam quem transfere escolher (null = sem restrição). O Zammad valida
+// o `group_id` do PUT contra essa lista ("Invalid value for field group_id", 422). Na FEM, o workflow 29 tira os grupos
+// de setor de quem tem função de cliente (inclusive a 3, que todos têm) e os 30–33 devolvem por função "<Setor> - Cliente":
+// sem "Tecnologia - Cliente", Tecnologia › Suporte (19) é recusado, mesmo para quem tem acesso de criação no grupo.
+export function transferGroupsAllowedByZammad(schema: Pick<ZammadSchema, "workflows" | "groups">, roleIds: number[]): Set<number> | null {
+  const result = allowedGroupIds(schema.workflows, { screen: "edit", session: { roleIds }, role: "ticket.agent" }, schema.groups.map((group) => String(group.id)));
+  return result.allowed === null ? null : new Set(result.allowed.map(Number));
 }
 
 export function validateTransferReason(reason: string | null | undefined): string | null {

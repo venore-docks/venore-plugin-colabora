@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TRANSFER_REASON_MAX, transferBlock, transferNote, transferTargetStep, validateTransferReason } from "./sector-transfer";
+import { FEM_SCHEMA_LIVE } from "./__fixtures__/fem-schema-live";
+import { TRANSFER_REASON_MAX, transferBlock, transferGroupsAllowedByZammad, transferNote, transferTargetStep, validateTransferReason } from "./sector-transfer";
 
 const base = { mode: "agent" as const, supervisor: true, worker: false, closed: false, step: "novo" as const };
 
@@ -34,6 +35,20 @@ describe("transferir para outro setor", () => {
     expect(validateTransferReason(null)).toMatch(/Conte/);
     expect(validateTransferReason("É a manutenção que passa o cabo.")).toBeNull();
     expect(validateTransferReason("x".repeat(TRANSFER_REASON_MAX + 1))).toMatch(/até/);
+  });
+
+  it("destinos seguem os Core Workflows de grupo da tela de edição (recorte real da FEM)", () => {
+    // Função de cliente da Manutenção (10) + a de cliente (3): o workflow 29 tira os setores e o 31 devolve a Manutenção.
+    // Tecnologia › Suporte (19) fica de fora: o Zammad responde "Invalid value 19 for field group_id".
+    const maintenanceClient = transferGroupsAllowedByZammad(FEM_SCHEMA_LIVE, [3, 10])!;
+    expect(maintenanceClient.has(1)).toBe(true);
+    expect(maintenanceClient.has(19)).toBe(false);
+    expect(maintenanceClient.has(21)).toBe(false);
+    // Com "Tecnologia - Cliente" (12), Suporte e Desenvolvimento voltam.
+    const withTech = transferGroupsAllowedByZammad(FEM_SCHEMA_LIVE, [3, 10, 12])!;
+    expect([1, 19, 21].every((id) => withTech.has(id))).toBe(true);
+    // Sem nenhuma função de cliente, nenhum workflow de grupo vale: sem restrição.
+    expect(transferGroupsAllowedByZammad(FEM_SCHEMA_LIVE, [2])).toBeNull();
   });
 
   it("nota diz de onde, para onde, quem e por quê", () => {

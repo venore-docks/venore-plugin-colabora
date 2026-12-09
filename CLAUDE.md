@@ -54,7 +54,9 @@ O Colabora é a referência dessa regra.
   diálogo (`routes/views/sector-transfer.tsx`) carrega os campos por `getChildFormAction`. O retrato do push guarda o setor
   (`push_state.group_id`): chamado que chega já em Novo avisa os gestores do destino. Testado na FEM (2026-12-09, pela
   tela do Zammad): a troca de grupo exige `create` (ou mais) no DESTINO; só `read` é recusado. Por isso os destinos
-  são `transferableGroupIds` (`team-rules.ts`), na tela (`transferGroups`) e no servidor. Quem transfere e não atende o
+  são `transferableGroupIds` (`team-rules.ts`), na tela (`transferGroups`) e no servidor, E o que os Core Workflows de
+  grupo da tela `edit` permitem (`transferGroupsAllowedByZammad`: o Zammad recusa o resto com "Invalid value for field
+  group_id"; na FEM o workflow 29 tira os setores de quem tem função de cliente e os 30–33 devolvem por função). Quem transfere e não atende o
   destino perde o acesso de equipe ao chamado. O PUT do plugin em si (com nota e Novo) ainda não rodou no real:
   `scripts/e2e-transfer-sector.mjs --confirm`.
 - **Banco do plugin (v1.13.0)**: schema `colabora` (`database/schema/index.ts`, migrations em `migrations/`). O Zammad

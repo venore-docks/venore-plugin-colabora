@@ -8,7 +8,7 @@ import { DEADLINE_FIELD, deadlineToLocal } from "../../shared/deadline";
 import { listPluginNotes } from "../../shared/ticket-store";
 import { flattenOptions } from "../../shared/workflow";
 import { childGroupOptions, childrenBlockMessage, openChildren } from "../../shared/children";
-import { transferBlock } from "../../shared/sector-transfer";
+import { transferBlock, transferGroupsAllowedByZammad } from "../../shared/sector-transfer";
 import { loadLinkedTickets } from "../../shared/ticket-links";
 import {
   CUSTOMER_ACTIONS,
@@ -113,7 +113,7 @@ async function buildAgentControls(
   mode: ViewerMode,
   role: StaffRole,
   estimateChoices: EstimateOption[] | null,
-  extra: { openChildren: number; childGroups: { id: number; label: string }[]; pauseReasons: FieldOption[]; hasDeadline: boolean; returnOptions: string[]; waitOrigin: FlowStep },
+  extra: { openChildren: number; childGroups: { id: number; label: string }[]; pauseReasons: FieldOption[]; hasDeadline: boolean; returnOptions: string[]; waitOrigin: FlowStep; transferAllowed: Set<number> | null },
 ): Promise<AgentControls | null> {
   if (mode !== "agent") return null;
   const meId = requester.zammadUser.id;
@@ -125,7 +125,8 @@ async function buildAgentControls(
     allocate ? assigneesFor(ticket.group_id) : Promise.resolve([]),
     allocate || work ? transferTargetsFor(requester) : Promise.resolve([] as number[]),
   ]);
-  const transferGroups = extra.childGroups.filter((group) => transferTargets.includes(group.id));
+  // Acesso de criação no destino E o que os Core Workflows de grupo da tela de edição permitem (senão o Zammad recusa).
+  const transferGroups = extra.childGroups.filter((group) => transferTargets.includes(group.id) && (extra.transferAllowed?.has(group.id) ?? true));
   const allStates = options.success ? options.data.states : [];
 
   // Fluxo da FEM: o seletor de estado só oferece o que esta pessoa pode fazer (como os Core Workflows na
@@ -260,11 +261,12 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const parentLinked = links.parent ? toLinked(links.parent, ownerNames) : null;
   const open = openChildren(children);
   const childGroups = schema.success ? childGroupOptions(schema.data.groups, ticket.group_id) : [];
+  const transferAllowed = schema.success ? transferGroupsAllowedByZammad(schema.data, requester.zammadUser.role_ids) : null;
 
   const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginNotes, managedGroups] = await Promise.all([
     ticket.customer_id === meId ? Promise.resolve(null) : getPerson(ticket.customer_id),
     ticket.owner_id && ticket.owner_id !== meId ? getPerson(ticket.owner_id) : Promise.resolve(null),
-    buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline, returnOptions: returnOptions(attributes), waitOrigin: waitOrigin(raw) }),
+    buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline, returnOptions: returnOptions(attributes), waitOrigin: waitOrigin(raw), transferAllowed }),
     canManageTicketState(requester),
     // Tags são da equipe (marcas internas do fluxo): o solicitante não as vê.
     mode === "agent" ? loadTicketTags(requester, [ticket]).then((found) => found.get(ticket.id) ?? []) : Promise.resolve([] as string[]),

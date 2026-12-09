@@ -97,3 +97,12 @@ export function teamOf(groupIds: number[], users: DirUser[], roles: DirRole[]): 
     })
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
+
+// Recorte da leitura do gestor: só chamados dos setores que ele atende (`groupIds` = teamFor). O Zammad devolve tudo o
+// que a pessoa enxerga, e quem tem só "Criar"/"Leitura" em outro setor (ex.: a função "abrir chamado em todo setor")
+// veria a fila e as contas dele. Sem setores conhecidos (diretório fora do ar, conta sem grupo) não recorta.
+export function keepManagedGroups<T extends { group_id: number }>(tickets: readonly T[], groupIds: readonly number[]): T[] {
+  if (groupIds.length === 0) return [...tickets];
+  const managed = new Set(groupIds);
+  return tickets.filter((ticket) => managed.has(ticket.group_id));
+}

@@ -26,7 +26,7 @@ vi.mock("../../shared/timer-sync", () => ({ pendingHistory: (...args: unknown[])
 vi.mock("../../shared/calendar", async () => ({ loadBusinessCalendar: async () => (await import("../../shared/business-hours")).FALLBACK_CALENDAR }));
 vi.mock("../../shared/ticket-tags", () => ({ loadTicketTags: (...args: unknown[]) => loadTicketTags(...args) }));
 vi.mock("../../shared/directory", () => ({
-  teamFor: async () => ({ groupIds: [1], members: [{ id: 5, name: "Ana Agente" }], memberGroups: {} }),
+  teamFor: async () => ({ groupIds: [1, 2, 3], members: [{ id: 5, name: "Ana Agente" }], memberGroups: {} }),
   assigneesFor: async () => [{ id: 5, name: "Ana Agente" }],
 }));
 vi.mock("../../shared/people", () => ({

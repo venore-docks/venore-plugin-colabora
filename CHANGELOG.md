@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.2
+
+- Correção: Fila, Início e Tempos do gestor mostravam chamados de setores que ele não atende (por exemplo, a Manutenção para o gestor da Tecnologia, que tem só acesso de criação lá pela função "Abrir chamado em todo setor"). A leitura da equipe agora fica só com os chamados dos setores onde a pessoa tem acesso Completo ou Alterar, inclusive em "Ver com o papel".
+- Correção: "Transferir para outro setor" só oferece os destinos que os Core Workflows de grupo da tela de edição do Zammad permitem; o Zammad recusava o resto com "Invalid value for field group_id".
+
 ## v1.36.1
 
 - Melhoria: o seletor "Ver com o papel" foi redesenhado para desktop e celular. Na visão de administrador é um botão discreto ("Ver com o papel") que abre um menu com os três papéis e a explicação de cada um. Na visão restrita (gestor ou agente) aparece uma faixa de aviso com a ação principal "Voltar a administrador" e a troca recolhida em "Trocar"; no celular a faixa empilha e o botão ocupa a largura toda.

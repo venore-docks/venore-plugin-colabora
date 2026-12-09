@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assigneesForGroup, effectiveAccess, managedGroupIds, memberGroupIds, ownsGroup, resolveAllocation, teamOf, transferableGroupIds, type DirRole, type DirUser } from "./team-rules";
+import { assigneesForGroup, effectiveAccess, keepManagedGroups, managedGroupIds, memberGroupIds, ownsGroup, resolveAllocation, teamOf, transferableGroupIds, type DirRole, type DirUser } from "./team-rules";
 
 // Papéis e usuários reais do Zammad da FEM (2026-11-10).
 const ROLES: DirRole[] = [
@@ -107,5 +107,22 @@ describe("gestão e equipe", () => {
 
   it("equipe de vários grupos junta sem repetir", () => {
     expect(teamOf([1, 2, 6], USERS, ROLES).map((u) => u.name)).toEqual(["Andre Warkentin", "Felipe Cardoso", "Francianne Duek", "Friedbert Wall"]);
+  });
+});
+
+describe("recorte da leitura do gestor", () => {
+  const tickets = [
+    { id: 1, group_id: 1 },
+    { id: 2, group_id: 6 },
+    { id: 3, group_id: 1 },
+  ];
+
+  it("fica só com os chamados dos setores que ele atende", () => {
+    expect(keepManagedGroups(tickets, [1]).map((t) => t.id)).toEqual([1, 3]);
+    expect(keepManagedGroups(tickets, [6, 9]).map((t) => t.id)).toEqual([2]);
+  });
+
+  it("sem setores conhecidos não recorta", () => {
+    expect(keepManagedGroups(tickets, [])).toHaveLength(3);
   });
 });
