@@ -6,15 +6,26 @@ import { ViewAsControls } from "./view-as-controls";
 // a tela falhou — por exemplo, a pessoa vista não tem conta no Zammad.
 export async function ViewAsBar({ showPicker, homeHref }: { showPicker: boolean; homeHref: string }) {
   const [status, roleView] = await Promise.all([getViewAsStatus(), getRoleView()]);
-  if (!status.success) return null;
-  const { canViewAs, canActAs, target } = status.data;
-  if (!target && !(canViewAs && showPicker)) return null;
+  const viewAs = status.success ? status.data : null;
+  const target = viewAs?.target ?? null;
   // O seletor de papel é do próprio admin: some enquanto ele vê como outra pessoa.
-  const roleSwitch = !target && roleView.success && roleView.data.canChoose ? <RoleViewSwitch role={roleView.data.role} /> : null;
+  const role = !target && roleView.success && roleView.data.canChoose ? roleView.data.role : undefined;
+  const restricted = role === "manager" || role === "agent";
+  const canPick = !!viewAs?.canViewAs && showPicker;
+
+  // Visão restrita avisa em TODA tela (a pessoa precisa saber que está vendo menos); o seletor só no Início.
+  const roleSwitch = role !== undefined && (restricted || showPicker) ? <RoleViewSwitch role={role} /> : null;
+  if (!target && !canPick && !roleSwitch) return null;
   return (
     <>
-      {roleSwitch}
-      <ViewAsControls target={target} canPick={canViewAs} canAct={canActAs} homeHref={homeHref} />
+      {restricted && roleSwitch}
+      <ViewAsControls
+        target={target}
+        canPick={target ? !!viewAs?.canViewAs : canPick}
+        canAct={!!viewAs?.canActAs}
+        homeHref={homeHref}
+        leading={restricted ? null : roleSwitch}
+      />
     </>
   );
 }

@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.1
+
+- Melhoria: o seletor "Ver com o papel" foi redesenhado para desktop e celular. Na visão de administrador é um botão discreto ("Ver com o papel") que abre um menu com os três papéis e a explicação de cada um. Na visão restrita (gestor ou agente) aparece uma faixa de aviso com a ação principal "Voltar a administrador" e a troca recolhida em "Trocar"; no celular a faixa empilha e o botão ocupa a largura toda.
+- Correção: a faixa de visão restrita agora aparece em todas as telas, não só no Início.
+
 ## v1.36.0
 
 - Novo: "Transferir para outro setor" na tela do chamado. O responsável ou o gestor do setor manda o chamado aberto no setor errado para o certo (ex.: aberto na Tecnologia, mas é a Manutenção que passa o cabo pela eletrocalha). Pede o motivo, gravado como nota interna, e os campos do setor de destino, já preenchidos com o que o chamado tem; o servidor remonta e revalida o formulário. O chamado volta a Novo, sem responsável, na fila do gestor de lá. Só aparecem os setores onde a pessoa tem acesso "Criar" (ou mais) no Zammad, que é o que o Zammad exige para trocar o grupo. Não vale em Concluído nem em Finalizado.

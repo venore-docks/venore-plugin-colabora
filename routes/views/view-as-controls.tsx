@@ -10,7 +10,19 @@ import { searchViewAsAction, startViewAsAction, stopViewAsAction } from "../publ
 
 // Faixa do "ver como" (enquanto ligado) e o seletor de pessoa (só para admin do Colabora). No "agir como", a faixa é
 // fixa no topo (sticky) e em destaque: as ações são reais.
-export function ViewAsControls({ target, canPick, canAct, homeHref }: { target: ViewAsActive | null; canPick: boolean; canAct: boolean; homeHref: string }) {
+export function ViewAsControls({
+  target,
+  canPick,
+  canAct,
+  homeHref,
+  leading = null,
+}: {
+  target: ViewAsActive | null;
+  canPick: boolean;
+  canAct: boolean;
+  homeHref: string;
+  leading?: React.ReactNode;
+}) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
 
@@ -76,10 +88,11 @@ export function ViewAsControls({ target, canPick, canAct, homeHref }: { target: 
     );
   }
 
-  if (!canPick) return null;
+  if (!canPick && !leading) return null;
   return (
-    <div className="flex justify-end">
-      <ViewAsPicker label="Ver como…" homeHref={homeHref} canAct={canAct} />
+    <div className="flex flex-wrap justify-end gap-2">
+      {leading}
+      {canPick && <ViewAsPicker label="Ver como…" homeHref={homeHref} canAct={canAct} />}
     </div>
   );
 }
