@@ -10,6 +10,7 @@ import { TicketStateButton } from "../public/ticket-actions";
 import { AllocationControls } from "./allocation-controls";
 import { AttendanceControls } from "./attendance-controls";
 import { RequesterChange } from "./requester-change";
+import { SectorTransfer } from "./sector-transfer";
 import { ChildTickets, ParentLink } from "./child-tickets";
 import { StageTimersPanel } from "./stage-timers";
 import { TimeBudgetPanel } from "./time-budget";
@@ -75,6 +76,8 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
         {agent && <TagChips tags={ticket.tags} stateLabel={ticket.stateLabel} />}
         {/* Equipe do setor troca o solicitante (inclusive quem abriu o chamado para si e o vê como solicitante). */}
         {ticket.canChangeRequester && !readOnly && <RequesterChange ticketId={ticket.id} currentName={ticket.requester.name} surfaceKey={surfaceKey} />}
+        {/* Aberto no setor errado (ex.: Tecnologia, mas quem executa é a Manutenção): quem atende ou o gestor transfere. */}
+        {agent?.canTransfer && !readOnly && <SectorTransfer ticketId={ticket.id} currentGroup={ticket.group} groups={agent.transferGroups} surfaceKey={surfaceKey} />}
         {/* Fora do fluxo da FEM: colaborador da equipe vendo o PRÓPRIO pedido encerra/reabre como antes. */}
         {!agent && !ticket.flowStep && ticket.canClose && <TicketStateButton ticketId={ticket.id} closed={ticket.closed} />}
       </section>

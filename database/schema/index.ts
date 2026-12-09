@@ -91,5 +91,7 @@ export const colPushState = colaboraSchema.table("push_state", {
   stateName: text("state_name"),
   ownerId: integer("owner_id"),
   lastArticleId: integer("last_article_id").notNull().default(0),
+  // Setor do retrato: chamado transferido já em Novo avisa os gestores do setor novo (v1.36.0).
+  groupId: integer("group_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -47,6 +47,16 @@ O Colabora é a referência dessa regra.
   mostra o link. **Alterar solicitante** (`features/change-requester`, `PUT tickets/{id}` com `customer_id`, `requesterChangeBlock`
   no servidor e em `TicketDetail.canChangeRequester`): mesma regra de setor, chamado não Finalizado, também na visão de
   solicitante de quem abriu o chamado para si; histórico = atributo `customer` do Zammad (`kind: "requester"`).
+- **Transferir para outro setor (v1.36.0)**: regra pura em `shared/sector-transfer.ts` (quem atende ou o gestor, na visão da
+  equipe; nunca em Concluído/Finalizado; motivo obrigatório). `features/transfer-sector` reaproveita `resolveChildTarget`
+  (modo `sector`: mesma lista de destinos e mesmos campos do "pedir a outro setor") e faz UM PUT: `group_id` + campos do
+  destino remontados com `resolveForm` + `owner_id` 1 + Novo (`transferTargetStep`) + nota interna com o motivo. O
+  diálogo (`routes/views/sector-transfer.tsx`) carrega os campos por `getChildFormAction`. O retrato do push guarda o setor
+  (`push_state.group_id`): chamado que chega já em Novo avisa os gestores do destino. Testado na FEM (2026-12-09, pela
+  tela do Zammad): a troca de grupo exige `create` (ou mais) no DESTINO; só `read` é recusado. Por isso os destinos
+  são `transferableGroupIds` (`team-rules.ts`), na tela (`transferGroups`) e no servidor. Quem transfere e não atende o
+  destino perde o acesso de equipe ao chamado. O PUT do plugin em si (com nota e Novo) ainda não rodou no real:
+  `scripts/e2e-transfer-sector.mjs --confirm`.
 - **Banco do plugin (v1.13.0)**: schema `colabora` (`database/schema/index.ts`, migrations em `migrations/`). O Zammad
   segue a fonte da verdade do estado ATUAL; o banco guarda eventos (idempotentes por `event_id`), intervalos
   (derivados, trocados por inteiro em transação) e notas do plugin. Acesso só por `shared/ticket-store.ts`. Migration

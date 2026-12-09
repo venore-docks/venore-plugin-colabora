@@ -221,6 +221,10 @@ export type AgentControls = {
   // subtarefa usa `assignees` (gestor escolhe o agente; o agente fica com ela).
   canCreateChild: boolean;
   childGroups: { id: number; label: string }[];
+  // Transferir para outro setor (shared/sector-transfer.ts): quem atende ou o gestor, antes da entrega. Destinos =
+  // `childGroups` onde a pessoa tem acesso de criação no Zammad (`transferableGroupIds`).
+  canTransfer: boolean;
+  transferGroups: { id: number; label: string }[];
 };
 
 // Chamado vinculado (pai ou filho), com o mínimo para a lista.

@@ -74,6 +74,8 @@ function toPushTicket(ticket: ZammadExpandedTicket): PushTicket {
     stateName: ticket.state,
     ownerId: ticket.owner_id,
     customerId: ticket.customer_id,
+    // Sem o setor, o aviso "na fila" nunca achava os gestores (faltava desde a v1.31.0).
+    groupId: ticket.group_id,
     updatedById: ticket.updated_by_id ?? null,
   };
 }
@@ -102,7 +104,9 @@ async function processChange(ticketId: number, readers: readonly string[]): Prom
   const ticket = toPushTicket(read.ticket);
   const stored = await getPushState(ticketId);
   const createdRecently = Date.now() - Date.parse(read.ticket.created_at) < RECENT_MS;
-  const previous = stored ? { stateName: stored.stateName, ownerId: stored.ownerId, lastArticleId: stored.lastArticleId } : startingSnapshot(createdRecently, articles);
+  const previous = stored
+    ? { stateName: stored.stateName, ownerId: stored.ownerId, lastArticleId: stored.lastArticleId, groupId: stored.groupId }
+    : startingSnapshot(createdRecently, articles);
   // Gestores só são buscados quando o chamado entra na fila (evita ler o diretório a cada mudança).
   const config = await readPushConfig();
   const base = filterByPushConfig(diffForPush(previous, ticket, articles, [-1]), config);

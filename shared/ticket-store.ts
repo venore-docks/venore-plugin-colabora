@@ -132,7 +132,7 @@ export function interruptedNote(byNumber: string): string {
 // ---- Avisos push (v1.20.0): último retrato de cada chamado que já passou pelo aviso ------------------------------------
 
 export type PushStateRow = typeof colPushState.$inferSelect;
-export type PushStateInput = { ticketId: number; stateName: string | null; ownerId: number | null; lastArticleId: number };
+export type PushStateInput = { ticketId: number; stateName: string | null; ownerId: number | null; lastArticleId: number; groupId?: number | null };
 
 export async function getPushState(ticketId: number): Promise<PushStateRow | null> {
   const rows = await db.select().from(colPushState).where(eq(colPushState.ticketId, ticketId)).limit(1);
@@ -140,7 +140,7 @@ export async function getPushState(ticketId: number): Promise<PushStateRow | nul
 }
 
 export async function savePushState(input: PushStateInput): Promise<void> {
-  const values = { stateName: input.stateName, ownerId: input.ownerId, lastArticleId: input.lastArticleId, updatedAt: new Date() };
+  const values = { stateName: input.stateName, ownerId: input.ownerId, lastArticleId: input.lastArticleId, groupId: input.groupId ?? null, updatedAt: new Date() };
   await db
     .insert(colPushState)
     .values({ ticketId: input.ticketId, ...values })

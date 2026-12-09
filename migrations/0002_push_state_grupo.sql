@@ -1,0 +1,1 @@
+ALTER TABLE "colabora"."push_state" ADD COLUMN "group_id" integer;

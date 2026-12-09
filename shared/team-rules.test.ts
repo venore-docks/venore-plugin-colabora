@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assigneesForGroup, effectiveAccess, managedGroupIds, memberGroupIds, ownsGroup, resolveAllocation, teamOf, type DirRole, type DirUser } from "./team-rules";
+import { assigneesForGroup, effectiveAccess, managedGroupIds, memberGroupIds, ownsGroup, resolveAllocation, teamOf, transferableGroupIds, type DirRole, type DirUser } from "./team-rules";
 
 // Papéis e usuários reais do Zammad da FEM (2026-11-10).
 const ROLES: DirRole[] = [
@@ -40,6 +40,16 @@ describe("acesso a grupos (usuário + papéis)", () => {
   it("acessos somam usuário e papéis", () => {
     const access = effectiveAccess(USERS[3], ROLES);
     expect([...access.get(2)!].sort()).toEqual(["create", "full", "overview", "read"]);
+  });
+});
+
+describe("para onde a pessoa transfere um chamado", () => {
+  it("vale criar (ou mais) no destino; só leitura, não", () => {
+    // Francianne: Marketing completo pelo papel e `create` em Manutenção, Tecnologia e 3.
+    expect(transferableGroupIds(USERS[1], ROLES)).toEqual([1, 2, 3, 6]);
+    const readOnly: DirRole = { id: 9, permissions: ["ticket.agent"], groupAccess: { "1": ["read", "overview"], "2": ["full"] } };
+    expect(transferableGroupIds(user(600, "Admin Leitura", [9]), [readOnly])).toEqual([2]);
+    expect(transferableGroupIds(USERS[4], ROLES)).toEqual([]);
   });
 });
 

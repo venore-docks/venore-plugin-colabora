@@ -7,13 +7,15 @@ import { flowStepOf, normalizeName } from "./flow";
 //   - solicitante: mudança de estado ou de responsável feita por outra pessoa; resposta pública da equipe (não nota interna);
 //   - responsável: chamado atribuído a ele por outra pessoa; mudança de estado de outra pessoa; o solicitante respondeu;
 //     nota interna de outra pessoa;
-//   - gestores do setor (`managerIds`): chamado que entra na fila deles (estado Novo ou Reavaliação).
+//   - gestores do setor (`managerIds`): chamado que entra na fila deles (estado Novo ou Reavaliação), inclusive o que
+//     chega de outro setor já em Novo (transferência, v1.36.0: o retrato guarda o setor).
 // Sem retrato anterior (primeira vez que o chamado passa por aqui) não há aviso, só o retrato é gravado; exceto chamado
 // recém-aberto (`createdRecently`): aí o retrato de partida é "aberto, sem responsável, só o 1º artigo".
 
 export const SYSTEM_USER_ID = 1;
 
-export type PushSnapshot = { stateName: string | null; ownerId: number | null; lastArticleId: number };
+// `groupId`: setor do último retrato (retratos anteriores à v1.36.0 não têm; aí a troca de setor não é detectada).
+export type PushSnapshot = { stateName: string | null; ownerId: number | null; lastArticleId: number; groupId?: number | null };
 
 export type PushTicket = {
   id: number;
@@ -60,7 +62,7 @@ export function startingSnapshot(createdRecently: boolean, articles: readonly Pu
 
 export function snapshotOf(ticket: PushTicket, articles: readonly PushArticle[], previous: PushSnapshot | null): PushSnapshot {
   const maxArticle = articles.reduce((max, article) => Math.max(max, article.id), previous?.lastArticleId ?? 0);
-  return { stateName: ticket.stateName, ownerId: ticket.ownerId, lastArticleId: maxArticle };
+  return { stateName: ticket.stateName, ownerId: ticket.ownerId, lastArticleId: maxArticle, groupId: ticket.groupId ?? previous?.groupId ?? null };
 }
 
 export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, articles: readonly PushArticle[], managerIds: readonly number[] = []): PushMessage[] {
@@ -92,12 +94,20 @@ export function diffForPush(previous: PushSnapshot | null, ticket: PushTicket, a
     messages.push({ recipientId: ticket.customerId, kind: "owner_changed", title: `Chamado #${ticket.number} tem um novo responsável`, body: ticket.title, tag });
   }
 
-  // Entrada na fila do gestor: estado passou a Novo/Reavaliação (ou o chamado acabou de ser aberto).
+  // Entrada na fila do gestor: estado passou a Novo/Reavaliação (ou o chamado acabou de ser aberto), ou o chamado
+  // chegou de outro setor (transferência). `managerIds` são os do setor ATUAL.
   const step = flowStepOf(ticket.stateName);
-  if (stateChanged && (step === "novo" || step === "reavaliacao")) {
+  const previousGroup = previous.groupId ?? null;
+  const sectorChanged = previousGroup !== null && typeof ticket.groupId === "number" && previousGroup !== ticket.groupId;
+  if ((stateChanged || sectorChanged) && (step === "novo" || step === "reavaliacao")) {
+    const title = sectorChanged
+      ? `Chamado #${ticket.number} transferido para o seu setor`
+      : step === "novo"
+        ? `Novo chamado #${ticket.number} na fila`
+        : `Chamado #${ticket.number} reenviado para reavaliação`;
     for (const managerId of managerIds) {
       if (managerId === ticket.updatedById) continue;
-      messages.push({ recipientId: managerId, kind: "queue", title: step === "novo" ? `Novo chamado #${ticket.number} na fila` : `Chamado #${ticket.number} reenviado para reavaliação`, body: ticket.title, tag });
+      messages.push({ recipientId: managerId, kind: "queue", title, body: ticket.title, tag });
     }
   }
 

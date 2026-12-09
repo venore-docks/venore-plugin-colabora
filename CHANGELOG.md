@@ -2,6 +2,13 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.0
+
+- Novo: "Transferir para outro setor" na tela do chamado. O responsável ou o gestor do setor manda o chamado aberto no setor errado para o certo (ex.: aberto na Tecnologia, mas é a Manutenção que passa o cabo pela eletrocalha). Pede o motivo, gravado como nota interna, e os campos do setor de destino, já preenchidos com o que o chamado tem; o servidor remonta e revalida o formulário. O chamado volta a Novo, sem responsável, na fila do gestor de lá. Só aparecem os setores onde a pessoa tem acesso "Criar" (ou mais) no Zammad, que é o que o Zammad exige para trocar o grupo. Não vale em Concluído nem em Finalizado.
+- Correção: o aviso push "Novo chamado na fila" nunca chegava aos gestores do setor (o setor do chamado não era passado ao aviso, desde a v1.31.0). Agora chega, e o chamado transferido para outro setor avisa os gestores do destino ("transferido para o seu setor"), mesmo quando já estava em Novo.
+- Banco: migration `0002_push_state_grupo` (coluna `group_id` em `colabora.push_state`, anulável).
+- `scripts/e2e-transfer-sector.mjs`: teste da transferência num chamado de teste do Zammad real (exige `--confirm`).
+
 ## v1.35.0
 
 - App do Colabora (APK e app instalado): botão "Sair da conta" no cabeçalho das telas de topo. O app não tem o menu do usuário do portal e ficava sem logoff. Depois de sair, o próximo login volta para o Início do app. Exige o core com `SignOutButton` em `@venore/plugin-sdk/ui`.

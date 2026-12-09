@@ -2,7 +2,7 @@ import "server-only";
 import { capStaffRole, staffRoleOf, type StaffRole } from "./access-rules";
 import { readRoleView } from "./role-view";
 import type { Requester } from "./requester";
-import { assigneesForGroup, managedGroupIds, memberGroupIds, teamOf, type DirRole, type DirUser } from "./team-rules";
+import { assigneesForGroup, managedGroupIds, memberGroupIds, teamOf, transferableGroupIds, type DirRole, type DirUser } from "./team-rules";
 import { isDirectorRoleName } from "./sector-report";
 import { zammadRequest } from "./zammad-client";
 
@@ -107,6 +107,14 @@ export async function managedGroupsFor(requester: Requester): Promise<number[]> 
   if (!users || !roles) return [];
   const me = users.find((user) => user.id === requester.zammadUser.id);
   return me && me.active ? managedGroupIds(me, roles) : [];
+}
+
+// Grupos para onde a pessoa pode transferir um chamado (`create`, `full` ou `change`). Falha de leitura = nenhum.
+export async function transferTargetsFor(requester: Requester): Promise<number[]> {
+  const [users, roles] = await Promise.all([loadDirUsers(), loadDirRoles()]);
+  if (!users || !roles) return [];
+  const me = users.find((user) => user.id === requester.zammadUser.id);
+  return me && me.active ? transferableGroupIds(me, roles) : [];
 }
 
 // Os grupos que a pessoa gerencia e a equipe que responde por eles.

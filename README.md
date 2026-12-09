@@ -62,6 +62,13 @@ Quem é agente, gestor ou admin vem dos **papéis do Zammad** (nada a configurar
 `full`/`change` ao grupo pode receber chamados dele. Chamado atribuído a outro agente não aparece para
 agente comum (quem quiser ver usa o Zammad).
 
+**Transferir para outro setor (v1.36.0):** na tela do chamado, o responsável ou o gestor do setor manda um chamado
+aberto no setor errado para o certo (ex.: aberto na Tecnologia, mas é a Manutenção que executa). Pede o motivo (nota
+interna) e os campos do setor de destino, já preenchidos com o que o chamado tem. O chamado entra em Novo, sem
+responsável, na fila do gestor de lá, que recebe o aviso. Só aparecem os setores onde a pessoa pode abrir chamado no
+Zammad (acesso "Criar" ou mais); quem transfere e não atende o destino deixa de ver o chamado. Não vale em Concluído
+nem em Finalizado.
+
 - **Nome, ícone e instalação (v1.17.0):** o Colabora declara o app em `contributions.ts` (`installableApps`) e o
   **core** cuida do resto em **Configurações → Apps instaláveis** (`/admin/settings/apps`): liga/desliga a instalação,
   nome, nome curto e ícone. Manifest em `/api/apps/colabora.app/manifest`, ícone em `/api/apps/colabora.app/icon`. Ligado
@@ -84,6 +91,7 @@ ativou. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+
 |---|---|
 | Solicitante | Mudança de estado feita por outra pessoa (Concluído pede confirmação; Não autorizado; Aguardando a resposta dele) · resposta pública da equipe |
 | Responsável | Chamado atribuído a ele por outra pessoa · o solicitante respondeu · nota interna de outra pessoa |
+| Gestores do setor | Chamado que entra na fila (Novo ou Reavaliação) · chamado transferido de outro setor (v1.36.0) |
 
 Ninguém é avisado do que ele mesmo fez. Tocar no aviso abre o chamado no app, com o ícone do app (Apps instaláveis).
 

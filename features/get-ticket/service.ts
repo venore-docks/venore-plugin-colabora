@@ -8,6 +8,7 @@ import { DEADLINE_FIELD, deadlineToLocal } from "../../shared/deadline";
 import { listPluginNotes } from "../../shared/ticket-store";
 import { flattenOptions } from "../../shared/workflow";
 import { childGroupOptions, childrenBlockMessage, openChildren } from "../../shared/children";
+import { transferBlock } from "../../shared/sector-transfer";
 import { loadLinkedTickets } from "../../shared/ticket-links";
 import {
   CUSTOMER_ACTIONS,
@@ -27,7 +28,7 @@ import type { ZammadArticle, ZammadExpandedTicket } from "../../contracts/zammad
 import { canAllocate, canCommentTicket, canEditTicket, canSetEstimate, canSetPriority, canWorkTicket, isUnassigned, repliesAsRequester, type StaffRole, type ViewerMode } from "../../shared/access-rules";
 import { ESTIMATE_FIELD, estimateLabel, estimateOptions, type EstimateOption } from "../../shared/estimate";
 import { loadSchema } from "../../shared/schema";
-import { assigneesFor, managedGroupsFor } from "../../shared/directory";
+import { assigneesFor, managedGroupsFor, transferTargetsFor } from "../../shared/directory";
 import { resolveAvatars } from "../../shared/avatars";
 import { articleToText, cleanSenderName, extractFormAnswers, extractReplyQuote, makeExcerpt } from "../../shared/html-text";
 import { canManageTicketState, loadAgentOptions, loadArticles, loadTicketForViewer } from "../../shared/own-ticket";
@@ -119,7 +120,12 @@ async function buildAgentControls(
   const allocate = canAllocate(mode, role);
   const work = canWorkTicket(mode, ticket.owner_id, meId);
   const asRequester = repliesAsRequester(ticket.customer_id, ticket.owner_id, meId);
-  const [options, assignees] = await Promise.all([loadAgentOptions(), allocate ? assigneesFor(ticket.group_id) : Promise.resolve([])]);
+  const [options, assignees, transferTargets] = await Promise.all([
+    loadAgentOptions(),
+    allocate ? assigneesFor(ticket.group_id) : Promise.resolve([]),
+    allocate || work ? transferTargetsFor(requester) : Promise.resolve([] as number[]),
+  ]);
+  const transferGroups = extra.childGroups.filter((group) => transferTargets.includes(group.id));
   const allStates = options.success ? options.data.states : [];
 
   // Fluxo da FEM: o seletor de estado só oferece o que esta pessoa pode fazer (como os Core Workflows na
@@ -185,6 +191,10 @@ async function buildAgentControls(
     hasDeadline: extra.hasDeadline,
     canCreateChild: work || allocate,
     childGroups: work || allocate ? extra.childGroups : [],
+    canTransfer:
+      transferGroups.length > 0 &&
+      transferBlock({ mode, supervisor: allocate, worker: work, closed: describeState(ticket.state ?? "").closed, step }) === null,
+    transferGroups,
   };
 }
 

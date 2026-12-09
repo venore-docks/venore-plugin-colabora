@@ -45,6 +45,20 @@ export function managedGroupIds(user: DirUser, roles: DirRole[]): number[] {
   return [...access.keys()].filter((groupId) => ownsGroup(access, groupId)).sort((a, b) => a - b);
 }
 
+// Grupos para onde a pessoa pode TRANSFERIR um chamado (shared/sector-transfer.ts): o Zammad aceita trocar o grupo
+// quando quem troca tem `create` no destino (ou `full`/`change`); só `read` é recusado (testado na FEM em 2026-12-09:
+// o admin de Tecnologia, com a função "abrir chamado em todo setor", passou o chamado à Manutenção; um admin só com
+// leitura na Manutenção, não).
+const TRANSFER_ACCESS = ["full", "change", "create"];
+
+export function transferableGroupIds(user: DirUser, roles: DirRole[]): number[] {
+  const access = effectiveAccess(user, roles);
+  return [...access.entries()]
+    .filter(([, kinds]) => TRANSFER_ACCESS.some((kind) => kinds.has(kind)))
+    .map(([groupId]) => groupId)
+    .sort((a, b) => a - b);
+}
+
 // Dos grupos informados, os que este agente atende como responsável (para filtrar a equipe por setor).
 export function memberGroupIds(user: DirUser, roles: DirRole[], groupIds: number[]): number[] {
   const access = effectiveAccess(user, roles);

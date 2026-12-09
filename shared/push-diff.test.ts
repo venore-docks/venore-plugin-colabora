@@ -78,7 +78,9 @@ describe("retratos", () => {
   });
 
   it("o novo retrato guarda o maior artigo visto", () => {
-    expect(snapshotOf(ticket(), [article(4, AGENT), article(9, AGENT)], before)).toEqual({ stateName: "Em andamento", ownerId: AGENT, lastArticleId: 9 });
+    expect(snapshotOf(ticket(), [article(4, AGENT), article(9, AGENT)], before)).toEqual({ stateName: "Em andamento", ownerId: AGENT, lastArticleId: 9, groupId: null });
+    expect(snapshotOf(ticket({ groupId: 6 }), [], before).groupId).toBe(6);
+    expect(snapshotOf(ticket(), [], { ...before, groupId: 4 }).groupId).toBe(4);
     expect(snapshotOf(ticket(), [], before).lastArticleId).toBe(3);
   });
 
@@ -98,6 +100,19 @@ describe("retratos", () => {
     const queued = diffForPush({ ...before, stateName: null, ownerId: 1 }, ticket({ stateName: "Novo", ownerId: 1, updatedById: CUSTOMER }), [], [MANAGER, 11, CUSTOMER]);
     expect(queued.filter((m) => m.kind === "queue").map((m) => m.recipientId)).toEqual([MANAGER, 11]);
     expect(diffForPush(before, ticket({ stateName: "Em pausa" }), [], [MANAGER]).some((m) => m.kind === "queue")).toBe(false);
+  });
+
+  it("chamado transferido para outro setor avisa os gestores de lá, mesmo já estando em Novo", () => {
+    const fromTech: PushSnapshot = { stateName: "Novo", ownerId: 1, lastArticleId: 3, groupId: 4 };
+    const moved = diffForPush(fromTech, ticket({ stateName: "Novo", ownerId: 1, groupId: 6, updatedById: AGENT }), [], [MANAGER, AGENT]);
+    expect(moved.filter((m) => m.kind === "queue")).toEqual([expect.objectContaining({ recipientId: MANAGER, title: "Chamado #1010 transferido para o seu setor" })]);
+    // Mesmo setor, ou retrato antigo sem setor: em Novo parado, nada de novo na fila.
+    expect(diffForPush({ ...fromTech, groupId: 6 }, ticket({ stateName: "Novo", ownerId: 1, groupId: 6 }), [], [MANAGER]).some((m) => m.kind === "queue")).toBe(false);
+    expect(diffForPush({ ...fromTech, groupId: null }, ticket({ stateName: "Novo", ownerId: 1, groupId: 6 }), [], [MANAGER]).some((m) => m.kind === "queue")).toBe(false);
+    // Transferido em atendimento: sai do responsável e entra em Novo no destino.
+    const fromWork = diffForPush({ ...before, groupId: 4 }, ticket({ stateName: "Novo", ownerId: 1, groupId: 6 }), [], [11]);
+    expect(fromWork.find((m) => m.kind === "queue")).toMatchObject({ recipientId: 11, title: "Chamado #1010 transferido para o seu setor" });
+    expect(fromWork.some((m) => m.recipientId === AGENT && m.kind === "unassigned")).toBe(true);
   });
 });
 

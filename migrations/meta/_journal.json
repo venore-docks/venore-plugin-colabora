@@ -15,6 +15,13 @@
       "when": 1796079012841,
       "tag": "0001_push_state",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796836014477,
+      "tag": "0002_push_state_grupo",
+      "breakpoints": true
     }
   ]
 }

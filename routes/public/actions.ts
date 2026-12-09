@@ -3,9 +3,9 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
-import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
+import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, TransferSectorInput, TransferSectorOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
 import type { ReplyOutcome } from "../../shared/reply-outcome";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
@@ -240,6 +240,20 @@ export async function agentUpdateTicketAction(input: AgentUpdateInput): Promise<
 export async function changeRequesterAction(ticketId: number, customerId: number): Promise<ZammadActionResult<ChangeRequesterOutcome>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await changeRequester({ ticketId: Number(ticketId), customerId: Number(customerId) });
+  if (!result.success) return { ok: false, error: result.error.message };
+  revalidateLists();
+  return { ok: true, data: result.data };
+}
+
+// Transferir o chamado para outro setor (fila do gestor de lá, em Novo). O servidor remonta os campos do destino.
+export async function transferSectorAction(input: TransferSectorInput): Promise<ZammadActionResult<TransferSectorOutcome>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await transferSector({
+    ticketId: Number(input.ticketId),
+    groupId: Number(input.groupId),
+    reason: String(input.reason ?? ""),
+    answers: input.answers && typeof input.answers === "object" && !Array.isArray(input.answers) ? input.answers : {},
+  });
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateLists();
   return { ok: true, data: result.data };

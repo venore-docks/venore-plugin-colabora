@@ -145,5 +145,7 @@ describe("retrato dos avisos push", () => {
     await savePushState({ ticketId: 801, stateName: "Em andamento", ownerId: 7, lastArticleId: 12 });
     expect(await getPushState(801)).toMatchObject({ ticketId: 801, stateName: "Em andamento", ownerId: 7, lastArticleId: 12 });
     expect(await getPushState(802)).toBeNull();
+    await savePushState({ ticketId: 801, stateName: "Novo", ownerId: 1, lastArticleId: 13, groupId: 6 });
+    expect(await getPushState(801)).toMatchObject({ stateName: "Novo", groupId: 6 });
   });
 });
