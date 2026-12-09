@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { cn, PushToggle } from "@venore/plugin-sdk/ui";
+import { cn, PushToggle, SignOutButton } from "@venore/plugin-sdk/ui";
 import { isNotificationsEnabled } from "@venore/plugin-sdk/notifications";
 import { isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { NavItem, NavKey } from "../views/nav";
@@ -17,6 +17,7 @@ export async function AppShell({
   subtitle,
   backHref,
   backLabel,
+  homeHref,
   nav,
   children,
 }: {
@@ -24,6 +25,8 @@ export async function AppShell({
   subtitle?: string;
   backHref?: string;
   backLabel?: string;
+  /** Início do app: liga o botão "Sair da conta" e é para onde o próximo login volta. */
+  homeHref?: string;
   nav?: AppNav;
   children: React.ReactNode;
 }) {
@@ -51,6 +54,9 @@ export async function AppShell({
           {/* Avisos push (v1.20.0): no app instalado não há menu principal, então o sino fica no cabeçalho. É aqui
               que o iPhone consegue ativar (push no iOS só funciona com o app na tela de início). */}
           {pushOn && <PushToggle variant="icon" />}
+          {/* Sair da conta (v1.35.0): sem o menu do usuário do tema, o app não tinha logoff. Só nas telas de topo
+              (sem "voltar"), para não disputar o cabeçalho das telas de detalhe; o próximo login volta pro app. */}
+          {!backHref && homeHref && <SignOutButton variant="icon" callbackUrl={homeHref} />}
         </div>
       </header>
 

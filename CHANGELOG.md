@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.35.0
+
+- App do Colabora (APK e app instalado): botão "Sair da conta" no cabeçalho das telas de topo. O app não tem o menu do usuário do portal e ficava sem logoff. Depois de sair, o próximo login volta para o Início do app. Exige o core com `SignOutButton` em `@venore/plugin-sdk/ui`.
+
 ## v1.34.0
 
 - Novo seletor "Ver com o papel" (Administrador, Gestor do setor, Agente) para quem administra o portal e também atende: vê o Colabora só com o papel do Zammad, sem os setores e poderes de administrador. Só restringe e vale por 8 h.

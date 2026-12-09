@@ -45,6 +45,7 @@ export async function ColaboraFrame({ surfaceKey, viewer, active, title, subtitl
         subtitle={subtitle}
         backHref={backHref}
         backLabel={backLabel}
+        homeHref={surface.home}
         // Telas de detalhe (active=null) ficam sem a barra de abas: a resposta ocupa o rodapé.
         nav={viewer && active ? { active, items: navItemsFor(surface, viewer), counts } : undefined}
       >
