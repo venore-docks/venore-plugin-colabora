@@ -95,6 +95,15 @@ describe("splitForDashboard", () => {
   });
 });
 
+describe("splitForDashboard: concluídos", () => {
+  it("separa Concluído de Em andamento", () => {
+    const list = [ticket(1, { stateLabel: "Em andamento" }), ticket(2, { stateLabel: "Concluído" })];
+    const { inProgress, done } = splitForDashboard(list);
+    expect(inProgress.map((t) => t.id)).toEqual([1]);
+    expect(done.map((t) => t.id)).toEqual([2]);
+  });
+});
+
 describe("filtros", () => {
   const list = [ticket(1, { awaitingYou: true }), ticket(2, { priorityLabel: "Alta" }), ticket(3, { stateTone: "pending" })];
   it("normaliza o parâmetro", () => {

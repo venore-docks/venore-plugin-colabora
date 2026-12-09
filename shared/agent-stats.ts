@@ -1,4 +1,5 @@
 import type { TicketSummary } from "../contracts/types";
+import { flowStepOf } from "./flow";
 import { elapsedSince } from "./format";
 
 // Estatísticas e ordenação dos chamados atribuídos ao agente. Puro: testado em agent-stats.test.ts.
@@ -91,13 +92,16 @@ export function sortByAttention(tickets: TicketSummary[]): TicketSummary[] {
 export function splitForDashboard(
   tickets: TicketSummary[],
   limit = 5,
-): { needsReply: TicketSummary[]; awaitingRequester: TicketSummary[]; inProgress: TicketSummary[] } {
+): { needsReply: TicketSummary[]; awaitingRequester: TicketSummary[]; inProgress: TicketSummary[]; done: TicketSummary[] } {
   const sorted = sortByAttention(tickets);
+  // Concluído (v1.36.3): o trabalho do agente acabou e só falta o solicitante aceitar; não é "em andamento".
+  const isDone = (ticket: TicketSummary) => flowStepOf(ticket.stateLabel) === "concluido";
   return {
     needsReply: sorted.filter((ticket) => ticket.awaitingYou).slice(0, limit),
     // Esperando o solicitante: separado do resto, para não parecer trabalho pendente do agente.
     awaitingRequester: sorted.filter((ticket) => ticket.awaitingRequester && !ticket.awaitingYou).slice(0, limit),
-    inProgress: sorted.filter((ticket) => !ticket.awaitingYou && !ticket.awaitingRequester).slice(0, limit),
+    inProgress: sorted.filter((ticket) => !ticket.awaitingYou && !ticket.awaitingRequester && !isDone(ticket)).slice(0, limit),
+    done: sorted.filter((ticket) => !ticket.awaitingYou && !ticket.awaitingRequester && isDone(ticket)).slice(0, limit),
   };
 }
 

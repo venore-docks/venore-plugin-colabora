@@ -12,6 +12,8 @@ export type AgentDashboardData = {
   awaitingRequester: TicketSummary[];
   /** O resto dos atribuídos (até 5). */
   inProgress: TicketSummary[];
+  /** Concluídos: falta só o solicitante aceitar (até 5). */
+  done: TicketSummary[];
   /** Calendário de atendimento, para os relógios de tempo e prazo (v1.19.0). */
   calendar: SerializedCalendar;
 };

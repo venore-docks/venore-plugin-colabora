@@ -36,7 +36,7 @@ export function AgentTicketRow({ ticket, href, now, calendar }: { ticket: Ticket
             <TagInline tags={ticket.tags} stateLabel={ticket.stateLabel} />
           </span>
         </span>
-        <span className="hidden sm:block">
+        <span className="shrink-0">
           <StateBadge label={ticket.stateLabel} tone={ticket.stateTone} color={ticket.stateColor} />
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />

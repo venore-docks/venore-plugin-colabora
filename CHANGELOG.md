@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.3
+
+- Correção: em "Atribuídos a mim" (e no Início) a badge de estado agora aparece também no celular.
+- Melhoria: o Início do agente separa "Concluídos" (falta só o solicitante aceitar) de "Em andamento".
+
 ## v1.36.2
 
 - Correção: Fila, Início e Tempos do gestor mostravam chamados de setores que ele não atende (por exemplo, a Manutenção para o gestor da Tecnologia, que tem só acesso de criação lá pela função "Abrir chamado em todo setor"). A leitura da equipe agora fica só com os chamados dos setores onde a pessoa tem acesso Completo ou Alterar, inclusive em "Ver com o papel".

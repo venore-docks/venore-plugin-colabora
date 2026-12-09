@@ -20,7 +20,7 @@ export async function AgentDashboard({ surfaceKey }: DashboardProps) {
     );
   }
 
-  const { stats, needsReply, awaitingRequester, inProgress } = result.data;
+  const { stats, needsReply, awaitingRequester, inProgress, done } = result.data;
   const allDone = stats.open === 0;
 
   return (
@@ -75,6 +75,12 @@ export async function AgentDashboard({ surfaceKey }: DashboardProps) {
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">Em andamento</h3>
               <AgentTicketList tickets={inProgress} hrefFor={surface.detail} now={now} label="Em andamento" calendar={result.data.calendar} />
+            </div>
+          )}
+          {done.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">Concluídos</h3>
+              <AgentTicketList tickets={done} hrefFor={surface.detail} now={now} label="Concluídos" calendar={result.data.calendar} />
             </div>
           )}
         </div>
