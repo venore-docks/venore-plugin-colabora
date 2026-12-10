@@ -2,6 +2,13 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.39.0
+
+- Novo: quadro do setor para TV (/ext/colabora/app/tv), em tela cheia e só leitura, sem a casca do portal. Três colunas fixas (Esperando decisão, Em atendimento, Aguardando retorno); cada chamado é um cartão com o estado, o número, o título e o responsável. Vencido pulsa em vermelho, em risco fica âmbar e chamado novo (menos de 10 min) pisca em azul. Todos os chamados aparecem sempre, sem rolar: quanto mais chamados, menores os cartões. Clicar num cartão abre um resumo só com o que é público.
+- Novo: a TV entra por um PIN de 6 dígitos (sem login de pessoa) e fica pareada por cerca de 30 dias. Em Administração, TVs, quem administra cria a tela (nome e setores), vê o PIN uma única vez, renova o PIN, desconecta aparelhos ou apaga a tela. 5 PINs errados travam a entrada por 1 minuto.
+- A TV busca o quadro a cada 30 s da mesma leitura em cache da Fila e do Início do gestor (não pesa mais no Zammad por TV), mantém o último quadro se a rede cair e não deixa a tela apagar.
+- Banco: migration 0004 (tabelas tv_screens e tv_sessions; o PIN fica só como hash).
+
 ## v1.38.1
 
 - Correção: "Acompanhar este chamado" logo após abrir mostrava "Chamado não encontrado" até a busca do Zammad indexar o chamado. O portal agora grava número e id na criação (normal e filho) e usa o registro enquanto a busca não acha.

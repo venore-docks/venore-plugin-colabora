@@ -279,6 +279,13 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   `zammadRequest` (`notifyWrite` → `scheduleFromWrite`, 2,5 s depois) e o webhook `routes/api/zammad-webhook.ts` (HMAC SHA1
   com `COLABORA_WEBHOOK_SECRET`). Botão do menu do portal: é do CORE (sistema de notificações, core 0.9.54); o plugin só tem o sino no `AppShell`. Regra
   nova de aviso = caso em `push-diff.test.ts`.
+- **Quadro de TV (v1.39.0)**: `/ext/colabora/app/tv` (standalone, SEM login de pessoa) entra por PIN de 6 dígitos. Admin em `routes/admin/tvs`
+  (`features/manage-tv-screens`, `settings.manage`); tabelas `tv_screens`/`tv_sessions` (PIN só como hash scrypt; cookie `colabora_tv` com token
+  aleatório, só o hash no banco; `shared/tv-auth.ts`, `tv-store.ts`). Regras puras: `shared/tv-pin.ts` (PIN, limite de 5 erros/1 min em memória) e
+  `shared/tv-board.ts` (buckets, sinal do cartão, `settleScale`). A leitura é em nome do DONO da tela (`requesterForScreen`: precisa seguir gestor/admin
+  ativo) pela MESMA `loadManagerSnapshot` em cache, recortada por `statsScope` e pelos setores da tela; o cartão NÃO traz solicitante (seria uma leitura
+  por chamado), só o resumo do clique (`/api/colabora/tv/ticket`, só mensagens públicas, só de setor da tela). Rotas `tv/pair|board|ticket` são públicas no
+  roteador e conferem o cookie/PIN a cada chamada. O quadro (`routes/views/tv/tv-board.tsx`) busca de 30 em 30 s e acha a escala por bucket (`useFit`).
 - **Planner (v1.21.0)**: plugin `venore-plugin-planner`, usado nos dois sentidos, sempre por
   `importActivePluginBarrel` (nunca import direto). Só o Planner declara a dependência (opcional, para o Colabora):
   declarar também aqui fecha um ciclo, e o core bloqueia os dois plugins (`resolve-dependencies.ts`). Daqui para lá: `shared/planner-bridge.ts` (contrato estrutural do

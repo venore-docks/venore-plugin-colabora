@@ -6,13 +6,16 @@ import AdminGroupsPage from "./admin/grupos/page";
 import AdminSectorEditPage from "./admin/setores/editar-page";
 import AdminSectorsPage from "./admin/setores/page";
 import AdminTestsPage from "./admin/testes/page";
+import AdminTvsPage from "./admin/tvs/page";
 import AdminNotificationsPage from "./admin/notificacoes/page";
 import AdminTextsPage from "./admin/textos/page";
 import { getAppIcon } from "./api/app-icon";
 import { getAppManifest } from "./api/app-manifest";
 import { getTicketAttachment } from "./api/attachment";
+import { getTvBoardRoute, getTvTicketRoute, postTvPair } from "./api/tv";
 import { postZammadWebhook } from "./api/zammad-webhook";
 import { appMetadata } from "./app/metadata";
+import ColaboraTvPage, { tvMetadata } from "./tv/page";
 import { appEntries, portalEntries } from "./entries";
 import { legacyApp, legacyPortal } from "./legacy";
 import { TicketSidebar } from "./views/ticket-sidebar";
@@ -34,6 +37,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "textos", Component: asPluginPage(AdminTextsPage) },
     { pattern: "notificacoes", Component: asPluginPage(AdminNotificationsPage) },
     { pattern: "testes", Component: asPluginPage(AdminTestsPage) },
+    { pattern: "tvs", Component: asPluginPage(AdminTvsPage) },
   ],
   public: [
     { pattern: "colabora", Component: asPluginPage(portalEntries.Home) },
@@ -72,6 +76,8 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "colabora/app/chamado/:ticketNumber", Component: asPluginPage(appEntries.Ticket), ...app },
     { pattern: "colabora/app/planner", Component: asPluginPage(appEntries.Planner), ...app },
     { pattern: "colabora/app/planner/:planId", Component: asPluginPage(appEntries.PlannerPlan), ...app },
+    // Quadro do setor para TV (v1.39.0): sem login de pessoa, entra por PIN.
+    { pattern: "colabora/app/tv", Component: asPluginPage(ColaboraTvPage), generateMetadata: asPluginMetadata(tvMetadata) },
     // App instalado antes do Colabora (start_url /ext/zammad/app): redireciona.
     { pattern: "zammad/app", Component: asPluginPage(legacyApp.Home) },
     { pattern: "zammad/app/novo", Component: asPluginPage(legacyApp.New) },
@@ -85,6 +91,10 @@ export const colaboraRouteTable: PluginRouteTable = {
     // Público (o navegador busca o manifest e o ícone sem cookies).
     { pattern: "app/manifest", handlers: { GET: getAppManifest } },
     { pattern: "app/icon", handlers: { GET: getAppIcon } },
+    // TV: PÚBLICAS no roteador; cada uma confere o aparelho pareado (cookie do PIN) ou o PIN.
+    { pattern: "tv/pair", handlers: { POST: postTvPair } },
+    { pattern: "tv/board", handlers: { GET: getTvBoardRoute } },
+    { pattern: "tv/ticket", handlers: { GET: getTvTicketRoute } },
     // Webhook do Zammad (avisos push). Público, mas só aceita corpo assinado (COLABORA_WEBHOOK_SECRET).
     { pattern: "webhook/zammad", handlers: { POST: postZammadWebhook } },
   ],

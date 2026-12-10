@@ -1,4 +1,4 @@
-import { index, integer, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Banco do Colabora (schema Postgres `colabora`, v1.13.0). O Zammad continua a fonte da verdade do ESTADO ATUAL de
 // cada chamado; aqui fica o que o Zammad não guarda do jeito que o plugin precisa: os eventos de estado (para medir
@@ -104,3 +104,40 @@ export const colTicketNumbers = colaboraSchema.table("ticket_numbers", {
   ticketId: integer("ticket_id").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Telas de TV (v1.39.0): o quadro do setor em tela cheia (/ext/colabora/app/tv), sem login de pessoa. A TV entra com um
+// PIN de 6 dígitos. O PIN nunca é guardado em claro (só o hash com sal) e é mostrado UMA vez, ao criar ou renovar.
+// `owner_email`: de quem o plugin lê os chamados (o Zammad só devolve o que a pessoa enxerga); `group_ids`: os setores
+// mostrados. Settings são de leitura pública, por isso isto mora no banco.
+export const colTvScreens = colaboraSchema.table("tv_screens", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  name: text("name").notNull(),
+  groupIds: jsonb("group_ids").$type<number[]>().notNull(),
+  ownerEmail: text("owner_email").notNull(),
+  ownerActorId: text("owner_actor_id").notNull(),
+  pinSalt: text("pin_salt").notNull(),
+  pinHash: text("pin_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  pinChangedAt: timestamp("pin_changed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Aparelhos pareados: cada um tem um token aleatório (só o hash fica aqui). Renovar o PIN ou "desconectar aparelhos"
+// apaga as sessões da tela; apagar a tela apaga tudo (cascata).
+export const colTvSessions = colaboraSchema.table(
+  "tv_sessions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    screenId: text("screen_id")
+      .notNull()
+      .references(() => colTvScreens.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("col_tv_sessions_token_uidx").on(table.tokenHash), index("col_tv_sessions_screen_idx").on(table.screenId)],
+);

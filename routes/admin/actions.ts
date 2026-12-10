@@ -13,6 +13,14 @@ import {
   setGroupSectorsHandler,
   updatePeopleGroupHandler,
 } from "../../features/manage-people-groups/handler";
+import {
+  createTvScreenHandler,
+  deleteTvScreenHandler,
+  disconnectTvDevicesHandler,
+  renewTvPinHandler,
+  updateTvScreenHandler,
+} from "../../features/manage-tv-screens/handler";
+import type { TvPinResult } from "../../features/manage-tv-screens/types";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
 import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, savePushConfigHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
 
@@ -107,4 +115,26 @@ export async function addGroupMembersByEmailAction(groupId: string, text: string
 
 export async function setGroupSectorsAction(groupId: string, sectorIds: number[]): Promise<AdminActionResult<{ sectorIds: number[] }>> {
   return run(() => setGroupSectorsHandler({ groupId, sectorIds }), (data) => data, refreshWizard);
+}
+
+// --- telas de TV (v1.39.0): o PIN só volta aqui, uma vez, ao criar ou renovar ---
+
+export async function createTvScreenAction(name: string, groupIds: number[]): Promise<AdminActionResult<TvPinResult>> {
+  return run(() => createTvScreenHandler({ name, groupIds }), (data) => data);
+}
+
+export async function updateTvScreenAction(id: string, name: string, groupIds: number[]): Promise<AdminActionResult> {
+  return run(() => updateTvScreenHandler(id, { name, groupIds }), nothing);
+}
+
+export async function renewTvPinAction(id: string): Promise<AdminActionResult<TvPinResult>> {
+  return run(() => renewTvPinHandler(id), (data) => data);
+}
+
+export async function disconnectTvDevicesAction(id: string): Promise<AdminActionResult> {
+  return run(() => disconnectTvDevicesHandler(id), nothing);
+}
+
+export async function deleteTvScreenAction(id: string): Promise<AdminActionResult> {
+  return run(() => deleteTvScreenHandler(id), nothing);
 }
