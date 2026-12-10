@@ -3,6 +3,7 @@ import { ChevronRight, ClipboardList, MessagesSquare, Search } from "lucide-reac
 import type { CustomerDashboardData } from "../../../../features/get-customer-dashboard/types";
 import type { CustomerStats } from "../../../../shared/customer-stats";
 import { AwaitingBadge, LIST_CLASS, ROW_LINK_CLASS, StateBadge, formatDateTime } from "../../../public/shared";
+import { TicketNumber } from "../../../public/ticket-number";
 
 type Surface = { mine: string; detail: (ticketNumber: string | number) => string };
 
@@ -46,8 +47,11 @@ export function MineSummary({ data, surface }: { data: CustomerDashboardData; su
               <Link href={surface.detail(ticket.number)} className={ROW_LINK_CLASS}>
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="block truncate text-sm font-medium text-foreground">{ticket.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {ticket.group} · {formatDateTime(ticket.updatedAt)}
+                  <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+                    <TicketNumber number={ticket.number} />
+                    <span className="truncate">
+                      {ticket.group} · {formatDateTime(ticket.updatedAt)}
+                    </span>
                   </span>
                 </span>
                 {ticket.awaitingYou && !ticket.closed ? <AwaitingBadge /> : <StateBadge label={ticket.stateLabel} tone={ticket.stateTone} color={ticket.stateColor} />}

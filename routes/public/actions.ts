@@ -3,9 +3,10 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, searchTickets, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
 import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, TransferSectorInput, TransferSectorOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
+import type { SearchHit, TicketFilter } from "../../index";
 import type { ReplyOutcome } from "../../shared/reply-outcome";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
@@ -71,6 +72,13 @@ export async function createTicketAction(formData: FormData): Promise<ZammadActi
 export async function searchRequestersAction(term: string): Promise<ZammadActionResult<RequesterOption[]>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
   const result = await searchRequesters(String(term ?? ""));
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
+}
+
+// Busca de chamados (número, título, pessoa): a paleta do cabeçalho. O servidor aplica as regras de acesso.
+export async function searchTicketsAction(term: string, filter: TicketFilter): Promise<ZammadActionResult<{ hits: SearchHit[]; recentOnly: boolean }>> {
+  if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
+  const result = await searchTickets({ term: String(term ?? ""), filter });
   return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
 }
 

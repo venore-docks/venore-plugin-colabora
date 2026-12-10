@@ -9,6 +9,8 @@ export { PORTAL_TICKET_BASE } from "./shared/routes";
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
 export { createTicketHandler as createTicket } from "./features/create-ticket/handler";
 export { searchRequestersHandler as searchRequesters } from "./features/search-requesters/handler";
+export { searchTicketsHandler as searchTickets } from "./features/search-tickets/handler";
+export type { SearchHit, TicketFilter } from "./features/search-tickets/types";
 export { changeRequesterHandler as changeRequester } from "./features/change-requester/handler";
 export { transferSectorHandler as transferSector } from "./features/transfer-sector/handler";
 export { listMyTicketsHandler as listMyTickets } from "./features/list-my-tickets/handler";

@@ -4,13 +4,14 @@ import { cn } from "@venore/plugin-sdk/ui";
 import type { TicketSummary } from "../../../../contracts/types";
 import { isStale, isUrgentPriority, waitingLabel } from "../../../../shared/agent-stats";
 import { LIST_CLASS, ROW_LINK_CLASS, StateBadge } from "../../../public/shared";
+import { TicketNumber } from "../../../public/ticket-number";
 import { TagInline } from "../../../public/tag-chips";
 import type { SerializedCalendar } from "../../../../shared/business-hours";
 import { BudgetInline } from "../../time-budget";
 
 // Linha de chamado do agente (regra de design: um sinal por item). Título (com bandeira se urgente) e
-// solicitante · setor · tempo (+ tags discretas); o tempo só ganha cor quando passou do prazo de retorno. Número fica no
-// detalhe. Usada no dashboard e em "Atribuídos a mim".
+// solicitante · setor · tempo (+ tags discretas); o tempo só ganha cor quando passou do prazo de retorno. O número abre a
+// linha de detalhes. Usada no dashboard e em "Atribuídos a mim".
 // `calendar` (v1.19.0): com ele, a linha mostra a etapa atual e há quanto tempo, o prazo e o consumo do previsto, ao vivo.
 export function AgentTicketRow({ ticket, href, now, calendar }: { ticket: TicketSummary; href: string; now: Date; calendar?: SerializedCalendar }) {
   const urgent = isUrgentPriority(ticket.priorityLabel);
@@ -23,7 +24,8 @@ export function AgentTicketRow({ ticket, href, now, calendar }: { ticket: Ticket
             {urgent && <Flag className="size-3.5 shrink-0 text-destructive" aria-label={`Prioridade ${ticket.priorityLabel}`} />}
             <span className="truncate">{ticket.title}</span>
           </span>
-          <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+            <TicketNumber number={ticket.number} />
             <span className="truncate">
               {ticket.requesterName ? `${ticket.requesterName} · ` : ""}
               {ticket.group} ·{" "}

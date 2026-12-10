@@ -5,6 +5,7 @@ import type { TicketSummary } from "../../index";
 import { AwaitingBadge, LIST_CLASS, ROW_LINK_CLASS, StateBadge, formatDateTime } from "./shared";
 import type { SerializedCalendar } from "../../shared/business-hours";
 import { BudgetInline } from "../views/time-budget";
+import { TicketNumber } from "./ticket-number";
 
 // Lista de chamados, igual no portal e no app. Cada linha abre a conversa na MESMA superfície
 // (`hrefFor`); o Zammad não aparece. Regra de design: um cartão com divisórias, título + setor · data, selo
@@ -44,9 +45,12 @@ export function TicketGroup({
             <Link href={hrefFor(ticket.number)} className={ROW_LINK_CLASS}>
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className={cn("block truncate text-sm font-medium", muted ? "text-muted-foreground" : "text-foreground")}>{ticket.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {ticket.group}
-                  {showRequester && ticket.requesterName ? ` · ${ticket.requesterName}` : ""} · {formatDateTime(ticket.updatedAt)}
+                <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+                  <TicketNumber number={ticket.number} />
+                  <span className="truncate">
+                    {ticket.group}
+                    {showRequester && ticket.requesterName ? ` · ${ticket.requesterName}` : ""} · {formatDateTime(ticket.updatedAt)}
+                  </span>
                 </span>
                 {ticket.budget && calendar && (
                   <span className="flex flex-wrap gap-x-1 text-xs text-muted-foreground">

@@ -7,6 +7,7 @@ import { businessDaySeconds, type SerializedCalendar } from "../../../../shared/
 import { formatDuration } from "../../../../shared/stage-timers";
 import { countSignals, formatBusinessDuration, liveBudget, type BudgetCounts, type BudgetStatus } from "../../../../shared/time-budget";
 import { LIST_CLASS } from "../../../public/shared";
+import { TicketNumber } from "../../../public/ticket-number";
 import { deadlineText, useCalendar, useNow } from "../../time-budget";
 
 // "Agora no setor" (v1.19.0): o que cada agente está fazendo neste momento, com os relógios contando na tela. Responde
@@ -137,6 +138,7 @@ export function NowPanel({
                         {member.current.title}
                       </Link>
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        <TicketNumber number={member.current.number} />
                         {current.stepElapsedMs !== null && (
                           <span className="font-medium text-foreground tabular-nums" title="Tempo corrido desde que entrou em Em andamento">
                             em andamento há {formatDuration(current.stepElapsedMs / 1000, true)}

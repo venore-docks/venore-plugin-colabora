@@ -8,7 +8,11 @@ import { cn } from "@venore/plugin-sdk/ui";
 // links (altura de 44 px fica por conta de quem os desenha — ver SCROLL_TAB_CLASS).
 export const SCROLL_TAB_CLASS = "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap";
 
-export function ScrollTabs({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+// `fade`: cor do fundo em que as abas estão (a borda esmaece para ela).
+const FADE_START = { background: "bg-gradient-to-r from-background to-transparent rtl:bg-gradient-to-l", card: "bg-gradient-to-r from-card to-transparent rtl:bg-gradient-to-l" };
+const FADE_END = { background: "bg-gradient-to-l from-background to-transparent rtl:bg-gradient-to-r", card: "bg-gradient-to-l from-card to-transparent rtl:bg-gradient-to-r" };
+
+export function ScrollTabs({ label, className, fade = "background", children }: { label: string; className?: string; fade?: "background" | "card"; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
 
@@ -42,11 +46,11 @@ export function ScrollTabs({ label, className, children }: { label: string; clas
       </nav>
       <span
         aria-hidden="true"
-        className={cn("pointer-events-none absolute inset-y-0 start-0 w-6 bg-gradient-to-r from-background to-transparent transition-opacity rtl:bg-gradient-to-l", edges.start ? "opacity-100" : "opacity-0")}
+        className={cn("pointer-events-none absolute inset-y-0 start-0 w-6 transition-opacity", FADE_START[fade], edges.start ? "opacity-100" : "opacity-0")}
       />
       <span
         aria-hidden="true"
-        className={cn("pointer-events-none absolute inset-y-0 end-0 w-6 bg-gradient-to-l from-background to-transparent transition-opacity rtl:bg-gradient-to-r", edges.end ? "opacity-100" : "opacity-0")}
+        className={cn("pointer-events-none absolute inset-y-0 end-0 w-6 transition-opacity", FADE_END[fade], edges.end ? "opacity-100" : "opacity-0")}
       />
     </div>
   );

@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.37.0
+
+- Novo: busca de chamados. O botão "Buscar" no cabeçalho do Colabora (ou Ctrl K / "/") abre uma paleta que acha por número (#37117, ou só o começo), por título e, para a equipe, pelo nome de quem pediu ou de quem atende. Mostra o trecho encontrado, tem filtros (Todos, Em aberto, Finalizados), buscas recentes e teclado completo. Só aparece o que a pessoa pode abrir; a busca por texto olha os chamados recentes e a por número também os antigos.
+- Novo: o número do chamado (#37117) aparece, de forma discreta, em todas as listas de chamados (Meus chamados, Atribuídos, Fila, Início do gestor, Tempos do setor, chamados filhos e o painel "Agora no setor").
+- Melhoria: no portal, o cabeçalho do Colabora virou uma barra com o nome, a navegação em pílulas e a busca; o título e o "Novo chamado" ficam logo abaixo. O app instalado não mudou.
+
 ## v1.36.6
 
 - Melhoria: o seletor "Ver com o papel" ficou discreto. Em qualquer papel é só uma linha pequena ("Vendo como Gestor do setor") que abre o menu de papéis; a faixa amarela de aviso saiu.

@@ -7,6 +7,7 @@ import { ageTone } from "../../../../shared/manager-stats";
 import type { FlowStepKey } from "../../../../contracts/types";
 import { formatDateTime } from "../../../public/shared";
 import { TagInline } from "../../../public/tag-chips";
+import { TicketNumber } from "../../../public/ticket-number";
 import type { SerializedCalendar } from "../../../../shared/business-hours";
 import { BudgetInline } from "../../time-budget";
 import { DecisionActions } from "./decision-actions";
@@ -27,7 +28,7 @@ export function AgeBadge({ ms }: { ms: number }) {
 
 // Uma linha da fila (regra de design: um sinal por item). Título (bandeira se urgente) + setor · solicitante ·
 // idade (· responsável), e UMA ação: "Analisar"/"Atribuir"/"Abrir" (fluxo da FEM) ou a alocação rápida (Zammad
-// fora do fluxo). Número fica no detalhe; tags aparecem discretas na linha de metadados. Serve à home, à fila e ao app. Vai dentro de `LIST_CLASS`.
+// fora do fluxo). O número abre a linha de detalhes (TicketNumber); tags aparecem discretas na linha de metadados. Serve à home, à fila e ao app. Vai dentro de `LIST_CLASS`.
 export function QueueRow({
   ticket,
   href,
@@ -69,6 +70,7 @@ export function QueueRow({
               <span aria-hidden>·</span>
             </>
           )}
+          <TicketNumber number={ticket.number} />
           {meta && <span className="truncate">{meta}</span>}
           {meta && <span aria-hidden>·</span>}
           <AgeBadge ms={ticket.ageMs} />

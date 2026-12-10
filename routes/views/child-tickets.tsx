@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { LinkedTicket, TicketDetail } from "../../contracts/types";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { StateBadge } from "../public/shared";
+import { TicketNumber } from "../public/ticket-number";
 import { ChildTicketDialog } from "./child-ticket-dialog";
 
 // Chamados filhos na visão da equipe: a lista (estado e responsável de cada um) e o "Criar chamado filho".
@@ -46,7 +47,10 @@ function ChildRow({ child, href }: { child: LinkedTicket; href: string }) {
       <Link href={href} className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{child.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{meta}</span>
+          <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+            <TicketNumber number={child.number} />
+            <span className="truncate">{meta}</span>
+          </span>
         </span>
         <StateBadge label={child.stateLabel} tone={child.stateTone} color={child.stateColor} />
       </Link>

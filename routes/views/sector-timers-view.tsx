@@ -7,6 +7,7 @@ import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import type { TimeBasis } from "../../shared/sector-timers";
 import { formatDuration } from "../../shared/stage-timers";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
+import { TicketNumber } from "../public/ticket-number";
 import { LinkPending } from "../public/link-pending";
 import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
@@ -161,9 +162,9 @@ export async function SectorTimersPageView({ surfaceKey, query }: { surfaceKey: 
                             >
                               <span className="min-w-0">
                                 <span className="block truncate text-sm font-medium text-foreground">{item.title ?? `Chamado ${item.ticketId}`}</span>
-                                <span className="block text-xs text-muted-foreground">
-                                  {item.number ? `#${item.number} · ` : ""}
-                                  {item.label}
+                                <span className="flex items-baseline gap-1.5 text-xs text-muted-foreground">
+                                  {item.number && <TicketNumber number={item.number} />}
+                                  <span>{item.label}</span>
                                 </span>
                               </span>
                               <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">{formatDuration(item.seconds)}</span>
