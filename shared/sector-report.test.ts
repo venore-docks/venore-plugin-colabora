@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { attentionRows, buildSectorReport, countNoun, verdictText, isDirectorRoleName, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { buildSectorReport, countNoun, headlineOf, isDirectorRoleName, openBalanceSeries, rankByAttention, situationOf, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -91,14 +91,6 @@ describe("tendência, atenção, série e pausas", () => {
     expect(row.previousLeadTimeS).toBeNull();
   });
 
-  it("aponta os setores com prazo vencido; sem nenhum, os sem responsável", () => {
-    const overdue = buildSectorReport(groups, [ticket(1, "Em andamento", { prazo_entrega: "2026-11-29T12:00:00Z" }), ticket(3, "Novo", { owner_id: 1 })], options);
-    expect(attentionRows(rankReportRows(overdue.areas)).map((row) => row.key)).toEqual(["TI"]);
-    const unassigned = buildSectorReport(groups, [ticket(3, "Novo", { owner_id: 1 })], options);
-    expect(attentionRows(rankReportRows(unassigned.areas)).map((row) => row.key)).toEqual(["RH"]);
-    expect(attentionRows(rankReportRows(buildSectorReport(groups, [], options).areas))).toEqual([]);
-  });
-
   it("monta a série de entrada e saída do conjunto", () => {
     const tickets = [ticket(1, "Novo", { created_at: "2026-11-28T12:00:00Z" }), finished(1, "2026-11-24T12:00:00Z", "2026-11-26T12:00:00Z")];
     const flow = reportFlow(tickets, { now: NOW, days: 7, timezone: "America/Sao_Paulo" });
@@ -125,34 +117,6 @@ describe("tendência, atenção, série e pausas", () => {
   });
 });
 
-describe("frase que resume a tela", () => {
-  const row = (label: string, overdue: number) => ({ label, overdue });
-
-  it("nenhum problema", () => {
-    expect(verdictText({ overdue: 0, unassigned: 0 }, [], "setor")).toBe("Nenhum prazo vencido nem chamado sem responsável.");
-  });
-  it("sem vencidos, mas com chamados sem responsável (um e vários)", () => {
-    expect(verdictText({ overdue: 0, unassigned: 1 }, [], "setor")).toBe("1 chamado está sem responsável, sem nenhum prazo vencido.");
-    expect(verdictText({ overdue: 0, unassigned: 4 }, [], "setor")).toBe("4 chamados estão sem responsável, sem nenhum prazo vencido.");
-  });
-  it("um só vencido: o único prazo vencido está no setor", () => {
-    expect(verdictText({ overdue: 1, unassigned: 0 }, [row("Suporte", 1)], "subsetor")).toBe("O único prazo vencido está em Suporte.");
-  });
-  it("vários vencidos em um setor só", () => {
-    expect(verdictText({ overdue: 5, unassigned: 0 }, [row("Manutenção", 5)], "setor")).toBe("Os 5 prazos vencidos estão em Manutenção.");
-    expect(verdictText({ overdue: 7, unassigned: 0 }, [row("Manutenção", 5)], "setor")).toBe("Manutenção concentra 5 dos 7 prazos vencidos.");
-  });
-  it("vários setores: plural correto (setores, subsetores)", () => {
-    expect(verdictText({ overdue: 32, unassigned: 0 }, [row("A", 14), row("B", 7)], "setor")).toBe("2 setores concentram 21 dos 32 prazos vencidos.");
-    expect(verdictText({ overdue: 9, unassigned: 0 }, [row("A", 4), row("B", 3), row("C", 1)], "subsetor")).toBe("3 subsetores concentram 8 dos 9 prazos vencidos.");
-  });
-  it("plural de contagens", () => {
-    expect(countNoun(1, "vencido", "vencidos")).toBe("1 vencido");
-    expect(countNoun(0, "vencido", "vencidos")).toBe("0 vencidos");
-    expect(countNoun(2, "vencido", "vencidos")).toBe("2 vencidos");
-  });
-});
-
 describe("linha do setor pai nos subsetores", () => {
   const family = [{ id: 1, name: "Tecnologia" }, { id: 2, name: "Tecnologia::Suporte" }, { id: 3, name: "Tecnologia::Sistemas" }];
 
@@ -167,5 +131,114 @@ describe("linha do setor pai nos subsetores", () => {
   it("o pai zerado continua somando no setor principal", () => {
     const report = buildSectorReport(family, [ticket(2, "Novo")], options);
     expect(report.areas.find((row) => row.key === "Tecnologia")?.open).toBe(1);
+  });
+});
+
+describe("situação, ordem e frase principal", () => {
+  const T = { critOverdue: 5, critUnassignedDays: 3 };
+  const overdueTicket = (group: number) => ticket(group, "Em andamento", { prazo_entrega: "2026-11-29T12:00:00Z" });
+  const rowsOf = (tickets: ReportTicket[]) => buildSectorReport(groups, tickets, options).areas;
+
+  it("plural de contagens", () => {
+    expect(countNoun(1, "vencido", "vencidos")).toBe("1 vencido");
+    expect(countNoun(0, "vencido", "vencidos")).toBe("0 vencidos");
+    expect(countNoun(2, "vencido", "vencidos")).toBe("2 vencidos");
+  });
+
+  it("situação: nenhum problema, um vencido, vários vencidos", () => {
+    expect(situationOf({ overdue: 0, unassigned: 0, oldestUnassignedS: null }, T)).toBe("em_dia");
+    expect(situationOf({ overdue: 1, unassigned: 0, oldestUnassignedS: null }, T)).toBe("atencao");
+    expect(situationOf({ overdue: 4, unassigned: 0, oldestUnassignedS: null }, T)).toBe("atencao");
+    expect(situationOf({ overdue: 5, unassigned: 0, oldestUnassignedS: null }, T)).toBe("critico");
+  });
+
+  it("situação: sem responsável vira crítico só depois do limite de dias", () => {
+    const day = 24 * 3600;
+    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 2 * day }, T)).toBe("atencao");
+    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 3 * day }, T)).toBe("atencao");
+    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 3 * day + 1 }, T)).toBe("critico");
+  });
+
+  it("calcula a idade do mais antigo sem responsável e o em aberto no começo da janela", () => {
+    const rows = rowsOf([
+      ticket(1, "Novo", { owner_id: 1, created_at: "2026-11-25T15:00:00Z" }), // 5 dias
+      ticket(1, "Novo", { owner_id: 1, created_at: "2026-11-28T15:00:00Z" }),
+      ticket(1, "Novo", { created_at: "2026-10-01T12:00:00Z" }), // aberto desde antes da janela
+      ticket(1, "Finalizado", { created_at: "2026-10-05T12:00:00Z", close_at: "2026-11-10T12:00:00Z", updated_at: "2026-11-10T12:00:00Z" }), // fechou dentro da janela: estava aberto no começo
+      ticket(1, "Finalizado", { created_at: "2026-09-05T12:00:00Z", close_at: "2026-10-10T12:00:00Z", updated_at: "2026-10-10T12:00:00Z" }), // fechou antes: não estava
+    ]);
+    const ti = rows.find((row) => row.key === "TI")!;
+    expect(ti.oldestUnassignedS).toBe(5 * 24 * 3600);
+    expect(ti.previousOpen).toBe(2);
+    expect(ti.open).toBe(3);
+    expect(variation(ti.open, ti.previousOpen)).toBe(1);
+  });
+
+  it("sem chamado sem responsável, a idade é nula; sem histórico, variação nula", () => {
+    const ti = rowsOf([ticket(1, "Novo")]).find((row) => row.key === "TI")!;
+    expect(ti.oldestUnassignedS).toBeNull();
+    expect(variation(3, null)).toBeNull();
+  });
+
+  it("ordena do mais crítico ao menos, e vencidos antes de sem responsável", () => {
+    const tickets = [
+      ...Array.from({ length: 5 }, () => overdueTicket(3)), // RH: crítico
+      overdueTicket(1), // TI: atenção, 1 vencido
+      ticket(2, "Novo", { owner_id: 1 }), // TI::Suporte conta no TI
+    ];
+    const ranked = rankByAttention(rowsOf(tickets), T);
+    expect(ranked.map((row) => row.key)).toEqual(["RH", "TI"]);
+  });
+
+  describe("frase principal", () => {
+    const managers = { RH: ["Ana Lima", "Bruno Dias"], TI: [] as string[] };
+
+    it("nenhum problema", () => {
+      const rows = rowsOf([ticket(1, "Em andamento"), ticket(3, "Em andamento")]);
+      const total = buildSectorReport(groups, [ticket(1, "Em andamento")], options).total;
+      expect(headlineOf(rankByAttention(rows, T), total, managers, T)).toEqual({ kind: "em_dia", open: total.open });
+    });
+
+    it("um só vencido", () => {
+      const tickets = [overdueTicket(3), ticket(1, "Em andamento")];
+      const report = buildSectorReport(groups, tickets, options);
+      expect(headlineOf(rankByAttention(report.areas, T), report.total, managers, T)).toEqual({ kind: "unico_vencido", sector: "RH", managers: ["Ana Lima", "Bruno Dias"] });
+    });
+
+    it("vários setores com problema: o maior, o gestor, os outros e a idade", () => {
+      const tickets = [...Array.from({ length: 5 }, () => overdueTicket(3)), overdueTicket(1), ticket(1, "Novo", { owner_id: 1, created_at: "2026-11-22T15:00:00Z" })];
+      const report = buildSectorReport(groups, tickets, options);
+      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
+      expect(headline).toMatchObject({ kind: "maior_problema", sector: "RH", overdue: 5, unassigned: 0, managers: ["Ana Lima", "Bruno Dias"], others: ["TI"], moreOthers: 0 });
+    });
+
+    it("setor sem gestor: a lista de gestores vem vazia (a tela diz 'sem gestor definido')", () => {
+      const tickets = [...Array.from({ length: 5 }, () => overdueTicket(1))];
+      const report = buildSectorReport(groups, tickets, options);
+      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
+      expect(headline).toMatchObject({ kind: "maior_problema", sector: "TI", managers: [] });
+    });
+
+    it("considera sem responsável, não só vencidos", () => {
+      const tickets = [ticket(3, "Novo", { owner_id: 1, created_at: "2026-11-20T15:00:00Z" })];
+      const report = buildSectorReport(groups, tickets, options);
+      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
+      expect(headline).toMatchObject({ kind: "maior_problema", sector: "RH", overdue: 0, unassigned: 1, oldestUnassignedDays: 10 });
+    });
+  });
+
+  it("saldo em aberto: termina no número de hoje e reflete entradas e saídas", () => {
+    const tickets = [
+      ticket(1, "Novo", { created_at: "2026-10-01T12:00:00Z" }),
+      ticket(1, "Finalizado", { created_at: "2026-10-01T12:00:00Z", close_at: "2026-11-20T12:00:00Z", updated_at: "2026-11-20T12:00:00Z" }),
+    ];
+    const series = openBalanceSeries(tickets, { now: NOW, days: 30, timezone: "America/Sao_Paulo" });
+    expect(series.at(-1)?.open).toBe(1);
+    expect(series[0]?.open).toBe(2);
+    expect(series).toHaveLength(16);
+  });
+
+  it("período sem nenhum chamado: série zerada e sem erro", () => {
+    expect(openBalanceSeries([], { now: NOW, days: 7, timezone: "America/Sao_Paulo" }).every((point) => point.open === 0)).toBe(true);
   });
 });

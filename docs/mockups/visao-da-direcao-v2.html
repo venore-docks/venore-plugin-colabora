@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Visão da direção, fase 2 (hierarquia)</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.86 0.008 275);
+    --primary: oklch(0.52 0.099 210.2); --primary-foreground: oklch(0.973 0.01 219.6); --ring: oklch(0.52 0.099 210.2);
+    --warning: oklch(0.5 0.14 65); --destructive: oklch(0.55 0.2 25); --success: oklch(0.5 0.14 155);
+    --destructive-soft: color-mix(in oklab, var(--destructive) 10%, var(--card));
+  }
+  .dark {
+    --background: oklch(0.17 0.005 275); --foreground: oklch(0.92 0.004 275);
+    --card: oklch(0.21 0.006 275); --muted: oklch(0.26 0.008 275); --muted-foreground: oklch(0.66 0.012 275);
+    --border: oklch(0.3 0.008 275);
+    --primary: oklch(0.752 0.096 205.7); --primary-foreground: oklch(0.215 0.027 225.7); --ring: oklch(0.752 0.096 205.7);
+    --warning: oklch(0.78 0.14 75); --destructive: oklch(0.7 0.19 25); --success: oklch(0.7 0.15 155);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted-foreground); }
+
+  /* barra do mockup (não é do produto) */
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: oklch(0.2 0.01 260); color: #fff; font-size: 13px; }
+  .mk-bar b { font-weight: 600; }
+  .seg { display: inline-flex; background: oklch(1 0 0 / .1); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 12px; border-radius: 6px; color: oklch(1 0 0 / .75); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 500; }
+  .mk-bar .sp { flex: 1; }
+  .mk-label { color: oklch(1 0 0 / .6); font-size: 12px; }
+
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .app { container-type: inline-size; width: 100%; max-width: 1180px; background: var(--background); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: max-width .25s; }
+  .app.mobile { max-width: 390px; }
+  .head { display: flex; align-items: center; gap: 12px; margin: 18px 28px 0; padding: 8px 10px 8px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+  .logo { font-weight: 600; }
+  .pills { display: flex; gap: 4px; flex: 1; }
+  .pill { padding: 6px 12px; border-radius: 8px; color: var(--muted-foreground); font-size: 13.5px; white-space: nowrap; }
+  .pill[aria-current] { background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .page { padding: 22px 28px 36px; display: grid; gap: 20px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  h2 { font-size: 14px; font-weight: 600; }
+  .titlerow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+  .chips { display: flex; gap: 6px; }
+  .chip { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-size: 13.5px; }
+  .chip[aria-pressed="true"] { background: var(--muted); border-color: color-mix(in oklab, var(--foreground) 30%, var(--border)); color: var(--foreground); font-weight: 500; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); letter-spacing: .01em; }
+  .scope { font-size: 12px; color: var(--muted-foreground); }
+
+  /* a) frase principal */
+  .lead { padding: 20px 22px; display: grid; gap: 6px; }
+  .lead .big { font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
+  .lead .big em { font-style: normal; color: var(--destructive); }
+  .lead .also { color: var(--muted-foreground); }
+  .lead .ok { color: var(--success); font-weight: 600; }
+
+  /* b) indicadores */
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  .kpi { background: var(--card); padding: 16px 18px; }
+  .kpi dt { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi .v { font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+  .kpi .v.bad { color: var(--destructive); }
+  .kpi .d { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi .d b { color: var(--foreground); font-weight: 600; }
+
+  /* c) tabela */
+  .tbl-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 18px 10px; align-items: baseline; }
+  .cols, .row { display: grid; grid-template-columns: minmax(150px, 1.3fr) 104px 72px 72px 118px 112px minmax(110px, 1fr) 82px; gap: 12px; align-items: center; padding: 11px 18px; }
+  .cols { font-size: 12px; color: var(--muted-foreground); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding-block: 8px; }
+  .cols span.r, .row .r { text-align: end; }
+  ul.rows { list-style: none; padding: 0; }
+  ul.rows > li { border-bottom: 1px solid var(--border); }
+  ul.rows > li:last-child { border-bottom: 0; }
+  .row .nm b { font-weight: 600; }
+  .row .nm small { display: block; font-size: 12px; color: var(--muted-foreground); }
+  .sit { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
+  .sit i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .sit.crit { color: var(--destructive); }
+  .sit.attn { color: var(--warning); }
+  .sit.ok { color: var(--success); }
+  .num { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .num.bad { color: var(--destructive); }
+  .num.zero { color: var(--muted-foreground); font-weight: 400; }
+  .trend { font-size: 12.5px; }
+  .nomgr { color: var(--muted-foreground); font-style: italic; }
+  .more { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 500; }
+  .more:hover { background: var(--muted); }
+  .more[aria-expanded="true"] { background: var(--muted); }
+  .detail { padding: 4px 18px 14px; background: color-mix(in oklab, var(--muted) 45%, var(--card)); border-top: 1px dashed var(--border); }
+  .detail .row { padding-inline: 0; grid-template-columns: minmax(150px, 1.3fr) 104px 72px 72px 118px 112px minmax(110px, 1fr) 82px; }
+  .detail h3 { font-size: 12.5px; font-weight: 600; padding: 10px 0 2px; }
+  .detail .row .nm b { font-weight: 500; }
+  .tbl-foot { padding: 12px 18px; border-top: 1px solid var(--border); font-size: 13px; }
+  .tbl-foot b { font-weight: 600; }
+
+  /* e/f) detalhes recolhidos */
+  details.fold { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  details.fold > summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 14px; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary span.hint { font-weight: 400; color: var(--muted-foreground); font-size: 13px; }
+  details.fold > summary::after { content: "Mostrar"; font-weight: 500; font-size: 13px; color: var(--primary); }
+  details.fold[open] > summary::after { content: "Recolher"; }
+  .fold-body { border-top: 1px solid var(--border); padding: 16px 18px 18px; display: grid; gap: 22px; }
+  .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+  svg text { fill: var(--muted-foreground); font-size: 11px; font-family: inherit; }
+  .gl { stroke: var(--border); }
+  .line { fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-linejoin: round; }
+  .area { fill: color-mix(in oklab, var(--primary) 14%, transparent); }
+  .bar-in { fill: color-mix(in oklab, var(--foreground) 28%, var(--card)); }
+  .bar-out { fill: var(--primary); }
+  .sec { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .sec > div { background: var(--card); padding: 12px 14px; }
+  .sec dt { font-size: 12px; color: var(--muted-foreground); }
+  .sec dd { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .sec dd small { display: block; font-size: 12px; font-weight: 400; color: var(--muted-foreground); letter-spacing: 0; }
+  .notes { color: var(--muted-foreground); font-size: 13px; display: grid; gap: 6px; padding-inline-start: 18px; }
+  .notes b { color: var(--foreground); font-weight: 600; }
+  .proposal { border: 1px dashed color-mix(in oklab, var(--warning) 60%, var(--border)); border-radius: 10px; padding: 12px 14px; font-size: 13px; display: grid; gap: 4px; }
+  .proposal b { font-weight: 600; }
+  .proposal .tag { color: var(--warning); font-weight: 600; }
+
+  @container (max-width: 860px) {
+    .head, .page { margin-inline: 14px; }
+    .page { padding: 18px 0 28px; margin-inline: 14px; }
+    .pills { display: none; }
+    .kpis { grid-template-columns: 1fr; }
+    .kpi { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; }
+    .kpi dt { grid-column: 1; } .kpi .v { grid-column: 2; grid-row: 1 / 3; font-size: 26px; } .kpi .d { grid-column: 1; }
+    .cols { display: none; }
+    .row, .detail .row { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    .row .nm { grid-column: 1 / -1; }
+    .row .r { text-align: start; }
+    .row [data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--muted-foreground); font-weight: 400; }
+    .row .more { width: 100%; grid-column: 1 / -1; }
+    .two { grid-template-columns: 1fr; }
+    .sec { grid-template-columns: 1fr; }
+    .lead .big { font-size: 18px; }
+    .tbl-head, .tbl-foot, .row { padding-inline: 14px; }
+    .detail { padding-inline: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mk-bar">
+  <b>Mockup · Visão da direção · fase 2</b>
+  <span class="seg" role="group" aria-label="Tamanho"><button type="button" data-view="desktop" aria-pressed="true">Computador</button><button type="button" data-view="mobile" aria-pressed="false">Celular</button></span>
+  <span class="seg" role="group" aria-label="Tema"><button type="button" data-theme="light" aria-pressed="true">Claro</button><button type="button" data-theme="dark" aria-pressed="false">Escuro</button></span>
+  <span class="mk-label">Estado dos dados:</span>
+  <span class="seg" role="group" aria-label="Histórico"><button type="button" data-hist="yes" aria-pressed="true">Com histórico</button><button type="button" data-hist="no" aria-pressed="false">Sem histórico</button></span>
+  <span class="seg" role="group" aria-label="Cenário"><button type="button" data-scn="problems" aria-pressed="true">Com problemas</button><button type="button" data-scn="one" aria-pressed="false">Um só vencido</button><button type="button" data-scn="ok" aria-pressed="false">Nenhum problema</button></span>
+  <span class="sp"></span>
+  <span class="mk-label">Números fictícios · limites de situação são PROPOSTA</span>
+</div>
+
+<div class="stage"><div class="app" id="app">
+  <div class="head"><span class="logo">Colabora</span><nav class="pills"><span class="pill" aria-current="page">Visão da direção</span><span class="pill">Meus chamados</span><span class="pill">Abrir chamado</span></nav><span class="av" aria-hidden="true">DG</span></div>
+  <main class="page" id="page"></main>
+</div></div>
+
+<script>
+/* Dados fictícios. unas = sem responsável; over = vencidos; oldest = dias do mais antigo sem responsável;
+   dOver/dUnas/dOpen = variação sobre o período anterior (null = sem histórico). */
+const BASE = [
+  { n:"Manutenção",       open:63, unas:11, over:14, oldest:6, dUnas:+4, dOver:+5, mgr:["Carlos Mota"], kids:[["Elétrica",20,4,6,6],["Hidráulica",16,3,4,4],["Marcenaria",11,2,2,2],["Limpeza e jardim",16,2,2,3]] },
+  { n:"Compras",          open:19, unas:5,  over:5,  oldest:4, dUnas:+2, dOver:+3, mgr:["Paula Reis"],  kids:[["Material de consumo",10,3,3,3],["Serviços e obras",9,2,2,4]] },
+  { n:"Tecnologia",       open:48, unas:4,  over:7,  oldest:2, dUnas:0,  dOver:-2, mgr:["Rafael Sousa","Bianca Lopes"], kids:[["Suporte ao usuário",24,2,2,2],["Infraestrutura",14,1,5,2],["Sistemas",10,1,0,1]] },
+  { n:"Pedagógico",       open:29, unas:2,  over:3,  oldest:1, dUnas:+1, dOver:+1, mgr:[],               kids:[["Coordenação",18,1,2,1],["Orientação",11,1,1,1]] },
+  { n:"Financeiro",       open:17, unas:1,  over:2,  oldest:1, dUnas:0,  dOver:0,  mgr:["Marta Dias"],   kids:null },
+  { n:"Secretaria",       open:22, unas:0,  over:1,  oldest:null, dUnas:-1, dOver:-1, mgr:["Joana Pires"], kids:[["Matrículas",9,0,1,null],["Documentos",8,0,0,null],["Atendimento",5,0,0,null]] },
+  { n:"Recursos Humanos", open:11, unas:0,  over:0,  oldest:null, dUnas:0, dOver:0,  mgr:["Sandra Vaz"],   kids:null },
+  { n:"Comunicação",      open:8,  unas:0,  over:0,  oldest:null, dUnas:0, dOver:0,  mgr:["Téo Brandão"],  kids:null },
+  { n:"Almoxarifado",     open:0,  unas:0,  over:0,  oldest:null, dUnas:0, dOver:0,  mgr:["Lia Campos"],   kids:null },
+];
+const st = { days:30, hist:true, scn:"problems", open:new Set(), theme:"light", view:"desktop" };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const noun = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+/* PROPOSTA de situação (a aprovar e configurável em /admin/colabora): */
+const T = { critOver: 5, critOldestDays: 3 };
+function situation(r) {
+  if (r.over >= T.critOver || (r.unas > 0 && r.oldest !== null && r.oldest > T.critOldestDays)) return "crit";
+  if (r.over > 0 || r.unas > 0) return "attn";
+  return "ok";
+}
+const SIT = { crit:["Crítico","crit"], attn:["Atenção","attn"], ok:["Em dia","ok"] };
+
+function data() {
+  let rows = BASE.map(r => ({ ...r }));
+  if (st.scn === "one") rows = rows.map(r => ({ ...r, unas:0, over: r.n === "Tecnologia" ? 1 : 0, oldest:null, dUnas:0, dOver:0 }));
+  if (st.scn === "ok") rows = rows.map(r => ({ ...r, unas:0, over:0, oldest:null, dUnas:0, dOver:0 }));
+  const f = st.days / 30;
+  rows.forEach(r => { r.sit = situation(r); r.kids = r.kids && r.kids.map(([n, open, unas, over, oldest]) => ({ n, open, unas: st.scn === "problems" ? unas : 0, over: st.scn === "problems" ? over : (st.scn === "one" && r.n === "Tecnologia" && n === "Suporte ao usuário" ? 1 : 0), oldest: st.scn === "problems" ? oldest : null })); });
+  return { rows, f };
+}
+const sum = (a, k) => a.reduce((t, r) => t + r[k], 0);
+const rankRows = a => [...a].sort((x, y) => (y.sit === "crit") - (x.sit === "crit") || y.over - x.over || y.unas - x.unas || y.open - x.open);
+
+function delta(v, goodWhenDown = true) {
+  if (!st.hist) return `<span class="muted">sem comparação</span>`;
+  if (v === 0) return `<span class="muted">igual ao período anterior</span>`;
+  const worse = goodWhenDown ? v > 0 : v < 0;
+  return `<b>${v > 0 ? "▲ +" : "▼ −"}${Math.abs(v)}</b> <span class="muted">${worse ? "piorou" : "melhorou"} vs. ${st.days} dias antes</span>`;
+}
+function trendCell(r) {
+  if (!st.hist) return `<span class="trend muted">sem comparação</span>`;
+  const d = r.dOver + r.dUnas;
+  if (d === 0) return `<span class="trend muted">igual</span>`;
+  return `<span class="trend">${d > 0 ? "▲ piorou" : "▼ melhorou"}</span>`;
+}
+function mgrCell(r) {
+  if (r.mgr.length === 0) return `<span class="nomgr">Sem gestor definido</span>`;
+  return `<span>${esc(r.mgr[0])}${r.mgr.length > 1 ? ` <span class="muted" title="${esc(r.mgr.slice(1).join(", "))}">+${r.mgr.length - 1}</span>` : ""}</span>`;
+}
+function rowHtml(r, nested) {
+  const s = SIT[r.sit] || SIT[situation(r)];
+  const open = st.open.has(r.n);
+  return `<li><div class="row">
+    <div class="nm"><b>${esc(r.n)}</b><small>${r.open} em aberto</small></div>
+    <div data-l="Situação"><span class="sit ${s[1]}"><i></i>${s[0]}</span></div>
+    <div class="r num ${r.unas ? "" : "zero"}" data-l="Sem resp.">${r.unas}</div>
+    <div class="r num ${r.over ? "bad" : "zero"}" data-l="Vencidos">${r.over}</div>
+    <div class="r num ${r.unas ? "" : "zero"}" data-l="Mais antigo sem resp.">${r.unas && r.oldest !== null ? "há " + r.oldest + (r.oldest === 1 ? " dia" : " dias") : "—"}</div>
+    <div data-l="Tendência">${trendCell(r)}</div>
+    <div data-l="Gestor">${mgrCell(r)}</div>
+    <button type="button" class="more" data-open="${esc(r.n)}" aria-expanded="${open}">${open ? "Fechar" : "Detalhar"}</button>
+  </div>${open ? detail(r) : ""}</li>`;
+}
+function detail(r) {
+  if (!r.kids) return `<div class="detail"><p class="muted" style="padding:10px 0 2px">${esc(r.n)} não tem subsetores. O que pede atenção aqui: ${r.unas ? noun(r.unas, "chamado sem responsável", "chamados sem responsável") : "nenhum chamado sem responsável"}${r.over ? ` e ${noun(r.over, "prazo vencido", "prazos vencidos")}` : ""}. A decisão pendente é do gestor (${r.mgr[0] ? esc(r.mgr[0]) : "sem gestor definido"}).</p></div>`;
+  const kids = r.kids.map(k => ({ ...k, sit: situation(k), dOver:0, dUnas:0, mgr:r.mgr }));
+  return `<div class="detail"><h3>Subsetores de ${esc(r.n)}</h3><ul class="rows">${kids.filter(k => k.open + k.unas + k.over > 0).map(k => `<li><div class="row">
+      <div class="nm"><b>${esc(k.n)}</b><small>${k.open} em aberto</small></div>
+      <div data-l="Situação"><span class="sit ${SIT[k.sit][1]}"><i></i>${SIT[k.sit][0]}</span></div>
+      <div class="r num ${k.unas ? "" : "zero"}" data-l="Sem resp.">${k.unas}</div>
+      <div class="r num ${k.over ? "bad" : "zero"}" data-l="Vencidos">${k.over}</div>
+      <div class="r num ${k.unas ? "" : "zero"}" data-l="Mais antigo sem resp.">${k.unas && k.oldest !== null ? "há " + k.oldest + (k.oldest === 1 ? " dia" : " dias") : "—"}</div>
+      <div></div><div></div><div></div></div></li>`).join("")}</ul></div>`;
+}
+
+function chartSaldo(open) {
+  const n = 12, W = 560, H = 170, pl = 30, pb = 22, ch = H - pb - 8;
+  let x = 7; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const vals = []; let v = open + 26; for (let i = 0; i < n; i++) { v -= (i === n - 1) ? v - open : Math.round(2 + rnd() * 4); vals.push(Math.round(v)); }
+  vals[n - 1] = open;
+  const lo = Math.min(...vals) - 5, hi = Math.max(...vals) + 5, bw = (W - pl) / (n - 1);
+  const X = i => pl + i * bw, Y = a => 8 + ch - ((a - lo) / (hi - lo)) * ch;
+  const pts = vals.map((a, i) => `${X(i)},${Y(a)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Chamados em aberto ao longo do tempo: de ${vals[0]} para ${open}">
+    ${[0, .5, 1].map(t => { const y = 8 + ch - t * ch; return `<line class="gl" x1="${pl}" x2="${W}" y1="${y}" y2="${y}"/><text x="0" y="${y + 4}">${Math.round(lo + (hi - lo) * t)}</text>`; }).join("")}
+    <polygon class="area" points="${X(0)},${8 + ch} ${pts} ${X(n - 1)},${8 + ch}"/><polyline class="line" points="${pts}"/>
+    <circle cx="${X(n - 1)}" cy="${Y(open)}" r="4" fill="var(--primary)"/>
+    <text x="${pl}" y="${H - 5}">${st.days} dias atrás</text><text x="${W}" y="${H - 5}" text-anchor="end">hoje</text></svg>
+    <p class="scope" style="margin-top:8px">${vals[0] > open ? `Em aberto caiu de ${vals[0]} para ${open}: saiu mais do que entrou.` : `Em aberto subiu de ${vals[0]} para ${open}: entrou mais do que saiu.`}</p>`;
+}
+function chartFlow(ent, fin) {
+  const n = st.days === 7 ? 7 : st.days === 30 ? 5 : 12; let x = 11; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const mk = t => { const w = Array.from({ length:n }, () => .7 + rnd() * .6), s = w.reduce((a, b) => a + b, 0); return w.map(q => Math.round(t * q / s)); };
+  const a = mk(ent), b = mk(fin), max = Math.max(...a, ...b, 1), W = 420, H = 150, pl = 26, ch = H - 30, bw = (W - pl) / n;
+  const Y = q => 8 + ch - q / max * ch;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Entraram e finalizados">
+    ${[0, 1].map(t => { const y = 8 + ch - t * ch; return `<line class="gl" x1="${pl}" x2="${W}" y1="${y}" y2="${y}"/><text x="0" y="${y + 4}">${Math.round(max * t)}</text>`; }).join("")}
+    ${a.map((q, i) => { const xx = pl + i * bw + bw * .14, w = bw * .34; return `<rect class="bar-in" x="${xx}" y="${Y(q)}" width="${w}" height="${8 + ch - Y(q)}" rx="2"/><rect class="bar-out" x="${xx + w + 2}" y="${Y(b[i])}" width="${w}" height="${8 + ch - Y(b[i])}" rx="2"/>`; }).join("")}</svg>
+    <p class="scope" style="margin-top:6px">Cinza: entraram · Azul: finalizados</p>`;
+}
+
+function render() {
+  const { rows, f } = data();
+  const ranked = rankRows(rows);
+  const withProblem = ranked.filter(r => r.sit !== "ok");
+  const calm = ranked.filter(r => r.sit === "ok");
+  const open = sum(rows, "open"), unas = sum(rows, "unas"), over = sum(rows, "over");
+  const dUnas = sum(rows, "dUnas"), dOver = sum(rows, "dOver"), dOpen = -12;
+  const worst = withProblem[0];
+
+  let lead;
+  if (!worst) lead = `<p class="big"><span class="ok" style="color:var(--success)">Tudo em dia.</span> Nenhum prazo vencido e nenhum chamado sem responsável.</p><p class="also">${open} chamados em aberto, todos dentro do prazo e com responsável.</p>`;
+  else if (over === 1 && unas === 0) lead = `<p class="big">O único prazo vencido está em <b>${esc(worst.n)}</b>.</p><p class="also">Gestor: ${worst.mgr.length ? esc(worst.mgr.join(" e ")) : "sem gestor definido"}. O resto da instituição está em dia.</p>`;
+  else lead = `<p class="big">O maior problema está em <b>${esc(worst.n)}</b>: <em>${noun(worst.over, "prazo vencido", "prazos vencidos")}</em>${worst.unas ? ` e <em>${noun(worst.unas, "chamado sem responsável", "chamados sem responsável")}</em>` : ""}${worst.oldest ? ` (o mais antigo há ${worst.oldest} dias)` : ""}.</p>
+      <p class="also">${worst.mgr.length ? "Gestor: " + esc(worst.mgr.join(" e ")) + "." : "Esse setor não tem gestor definido."}${withProblem.length > 1 ? ` Também pedem atenção: ${withProblem.slice(1, 4).map(r => esc(r.n)).join(", ")}${withProblem.length > 4 ? " e mais " + (withProblem.length - 4) : ""}.` : ""}</p>`;
+
+  const ent = Math.round(522 * f), fin = Math.round(483 * f);
+  $("#page").innerHTML = `
+  <div class="titlerow">
+    <div><h1>Visão da direção</h1><p class="muted">Como a instituição está. Só números, nenhum chamado individual.</p></div>
+    <div class="chips" role="group" aria-label="Período das comparações">${[7, 30, 90].map(n => `<button class="chip" type="button" data-days="${n}" aria-pressed="${n === st.days}">${n} dias</button>`).join("")}</div>
+  </div>
+
+  <section class="card lead" aria-label="O que pede atenção agora">
+    <span class="tag">AGORA · o que pede sua atenção</span>${lead}
+  </section>
+
+  <section aria-label="Indicadores de agora">
+    <dl class="kpis">
+      <div class="kpi"><dt>Sem responsável <span class="scope">· agora</span></dt><dd class="v ${unas ? "" : ""} tnum">${unas}</dd><dd class="d">${delta(dUnas)}</dd></div>
+      <div class="kpi"><dt>Prazo vencido <span class="scope">· agora</span></dt><dd class="v tnum ${over ? "bad" : ""}">${over}</dd><dd class="d">${over ? "<b>fora do prazo</b> · " : ""}${delta(dOver)}</dd></div>
+      <div class="kpi"><dt>Em aberto <span class="scope">· agora</span></dt><dd class="v tnum">${open}</dd><dd class="d">${delta(dOpen)}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="h-set">
+    <div class="tbl-head"><h2 id="h-set">Setores que pedem atenção</h2><span class="scope">Agora · ordenados do mais crítico ao menos</span></div>
+    ${withProblem.length ? `
+    <div class="cols" aria-hidden="true"><span>Setor</span><span>Situação</span><span class="r">Sem resp.</span><span class="r">Vencidos</span><span class="r">Mais antigo sem resp.</span><span>Tendência</span><span>Gestor</span><span></span></div>
+    <ul class="rows">${withProblem.map(r => rowHtml(r)).join("")}</ul>` : `<p class="muted" style="padding:6px 18px 16px">Nenhum setor com problema agora.</p>`}
+    <div class="tbl-foot"><b>Em dia:</b> ${calm.length ? calm.map(r => `${esc(r.n)}${r.open ? ` (${r.open} em aberto)` : " (sem chamados)"}`).join(" · ") : "nenhum"}.</div>
+  </section>
+
+  <details class="fold"><summary><span>Ver detalhes <span class="hint">· fila, fluxo e etapas</span></span></summary>
+    <div class="fold-body">
+      <div class="two">
+        <div><h2>Saldo em aberto ao longo do tempo</h2><p class="scope" style="margin-bottom:8px">No período · chamados em aberto, dia a dia</p>${chartSaldo(open)}</div>
+        <div><h2>Entraram × finalizados</h2><p class="scope" style="margin-bottom:8px">No período · por ${st.days === 7 ? "dia" : "semana"}</p>${chartFlow(ent, fin)}</div>
+      </div>
+      <div><h2>De quem é a vez</h2><p class="scope" style="margin-bottom:8px">Agora · onde os ${open} chamados em aberto estão parados</p>
+        <dl class="sec"><div><dt>Esperam decisão do gestor</dt><dd class="tnum">${Math.round(open * .29)}</dd></div><div><dt>Com a equipe</dt><dd class="tnum">${Math.round(open * .55)}</dd></div><div><dt>Esperam o solicitante</dt><dd class="tnum">${open - Math.round(open * .29) - Math.round(open * .55)}</dd></div></dl></div>
+    </div>
+  </details>
+
+  <details class="fold"><summary><span>Indicadores secundários e como calculamos</span></summary>
+    <div class="fold-body">
+      <dl class="sec">
+        <div><dt>Entraram <span class="scope">· no período</span></dt><dd class="tnum">${ent}<small>${st.hist ? "▲ +38 vs. " + st.days + " dias antes" : "sem comparação"}</small></dd></div>
+        <div><dt>Finalizados <span class="scope">· no período</span></dt><dd class="tnum">${fin}<small>${st.hist ? "▲ +12 vs. " + st.days + " dias antes" : "sem comparação"}</small></dd></div>
+        <div><dt>Tempo típico até finalizar <span class="scope">· no período</span></dt><dd class="tnum">1,3 dia útil<small>${st.hist ? "mais lento que antes (+0,2 d)" : "sem comparação"} · sem meta definida, sem julgamento</small></dd></div>
+      </dl>
+      <ul class="notes">
+        <li><b>Prazo vencido:</b> chamado em atendimento cuja data de entrega já passou. Só conta chamado com responsável.</li>
+        <li><b>Sem responsável:</b> chamado aberto que ninguém assumiu. A idade conta desde a abertura.</li>
+        <li><b>Tempo típico até finalizar:</b> o valor do meio entre os chamados finalizados no período (a mediana), da abertura até Finalizado.</li>
+        <li><b>Fora das contas:</b> chamados de teste e os resolvidos na própria abertura.</li>
+        <li><b>Gestor:</b> quem tem a função “&lt;Setor&gt; - Administrador” no Zammad.</li>
+      </ul>
+      <div class="proposal"><span class="tag">PROPOSTA · A APROVAR</span>
+        <span><b>Crítico:</b> ${T.critOver} ou mais prazos vencidos, ou chamado sem responsável há mais de ${T.critOldestDays} dias.</span>
+        <span><b>Atenção:</b> pelo menos 1 vencido ou 1 sem responsável. <b>Em dia:</b> nenhum dos dois.</span>
+        <span class="muted">Valores editáveis em /admin/colabora. Até aprovar, a coluna Situação não aparece.</span></div>
+    </div>
+  </details>`;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.days) st.days = +t.dataset.days;
+  else if (t.dataset.open) { st.open.has(t.dataset.open) ? st.open.delete(t.dataset.open) : st.open.add(t.dataset.open); }
+  else if (t.dataset.hist) { st.hist = t.dataset.hist === "yes"; t.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.scn) { st.scn = t.dataset.scn; t.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.view) { $("#app").classList.toggle("mobile", t.dataset.view === "mobile"); t.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  else if (t.dataset.theme) { document.documentElement.classList.toggle("dark", t.dataset.theme === "dark"); t.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  else return;
+  const keep = [...document.querySelectorAll("details.fold")].map(d => d.open);
+  render();
+  document.querySelectorAll("details.fold").forEach((d, i) => { d.open = keep[i]; });
+});
+render();
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
-import type { BusinessCalendar } from "./business-hours";
+import { localDate, type BusinessCalendar } from "./business-hours";
+import type { DirectorThresholds } from "./director-thresholds";
 import { DEADLINE_FIELD } from "./deadline";
 import { flowStepOf, type FlowStep } from "./flow";
 import { isUnassigned } from "./access-rules";
@@ -57,6 +58,11 @@ export type SectorReportRow = {
   leadTimeS: number | null;
   // O mesmo, na janela de igual tamanho logo antes (para a tendência); null = nenhum finalizado lá.
   previousLeadTimeS: number | null;
+  // Idade (segundos) do chamado aberto há mais tempo SEM responsável; null = nenhum sem responsável.
+  oldestUnassignedS: number | null;
+  // Quantos estavam em aberto no começo da janela (para a variação de "em aberto"), reconstruído das datas de abertura e
+  // de encerramento. Só enxerga o que a leitura devolveu (ver `truncatedSectors`).
+  previousOpen: number;
 };
 
 export type SectorReportOptions = { now: Date; days: number; basis: TimeBasis; calendar: BusinessCalendar };
@@ -75,7 +81,7 @@ function deadlineOf(ticket: ReportTicket): string | null {
 // Uma linha a partir dos chamados de um conjunto de grupos (o chamador já filtrou por grupo, teste e autoatendimento).
 export function summarizeTickets(key: string, label: string, groupIds: number[], tickets: readonly ReportTicket[], options: SectorReportOptions): SectorReportRow {
   const since = options.now.getTime() - options.days * DAY_MS;
-  const row: SectorReportRow = { key, label, groupIds, open: 0, inDecision: 0, inService: 0, withRequester: 0, unassigned: 0, overdue: 0, dueSoon: 0, entered: 0, finished: 0, leadTimeS: null, previousLeadTimeS: null };
+  const row: SectorReportRow = { key, label, groupIds, open: 0, inDecision: 0, inService: 0, withRequester: 0, unassigned: 0, overdue: 0, dueSoon: 0, entered: 0, finished: 0, leadTimeS: null, previousLeadTimeS: null, oldestUnassignedS: null, previousOpen: 0 };
   const lead: LeadItem[] = [];
   const previousLead: LeadItem[] = [];
   const previousSince = since - options.days * DAY_MS;
@@ -83,6 +89,8 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
   for (const ticket of tickets) {
     const created = new Date(ticket.created_at);
     if (created.getTime() >= since) row.entered += 1;
+    // Em aberto no começo da janela: já existia e ainda não tinha sido encerrado.
+    if (created.getTime() <= since && (isOpenTicket(ticket) || finishedAt(ticket).getTime() > since)) row.previousOpen += 1;
 
     if (!isOpenTicket(ticket)) {
       const finished = finishedAt(ticket);
@@ -98,7 +106,11 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
     row.open += 1;
     const step = describeState(ticket.state ?? "").step ?? flowStepOf(ticket.state);
     const ownerId = isUnassigned(ticket.owner_id) ? null : ticket.owner_id;
-    if (ownerId === null) row.unassigned += 1;
+    if (ownerId === null) {
+      row.unassigned += 1;
+      const age = Math.max(0, Math.floor((options.now.getTime() - created.getTime()) / 1000));
+      if (!Number.isNaN(created.getTime()) && (row.oldestUnassignedS === null || age > row.oldestUnassignedS)) row.oldestUnassignedS = age;
+    }
     if (isAwaitingDecision(ticket)) row.inDecision += 1;
     else if (step !== null && SERVICE_STEPS.includes(step)) row.inService += 1;
     else if (step === "aguardando_solicitante" || step === "concluido" || step === "nao_autorizado") row.withRequester += 1;
@@ -112,27 +124,89 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
   return row;
 }
 
-// "Precisa da sua atenção": os setores (ou subsetores) com prazo vencido; sem nenhum vencido, os com chamados sem
-// responsável. `rows` já vem ordenado por `rankReportRows`.
-export function attentionRows(rows: readonly SectorReportRow[], limit = 3): SectorReportRow[] {
-  const overdue = rows.filter((row) => row.overdue > 0);
-  return (overdue.length > 0 ? overdue : rows.filter((row) => row.unassigned > 0)).slice(0, limit);
+// ── Situação, ordem e frase principal (Visão da direção, fase 2) ──────────────────────────────────────────────────────
+
+export type Situation = "critico" | "atencao" | "em_dia";
+
+export const SITUATION_LABELS: Record<Situation, string> = { critico: "Crítico", atencao: "Atenção", em_dia: "Em dia" };
+
+const DAY_S = 24 * 60 * 60;
+
+// A situação vem dos limites configurados (shared/director-thresholds.ts), nunca de números fixos aqui.
+export function situationOf(row: Pick<SectorReportRow, "overdue" | "unassigned" | "oldestUnassignedS">, thresholds: DirectorThresholds): Situation {
+  const unassignedTooLong = row.unassigned > 0 && row.oldestUnassignedS !== null && row.oldestUnassignedS > thresholds.critUnassignedDays * DAY_S;
+  if (row.overdue >= thresholds.critOverdue || unassignedTooLong) return "critico";
+  return row.overdue > 0 || row.unassigned > 0 ? "atencao" : "em_dia";
+}
+
+const SITUATION_ORDER: Record<Situation, number> = { critico: 0, atencao: 1, em_dia: 2 };
+
+// Do mais crítico ao menos: situação, depois vencidos, sem responsável e em aberto.
+export function rankByAttention<Row extends SectorReportRow>(rows: readonly Row[], thresholds: DirectorThresholds): Row[] {
+  return [...rows].sort(
+    (a, b) =>
+      SITUATION_ORDER[situationOf(a, thresholds)] - SITUATION_ORDER[situationOf(b, thresholds)] ||
+      b.overdue - a.overdue ||
+      b.unassigned - a.unassigned ||
+      b.open - a.open ||
+      a.label.localeCompare(b.label, "pt-BR"),
+  );
+}
+
+export type Headline =
+  | { kind: "em_dia"; open: number }
+  | { kind: "unico_vencido"; sector: string; managers: string[] }
+  | { kind: "maior_problema"; sector: string; overdue: number; unassigned: number; oldestUnassignedDays: number | null; managers: string[]; others: string[]; moreOthers: number };
+
+const MAX_OTHERS = 3;
+
+// O maior problema da instituição, considerando vencidos E sem responsável. `ranked` vem de `rankByAttention`;
+// `managers` = nomes do gestor de cada linha (chave da linha).
+export function headlineOf(ranked: readonly SectorReportRow[], total: Pick<SectorReportRow, "open" | "overdue" | "unassigned">, managers: Readonly<Record<string, readonly string[]>>, thresholds: DirectorThresholds): Headline {
+  const withProblem = ranked.filter((row) => situationOf(row, thresholds) !== "em_dia");
+  const worst = withProblem[0];
+  if (!worst) return { kind: "em_dia", open: total.open };
+  if (total.overdue === 1 && total.unassigned === 0) return { kind: "unico_vencido", sector: worst.label, managers: [...(managers[worst.key] ?? [])] };
+  const others = withProblem.slice(1);
+  return {
+    kind: "maior_problema",
+    sector: worst.label,
+    overdue: worst.overdue,
+    unassigned: worst.unassigned,
+    oldestUnassignedDays: worst.oldestUnassignedS === null ? null : Math.floor(worst.oldestUnassignedS / DAY_S),
+    managers: [...(managers[worst.key] ?? [])],
+    others: others.slice(0, MAX_OTHERS).map((row) => row.label),
+    moreOthers: Math.max(0, others.length - MAX_OTHERS),
+  };
+}
+
+// Variação sobre o período anterior. null = sem comparação (nunca inventar um zero).
+export function variation(now: number, before: number | null): number | null {
+  return before === null ? null : now - before;
+}
+
+export type BalancePoint = { label: string; open: number };
+
+// Chamados em aberto ao longo do período, reconstruído das datas de abertura e encerramento: em cada instante, os que
+// já tinham sido abertos e ainda não tinham sido encerrados. O último ponto é "agora" (= o número em aberto de hoje).
+// Pontos: dia a dia em 7 dias, de 2 em 2 dias em 30, por semana em 90.
+export function openBalanceSeries(tickets: readonly ReportTicket[], options: { now: Date; days: number; timezone: string }): BalancePoint[] {
+  const { now, days, timezone } = options;
+  const stepDays = days <= 7 ? 1 : days <= 30 ? 2 : 7;
+  const points = Math.floor(days / stepDays) + 1;
+  const items = tickets.map((ticket) => ({ created: new Date(ticket.created_at).getTime(), closed: isOpenTicket(ticket) ? Number.POSITIVE_INFINITY : finishedAt(ticket).getTime() })).filter((item) => !Number.isNaN(item.created));
+  const series: BalancePoint[] = [];
+  for (let index = 0; index < points; index += 1) {
+    const at = now.getTime() - (points - 1 - index) * stepDays * DAY_MS;
+    const date = localDate(timezone, at);
+    series.push({ label: `${date.slice(8, 10)}/${date.slice(5, 7)}`, open: items.filter((item) => item.created <= at && item.closed > at).length });
+  }
+  return series;
 }
 
 // "1 setor" / "2 setores", "1 subsetor" / "2 subsetores": o plural de -or é -ores (nunca "setors").
 export function countNoun(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-// A frase que resume a tela: onde está concentrado o que pede ação. `attention` vem de `attentionRows`.
-export function verdictText(total: Pick<SectorReportRow, "overdue" | "unassigned">, attention: readonly Pick<SectorReportRow, "label" | "overdue">[], kind: "setor" | "subsetor"): string {
-  if (total.overdue === 0 && total.unassigned === 0) return "Nenhum prazo vencido nem chamado sem responsável.";
-  if (total.overdue === 0) return `${countNoun(total.unassigned, "chamado está", "chamados estão")} sem responsável, sem nenhum prazo vencido.`;
-  if (total.overdue === 1 && attention.length >= 1) return `O único prazo vencido está em ${attention[0].label}.`;
-  const sum = attention.reduce((acc, row) => acc + row.overdue, 0);
-  if (attention.length === 1) return sum === total.overdue ? `Os ${total.overdue} prazos vencidos estão em ${attention[0].label}.` : `${attention[0].label} concentra ${sum} dos ${total.overdue} prazos vencidos.`;
-  const many = kind === "setor" ? "setores" : "subsetores";
-  return `${attention.length} ${many} concentram ${sum} dos ${total.overdue} prazos vencidos.`;
 }
 
 export type PauseReasonCount = { reason: string; count: number };

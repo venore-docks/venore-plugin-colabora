@@ -2,25 +2,25 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getDirectorReport } from "../../index";
-import { durationLabel, hoursWithDays } from "../../shared/format";
+import { durationLabel, elapsedLabel, hoursWithDays } from "../../shared/format";
 import { hrefWith } from "../../shared/manager-stats";
 import { PERIODS, parseBasis, parsePeriod } from "../../shared/manager-insights";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
-import { parseArea } from "../../shared/sector-tree";
-import { attentionRows, countNoun, verdictText, type SectorReportRow } from "../../shared/sector-report";
+import { SITUATION_LABELS, countNoun, headlineOf, rankByAttention, situationOf, variation, type Headline, type SectorReportRow, type Situation } from "../../shared/sector-report";
 import type { DirectorReportData } from "../../features/get-director-report/types";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
 import { LinkPending } from "../public/link-pending";
 import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
 import type { ViewQuery } from "./query";
+import { BalanceChart } from "./dashboards/manager/charts/balance-chart";
 import { FlowChart } from "./dashboards/manager/charts/flow-chart";
 import { StageChart } from "./dashboards/manager/charts/stage-chart";
 
 // Abaixo disso (entraram + finalizados no período), o gráfico é ruído: vai uma frase no lugar (mesma regra do Início do gestor).
 const MIN_FLOW_FOR_CHART = 5;
 
-type LinkFn = (params: { area?: string | null; periodo?: number; tempo?: string }) => string;
+type LinkFn = (params: { periodo?: number; tempo?: string }) => string;
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
@@ -38,118 +38,240 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
-// Um bloco: título com a pergunta, uma linha de explicação e o conteúdo. Um nível de caixa só.
-function Panel({ title, description, footer, children }: { title: string; description: string; footer?: React.ReactNode; children: React.ReactNode }) {
+// "Agora" = como está neste instante; "No período" = o que aconteceu nos últimos N dias. Toda faixa diz qual é.
+function Scope({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs font-normal text-muted-foreground">{children}</span>;
+}
+
+// Variação sobre o período anterior. null = sem comparação (nunca um zero inventado). Pior = seta para cima.
+function Change({ value, days, unit = "" }: { value: number | null; days: number; unit?: string }) {
+  if (value === null) return <span className="text-muted-foreground">sem comparação</span>;
+  if (value === 0) return <span className="text-muted-foreground">igual a {days} dias antes</span>;
   return (
-    <section className="flex h-full min-w-0 flex-col gap-3 rounded-lg border bg-card p-4" aria-label={title}>
-      <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      {children}
-      {footer && <div className="mt-auto border-t pt-2.5 text-xs text-muted-foreground">{footer}</div>}
-    </section>
+    <span className="text-muted-foreground">
+      <strong className="font-semibold text-foreground">
+        {value > 0 ? "▲ +" : "▼ −"}
+        {Math.abs(value)}
+        {unit}
+      </strong>{" "}
+      {value > 0 ? "piorou" : "melhorou"} vs. {days} dias antes
+    </span>
   );
 }
 
-// "Entraram × finalizados" etc.: uma faixa, números separados por divisórias. Cor só no prazo vencido.
-function Kpi({ label, value, hint, alert, wide }: { label: string; value: string | number; hint: string; alert?: boolean; wide?: boolean }) {
+function Kpi({ label, value, alert, children }: { label: string; value: number; alert?: boolean; children: React.ReactNode }) {
   return (
-    <div className={cn("min-w-0 space-y-0.5 bg-card px-4 py-3", wide && "col-span-2 md:col-span-1")}>
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("text-2xl font-semibold tracking-tight tabular-nums", alert ? "text-destructive" : "text-foreground")}>{value}</dd>
+    <div className="min-w-0 bg-card px-4 py-3">
+      <dt className="text-xs text-muted-foreground">
+        {label} <Scope>· agora</Scope>
+      </dt>
+      <dd className={cn("text-3xl font-semibold tracking-tight tabular-nums", alert ? "text-destructive" : "text-foreground")}>{value}</dd>
+      <dd className="text-xs">
+        {alert && <strong className="font-semibold text-destructive">fora do prazo · </strong>}
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function Lead({ headline, days }: { headline: Headline; days: number }) {
+  const mgr = (names: string[]) => (names.length > 0 ? `Gestor: ${names.join(" e ")}.` : "Sem gestor definido para esse setor.");
+  if (headline.kind === "em_dia") {
+    return (
+      <>
+        <p className="text-xl font-semibold tracking-tight text-foreground">Tudo em dia. Nenhum prazo vencido e nenhum chamado sem responsável.</p>
+        <p className="text-muted-foreground">{headline.open} chamados em aberto, todos com responsável e dentro do prazo.</p>
+      </>
+    );
+  }
+  if (headline.kind === "unico_vencido") {
+    return (
+      <>
+        <p className="text-xl font-semibold tracking-tight text-foreground">
+          O único prazo vencido está em <span className="text-destructive">{headline.sector}</span>.
+        </p>
+        <p className="text-muted-foreground">{mgr(headline.managers)} O resto da instituição está em dia.</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="text-xl leading-snug font-semibold tracking-tight text-foreground">
+        O maior problema está em {headline.sector}:{" "}
+        {headline.overdue > 0 && <span className="text-destructive">{countNoun(headline.overdue, "prazo vencido", "prazos vencidos")}</span>}
+        {headline.overdue > 0 && headline.unassigned > 0 && " e "}
+        {headline.unassigned > 0 && <span>{countNoun(headline.unassigned, "chamado sem responsável", "chamados sem responsável")}</span>}
+        {headline.oldestUnassignedDays !== null && headline.unassigned > 0 && <span className="font-normal text-muted-foreground"> (o mais antigo há {headline.oldestUnassignedDays === 0 ? "menos de 1 dia" : countNoun(headline.oldestUnassignedDays, "dia", "dias")})</span>}.
+      </p>
+      <p className="text-muted-foreground">
+        {mgr(headline.managers)}
+        {headline.others.length > 0 && ` Também pedem atenção: ${headline.others.join(", ")}${headline.moreOthers > 0 ? ` e mais ${headline.moreOthers}` : ""}.`}
+      </p>
+      <span className="sr-only">Comparado com {days} dias antes nos números abaixo.</span>
+    </>
+  );
+}
+
+// Situação sempre com TEXTO além da cor: vermelho só no crítico (e no que está fora do prazo); atenção em tom de aviso.
+function SituationBadge({ situation }: { situation: Situation }) {
+  const tone = situation === "critico" ? "text-destructive" : situation === "atencao" ? "text-warning" : "text-success";
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", tone)}>
+      <span className="size-2 rounded-full bg-current" aria-hidden="true" />
+      {SITUATION_LABELS[situation]}
+    </span>
+  );
+}
+
+function Cell({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <span className="block text-xs text-muted-foreground md:hidden">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const ROW_GRID = "grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1.3fr)_6.5rem_4.5rem_4.5rem_7.5rem_8rem_minmax(0,1fr)_5.5rem] md:items-center";
+
+function Num({ value, alert }: { value: number; alert?: boolean }) {
+  return <span className={cn("text-sm font-medium tabular-nums md:block md:text-end", alert ? "text-destructive" : value === 0 ? "font-normal text-muted-foreground" : "text-foreground")}>{value}</span>;
+}
+
+function openChange(row: SectorReportRow, days: number): string {
+  const delta = variation(row.open, row.previousOpen);
+  if (delta === null || delta === 0) return delta === 0 ? "em aberto igual" : "sem comparação";
+  return `${delta > 0 ? "▲ +" : "▼ −"}${Math.abs(delta)} em aberto vs. ${days} d`;
+}
+
+function RowBody({ row, data, managers, children }: { row: SectorReportRow; data: DirectorReportData; managers: string[]; children?: React.ReactNode }) {
+  const situation = situationOf(row, data.thresholds);
+  return (
+    <div className={cn(ROW_GRID, "px-4 py-3")}>
+      <div className="col-span-2 min-w-0 md:col-span-1">
+        <p className="text-sm font-semibold text-foreground">{row.label}</p>
+        <p className="text-xs text-muted-foreground">{row.open} em aberto</p>
+      </div>
+      <Cell label="Situação">
+        <SituationBadge situation={situation} />
+      </Cell>
+      <Cell label="Sem resp.">
+        <Num value={row.unassigned} />
+      </Cell>
+      <Cell label="Vencidos">
+        <Num value={row.overdue} alert={row.overdue > 0} />
+      </Cell>
+      <Cell label="Mais antigo sem resp.">
+        <span className="text-sm tabular-nums text-foreground md:block md:text-end">{row.unassigned > 0 && row.oldestUnassignedS !== null ? elapsedLabel(row.oldestUnassignedS * 1000) : "—"}</span>
+      </Cell>
+      <Cell label="Tendência">
+        <span className="text-xs text-foreground">{openChange(row, data.days)}</span>
+      </Cell>
+      <Cell label="Gestor">
+        {managers.length === 0 ? (
+          <span className="text-sm text-muted-foreground italic">Sem gestor definido</span>
+        ) : (
+          <span className="text-sm text-foreground" title={managers.join(", ")}>
+            {managers[0]}
+            {managers.length > 1 && <span className="text-muted-foreground"> +{managers.length - 1}</span>}
+          </span>
+        )}
+      </Cell>
+      {children}
+    </div>
+  );
+}
+
+// Um setor com problema. Detalhar abre os subsetores aqui mesmo (sem trocar de página): fechar é o mesmo botão.
+function SectorItem({ row, data }: { row: SectorReportRow; data: DirectorReportData }) {
+  const kids = rankByAttention(data.children[row.key] ?? [], data.thresholds).filter((kid) => kid.open > 0 || kid.unassigned > 0 || kid.overdue > 0);
+  const managers = data.managers[row.key] ?? [];
+  const toggle = (
+    <span className="col-span-2 inline-flex h-8 items-center justify-center rounded-md border bg-card px-3 text-sm font-medium text-foreground group-hover:bg-muted md:col-span-1">
+      <span className="[details[open]_&]:hidden">Detalhar</span>
+      <span className="hidden [details[open]_&]:inline">Fechar</span>
+    </span>
+  );
+  return (
+    <li>
+      <details className="group">
+        <summary className="cursor-pointer list-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <RowBody row={row} data={data} managers={managers}>
+            {toggle}
+          </RowBody>
+        </summary>
+        <div className="space-y-1 border-t border-dashed bg-muted/40 px-4 py-3">
+          {kids.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {row.label} não tem subsetores. Aqui: {countNoun(row.unassigned, "chamado sem responsável", "chamados sem responsável")} e {countNoun(row.overdue, "prazo vencido", "prazos vencidos")}. A decisão pendente é do gestor ({managers[0] ?? "sem gestor definido"}).
+            </p>
+          ) : (
+            <>
+              <h3 className="text-xs font-semibold text-foreground">Subsetores de {row.label}</h3>
+              <ul className="divide-y">
+                {kids.map((kid) => (
+                  <li key={kid.key} className="-mx-4">
+                    <RowBody row={kid} data={data} managers={data.managers[kid.key] ?? managers} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+// Bloco recolhido (nativo, acessível): título + o que tem dentro.
+function Fold({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-lg border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+        <span>
+          {title} {hint && <span className="font-normal text-muted-foreground">· {hint}</span>}
+        </span>
+        <span className="text-sm font-medium text-primary">
+          <span className="[details[open]_&]:hidden">Mostrar</span>
+          <span className="hidden [details[open]_&]:inline">Recolher</span>
+        </span>
+      </summary>
+      <div className="space-y-6 border-t p-4">{children}</div>
+    </details>
+  );
+}
+
+function Mini({ label, scope, value, hint }: { label: string; scope: string; value: string; hint: React.ReactNode }) {
+  return (
+    <div className="min-w-0 bg-card px-3 py-3">
+      <dt className="text-xs text-muted-foreground">
+        {label} <Scope>· {scope}</Scope>
+      </dt>
+      <dd className="text-xl font-semibold tabular-nums text-foreground">{value}</dd>
       <dd className="text-xs text-muted-foreground">{hint}</dd>
     </div>
   );
 }
 
-function trendText(row: Pick<SectorReportRow, "leadTimeS" | "previousLeadTimeS">, daySeconds: number, days: number): string | null {
-  if (row.leadTimeS === null || row.previousLeadTimeS === null) return null;
-  const delta = row.leadTimeS - row.previousLeadTimeS;
-  if (Math.abs(delta) < 60) return `igual aos ${days} dias antes`;
-  return `${delta < 0 ? "−" : "+"}${durationLabel(Math.abs(delta), daySeconds)} vs. ${days} dias antes`;
-}
-
-
-function StateBar({ row }: { row: SectorReportRow }) {
-  const total = row.inDecision + row.inService + row.withRequester;
-  if (total === 0) return <div className="h-2.5 rounded-full bg-muted" aria-hidden="true" />;
-  const part = (value: number) => ({ width: `${(value / total) * 100}%` });
-  return (
-    <div
-      className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted"
-      role="img"
-      aria-label={`${row.inDecision} aguardando decisão, ${row.inService} com a equipe, ${row.withRequester} com o solicitante`}
-    >
-      <span className="bg-foreground/60" style={part(row.inDecision)} />
-      <span className="bg-foreground/35" style={part(row.inService)} />
-      <span className="bg-foreground/15" style={part(row.withRequester)} />
-    </div>
-  );
-}
-
-function Num({ label, value, alert, signed }: { label: string; value: number; alert?: boolean; signed?: boolean }) {
-  const text = signed && value > 0 ? `+${value}` : String(value);
-  return (
-    <div className="md:text-end">
-      <span className="block text-xs text-muted-foreground md:hidden">{label}</span>
-      <span className={cn("text-sm font-medium tabular-nums", alert ? "text-destructive" : value === 0 ? "font-normal text-muted-foreground" : "text-foreground")}>{text}</span>
-    </div>
-  );
-}
-
-const ROW_GRID = "md:grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_3.5rem_3.5rem_3.5rem_4rem_7rem] md:items-center md:gap-x-4";
-
-function SectorRow({ row, data, link }: { row: SectorReportRow; data: DirectorReportData; link: LinkFn }) {
-  const opens = !data.area && row.groupIds.length > 1;
-  const trend = trendText(row, data.daySeconds, data.days);
-  return (
-    <li className={cn("space-y-3 px-4 py-3", ROW_GRID)}>
-      <div className="min-w-0">
-        {opens ? (
-          <Link href={link({ area: row.key })} className="inline-flex items-center gap-2 text-sm font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            {row.label}
-            <span className="text-xs font-normal text-muted-foreground">subsetores</span>
-            <LinkPending />
-          </Link>
-        ) : (
-          <p className="text-sm font-medium text-foreground">{row.label}</p>
-        )}
-      </div>
-      <StateBar row={row} />
-      <div className="grid grid-cols-4 gap-3 md:contents">
-        <Num label="Em aberto" value={row.open} />
-        <Num label="Vencidos" value={row.overdue} alert={row.overdue > 0} />
-        <Num label="Sem resp." value={row.unassigned} />
-        <Num label="Entrou − saiu" value={row.entered - row.finished} signed />
-      </div>
-      <div className="md:text-end">
-        <span className="block text-xs text-muted-foreground md:hidden">Tempo até finalizar</span>
-        <span className="text-sm tabular-nums text-foreground">{row.leadTimeS === null ? "—" : durationLabel(row.leadTimeS, data.daySeconds)}</span>
-        {trend && <span className="block text-xs text-muted-foreground">{trend}</span>}
-      </div>
-    </li>
-  );
-}
-
 function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
-  const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds } = data;
+  const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds, thresholds } = data;
   const unit = basis === "uteis" ? "úteis" : "corridos";
-  const attention = attentionRows(rows);
-  const balance = flow.entered - flow.finished;
+  const ranked = rankByAttention(rows, thresholds);
+  const withProblem = ranked.filter((row) => situationOf(row, thresholds) !== "em_dia");
+  const calm = ranked.filter((row) => situationOf(row, thresholds) === "em_dia");
+  const headline = headlineOf(ranked, total, data.managers, thresholds);
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
-  const trend = trendText(total, daySeconds, days);
   const stageData = (stages ?? []).map((bar) => ({ label: bar.label, hours: Math.round((bar.averageS / 3600) * 10) / 10, tickets: bar.tickets, turn: bar.turn, bottleneck: bar.bottleneck }));
   const bottleneck = (stages ?? []).find((bar) => bar.bottleneck);
-  // A legenda diz QUAIS etapas são do solicitante, por nome: cor e tom mudam com o tema e enganam.
   const requesterStages = (stages ?? []).filter((bar) => bar.turn === "solicitante").map((bar) => bar.label);
   const pausedTotal = pauseReasons.reduce((acc, entry) => acc + entry.count, 0);
   const topReason = pauseReasons[0];
+  const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <nav aria-label="Período" className="flex flex-wrap gap-2">
+        <nav aria-label="Período das comparações" className="flex flex-wrap gap-2">
           {PERIODS.map((option) => (
             <Chip key={option} href={link({ periodo: option })} active={option === days}>
               {option} dias
@@ -166,106 +288,26 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         </nav>
       </div>
 
-      <section aria-labelledby="report-attention" className="rounded-lg border bg-card">
-        <div className="space-y-1 p-4">
-          <h2 id="report-attention" className="text-xs font-normal text-muted-foreground">
-            {data.area ? `${data.area.label}: resumo` : "Precisa da sua atenção"}
-          </h2>
-          <p className="text-base font-semibold text-foreground">{verdictText(total, attention, data.area ? "subsetor" : "setor")}</p>
-        </div>
-        {attention.length > 0 && (
-          <ul className="divide-y border-t">
-            {attention.map((row, index) => {
-              const opens = !data.area && row.groupIds.length > 1;
-              return (
-                <li key={row.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-                  <p className="min-w-0 text-sm text-foreground">
-                    <span className="font-medium">{row.label}</span>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {countNoun(row.overdue, "vencido", "vencidos")}
-                      {row.unassigned > 0 ? `, ${row.unassigned} sem responsável` : ""} · {row.open} em aberto
-                    </span>
-                  </p>
-                  {/* Uma ação principal por bloco: só o primeiro da lista é cheio. */}
-                  {opens && (
-                    <Link
-                      href={link({ area: row.key })}
-                      className={cn(
-                        "inline-flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        index === 0 ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-card text-foreground hover:bg-muted",
-                      )}
-                    >
-                      Ver subsetores
-                      <LinkPending />
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      <section aria-labelledby="lead-title" className="space-y-1.5 rounded-lg border bg-card p-5">
+        <h2 id="lead-title" className="text-xs font-medium text-muted-foreground">
+          Agora · o que pede a sua atenção
+        </h2>
+        <Lead headline={headline} days={days} />
       </section>
 
-      <section aria-label="Números do período" className="overflow-hidden rounded-lg border bg-card">
-        <dl className="grid grid-cols-2 gap-px bg-border md:grid-cols-5">
-          <Kpi label="Em aberto" value={total.open} hint={countNoun(total.inDecision, "espera decisão", "esperam decisão")} />
-          <Kpi label="Prazo vencido" value={total.overdue} alert={total.overdue > 0} hint={countNoun(total.dueSoon, "vence em breve", "vencem em breve")} />
-          <Kpi label="Sem responsável" value={total.unassigned} hint={total.unassigned > 0 ? "parados na fila" : "tudo atribuído"} />
-          <Kpi label="Entraram × finalizados" value={`${total.entered} × ${total.finished}`} hint={`últimos ${days} dias`} />
-          <Kpi label="Tempo até finalizar" value={total.leadTimeS === null ? "—" : durationLabel(total.leadTimeS, daySeconds)} hint={trend ?? `mediana, horas ${unit}`} wide />
+      <section aria-label="Indicadores de agora" className="overflow-hidden rounded-lg border">
+        <dl className="grid gap-px bg-border sm:grid-cols-3">
+          <Kpi label="Sem responsável" value={total.unassigned}>
+            <Change value={null} days={days} />
+          </Kpi>
+          <Kpi label="Prazo vencido" value={total.overdue} alert={total.overdue > 0}>
+            <Change value={null} days={days} />
+          </Kpi>
+          <Kpi label="Em aberto" value={total.open}>
+            <Change value={variation(total.open, total.previousOpen)} days={days} />
+          </Kpi>
         </dl>
       </section>
-
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <Panel
-          title="A fila cresce ou encolhe?"
-          description={`Chamados que entraram e que foram finalizados, por ${flow.granularity}`}
-          footer={
-            balance === 0
-              ? "Entrou e saiu o mesmo tanto."
-              : balance > 0
-                ? `${countNoun(balance, "chamado entrou", "chamados entraram")} a mais do que saíram: a fila está crescendo.`
-                : `${countNoun(-balance, "chamado saiu", "chamados saíram")} a mais do que entraram: a fila está encolhendo.`
-          }
-        >
-          {flowChart ? (
-            <FlowChart data={flow.buckets.map((bucket) => ({ label: bucket.label, entered: bucket.entered, finished: bucket.finished }))} granularity={flow.granularity} />
-          ) : (
-            <p className="text-sm text-muted-foreground">Pouco volume para mostrar tendência: o gráfico aparece a partir de {MIN_FLOW_FOR_CHART} chamados no período.</p>
-          )}
-        </Panel>
-
-        <Panel
-          title="Onde o fluxo demora?"
-          description={`Tempo médio em cada etapa, horas ${unit}`}
-          footer={
-            stages === null ? undefined : (
-              <div className="space-y-1">
-                {bottleneck && (
-                  <p>
-                    Gargalo da equipe: <strong className="font-medium text-foreground">{bottleneck.label}</strong>, {hoursWithDays(bottleneck.averageS, daySeconds, basis)} em média.
-                  </p>
-                )}
-                {requesterStages.length > 0 && <p>A vez do solicitante (não é demora da equipe): {requesterStages.join(", ")}.</p>}
-                {topReason && pausedTotal > 0 && (
-                  <p>
-                    Em pausa agora: {pausedTotal}. Motivo mais comum: <strong className="font-medium text-foreground">{topReason.label}</strong> ({topReason.count}).
-                  </p>
-                )}
-              </div>
-            )
-          }
-        >
-          {stages === null ? (
-            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Os registros de tempo estão indisponíveis agora. Os outros blocos seguem atualizados.</p>
-          ) : stageData.length === 0 ? (
-            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Nenhum tempo registrado no período ainda. Os registros completam sozinhos conforme o Colabora é usado.</p>
-          ) : (
-            <StageChart data={stageData} unit={unit} />
-          )}
-        </Panel>
-      </div>
 
       {data.truncatedSectors.length > 0 && (
         <p className="text-sm text-muted-foreground" role="note">
@@ -276,45 +318,161 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
       {rows.length === 0 ? (
         <EmptyState icon={<BarChart3 className="size-6" />} title="Nenhum setor para mostrar" description="O papel Diretor Geral precisa de acesso de leitura aos setores no Zammad." />
       ) : (
-        <section aria-labelledby="report-rows" className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="report-rows" className="text-sm font-semibold text-foreground">
-              {data.area ? "Subsetores" : "Por setor"} <span className="font-normal text-muted-foreground">(mais atenção primeiro)</span>
+        <section aria-labelledby="sectors-title" className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 id="sectors-title" className="text-sm font-semibold text-foreground">
+              Setores que pedem atenção
             </h2>
-            <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" aria-hidden="true">
-              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-foreground/60" />Decisão</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-foreground/35" />Equipe</span>
-              <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-foreground/15" />Solicitante</span>
-            </p>
+            <Scope>Agora · do mais crítico ao menos</Scope>
           </div>
           <div className={LIST_CLASS}>
-            <div className={cn("hidden border-b px-4 py-2 text-xs text-muted-foreground", ROW_GRID)} aria-hidden="true">
-              <span>{data.area ? "Subsetor" : "Setor"}</span>
-              <span>Onde estão os abertos</span>
-              <span className="text-end">Abertos</span>
-              <span className="text-end">Vencidos</span>
-              <span className="text-end">Sem resp.</span>
-              <span className="text-end">Entrou − saiu</span>
-              <span className="text-end">Até finalizar</span>
-            </div>
-            <ul className="divide-y">
-              {rows.map((row) => (
-                <SectorRow key={row.key} row={row} data={data} link={link} />
-              ))}
-            </ul>
+            {withProblem.length > 0 ? (
+              <>
+                <div className={cn(ROW_GRID, "hidden border-b px-4 py-2 text-xs text-muted-foreground md:grid")} aria-hidden="true">
+                  <span>Setor</span>
+                  <span>Situação</span>
+                  <span className="text-end">Sem resp.</span>
+                  <span className="text-end">Vencidos</span>
+                  <span className="text-end">Mais antigo sem resp.</span>
+                  <span>Tendência</span>
+                  <span>Gestor</span>
+                  <span />
+                </div>
+                <ul className="divide-y">
+                  {withProblem.map((row) => (
+                    <SectorItem key={row.key} row={row} data={data} />
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum setor com problema agora.</p>
+            )}
+            <p className="border-t px-4 py-3 text-sm text-foreground">
+              <strong className="font-semibold">Em dia:</strong>{" "}
+              <span className="text-muted-foreground">{calm.length > 0 ? calm.map((row) => `${row.label}${row.open > 0 ? ` (${row.open} em aberto)` : " (sem chamados)"}`).join(" · ") : "nenhum setor."}</span>
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Tempo até finalizar: mediana da abertura a Finalizado, em horas {unit}. Chamados de teste e resolvidos na abertura não entram.
-          </p>
         </section>
       )}
+
+      <Fold title="Ver detalhes" hint="fila, fluxo e etapas">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              Saldo em aberto ao longo do tempo <Scope>· no período</Scope>
+            </h3>
+            <BalanceChart data={data.balance} />
+            <p className="text-xs text-muted-foreground">
+              {(() => {
+                const first = data.balance[0]?.open ?? 0;
+                return first > total.open ? `Em aberto caiu de ${first} para ${total.open}: saiu mais do que entrou.` : first < total.open ? `Em aberto subiu de ${first} para ${total.open}: entrou mais do que saiu.` : "Em aberto igual ao começo do período.";
+              })()}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              Entraram × finalizados <Scope>· no período, por {flow.granularity}</Scope>
+            </h3>
+            {flowChart ? (
+              <FlowChart data={flow.buckets.map((bucket) => ({ label: bucket.label, entered: bucket.entered, finished: bucket.finished }))} granularity={flow.granularity} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Pouco volume para mostrar tendência: o gráfico aparece a partir de {MIN_FLOW_FOR_CHART} chamados no período.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-foreground">
+            Onde o fluxo demora <Scope>· no período, horas {unit}</Scope>
+          </h3>
+          {stages === null ? (
+            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Os registros de tempo estão indisponíveis agora. Os outros blocos seguem atualizados.</p>
+          ) : stageData.length === 0 ? (
+            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Nenhum tempo registrado no período ainda. Os registros completam sozinhos conforme o Colabora é usado.</p>
+          ) : (
+            <StageChart data={stageData} unit={unit} />
+          )}
+          {stages !== null && (
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {bottleneck && (
+                <p>
+                  Etapa mais lenta da equipe: <strong className="font-medium text-foreground">{bottleneck.label}</strong>, {hoursWithDays(bottleneck.averageS, daySeconds, basis)} em média.
+                </p>
+              )}
+              {requesterStages.length > 0 && <p>A vez do solicitante (não é demora da equipe): {requesterStages.join(", ")}.</p>}
+              {topReason && pausedTotal > 0 && (
+                <p>
+                  Em pausa agora: {pausedTotal}. Motivo mais comum: <strong className="font-medium text-foreground">{topReason.label}</strong> ({topReason.count}).
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-foreground">
+            De quem é a vez <Scope>· agora, nos {total.open} em aberto</Scope>
+          </h3>
+          <dl className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
+            <Mini label="Esperam decisão do gestor" scope="agora" value={String(total.inDecision)} hint="Novo, Em análise, Autorizado e Reavaliação" />
+            <Mini label="Com a equipe" scope="agora" value={String(total.inService)} hint="Atribuído, Em andamento e Em pausa" />
+            <Mini label="Esperam o solicitante" scope="agora" value={String(total.withRequester)} hint="Aguardando solicitante, Concluído e Não autorizado" />
+          </dl>
+        </div>
+      </Fold>
+
+      <Fold title="Indicadores secundários e como calculamos">
+        <dl className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
+          <Mini label="Entraram" scope="no período" value={String(total.entered)} hint={`últimos ${days} dias`} />
+          <Mini label="Finalizados" scope="no período" value={String(total.finished)} hint={`últimos ${days} dias`} />
+          <Mini
+            label="Tempo típico até finalizar"
+            scope="no período"
+            value={total.leadTimeS === null ? "—" : durationLabel(total.leadTimeS, daySeconds)}
+            hint={
+              leadDelta === null ? (
+                "sem comparação"
+              ) : leadDelta === 0 ? (
+                `igual a ${days} dias antes`
+              ) : (
+                <>
+                  {leadDelta > 0 ? "▲ +" : "▼ −"}
+                  {durationLabel(Math.abs(leadDelta), daySeconds)} vs. {days} dias antes. Sem meta definida, sem julgamento.
+                </>
+              )
+            }
+          />
+        </dl>
+        <ul className="list-disc space-y-1.5 ps-5 text-sm text-muted-foreground">
+          <li>
+            <strong className="font-medium text-foreground">Prazo vencido:</strong> chamado em atendimento cuja data de entrega já passou. Só conta chamado com responsável.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Sem responsável:</strong> chamado aberto que ninguém assumiu. A idade conta desde a abertura.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Tempo típico até finalizar:</strong> o valor do meio entre os chamados finalizados no período (a mediana), da abertura até Finalizado, em horas {unit}.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Variação:</strong> só aparece onde há histórico. Para vencidos e sem responsável ainda não há registro do período anterior: mostra “sem comparação”.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Situação:</strong> Crítico com {thresholds.critOverdue} ou mais vencidos ou chamado sem responsável há mais de {thresholds.critUnassignedDays} dias; Atenção com pelo menos 1 vencido ou 1 sem responsável; Em dia sem nenhum dos dois.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Gestor:</strong> quem é gestor do setor no Zammad. Sem ninguém, aparece “Sem gestor definido”.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Fora das contas:</strong> chamados de teste e os resolvidos na própria abertura.
+          </li>
+        </ul>
+      </Fold>
     </div>
   );
 }
 
-// Visão da direção (só o Diretor Geral): como a instituição está, em números, sem nenhum chamado individual. Primeiro o
-// que pede ação, depois os números do período, a tendência (fila, etapas) e por fim cada setor. Filtros na URL:
-// ?area=<setor principal> abre os subsetores, &periodo=7|30|90&tempo=uteis|corrido.
+// Visão da direção (só o Diretor Geral): em 10 segundos, se está tudo bem, onde não está, quem resolve e se melhorou.
+// Só números agregados: nenhum chamado individual nem solicitante. Filtros na URL: ?periodo=7|30|90&tempo=uteis|corrido.
 export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
   const entered = await enterSurface(surface.report);
@@ -334,23 +492,13 @@ export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: Su
     );
   }
 
-  const area = parseArea(query?.area);
   const days = parsePeriod(query?.periodo);
   const basis = parseBasis(query?.tempo);
-  const result = await getDirectorReport({ area, days, basis });
-  const link: LinkFn = (params) =>
-    hrefWith(surface.report, { area: params.area === null ? undefined : (params.area ?? area), periodo: params.periodo ?? days, tempo: params.tempo ?? basis });
+  const result = await getDirectorReport({ days, basis });
+  const link: LinkFn = (params) => hrefWith(surface.report, { periodo: params.periodo ?? days, tempo: params.tempo ?? basis });
 
   return (
-    <ColaboraFrame
-      surfaceKey={surfaceKey}
-      viewer={viewer}
-      active="report"
-      title={result.success && result.data.area ? result.data.area.label : "Visão da direção"}
-      subtitle="Como a instituição está: prazos, fluxo e carga de cada setor. Só números, nenhum chamado individual."
-      backHref={result.success && result.data.area ? link({ area: null }) : undefined}
-      backLabel="Todos os setores"
-    >
+    <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Como a instituição está. Só números, nenhum chamado individual.">
       {!result.success ? <BlockedNotice title="Visão da direção" message={result.error.message} /> : <Report data={result.data} link={link} />}
     </ColaboraFrame>
   );

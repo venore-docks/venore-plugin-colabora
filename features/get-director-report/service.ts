@@ -1,6 +1,7 @@
-import { isDirectorFor } from "../../shared/directory";
+import { isDirectorFor, loadDirUsers, managersOfGroup } from "../../shared/directory";
+import { readDirectorThresholds } from "../../shared/director-settings";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { buildSectorReport, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
+import { buildSectorReport, openBalanceSeries, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { PAUSE_REASON_FIELD } from "../../shared/flow";
 import { stageBars, type StageBar } from "../../shared/manager-insights";
@@ -20,13 +21,27 @@ import type { DirectorReportData, DirectorReportInput, GetDirectorReportResult }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Nomes dos gestores de cada linha (chave da linha → nomes, sem repetir e em ordem alfabética).
+async function managerNamesFor(rows: readonly { key: string; groupIds: number[] }[]): Promise<Record<string, string[]>> {
+  const users = await loadDirUsers();
+  const nameOf = new Map((users ?? []).map((user) => [user.id, user.name]));
+  const byGroup = new Map<number, number[]>();
+  for (const id of new Set(rows.flatMap((row) => row.groupIds))) byGroup.set(id, await managersOfGroup(id));
+  const result: Record<string, string[]> = {};
+  for (const row of rows) {
+    const names = new Set(row.groupIds.flatMap((id) => byGroup.get(id) ?? []).flatMap((userId) => nameOf.get(userId) ?? []));
+    result[row.key] = [...names].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }
+  return result;
+}
+
 // Relatório dos setores (v1.27.0): só o Diretor Geral. Lê os chamados de cada setor em nome dele (o Zammad devolve só o
 // que o papel dele enxerga) e entrega NÚMEROS por setor, sem nenhum chamado individual. Chamados de teste e resolvidos
 // na abertura ficam fora, como em toda estatística do plugin.
 export async function getDirectorReport(requester: Requester, input: DirectorReportInput): Promise<GetDirectorReportResult> {
   if (!(await isDirectorFor(requester))) return failure("forbidden_report", "O relatório dos setores é do Diretor Geral.");
 
-  const [schema, calendar, rules] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules()]);
+  const [schema, calendar, rules, thresholds] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules(), readDirectorThresholds()]);
   if (!schema.success) return failure("report_unavailable", "Não foi possível ler os setores agora. Tente de novo em instantes.");
   // Setores de teste (regra do setting `colabora.test-rules`) não viram linha nem entram nos totais.
   const groups = withoutTestGroups(schema.data.groups.filter((group) => group.active !== false), rules).map((group) => ({ id: group.id, name: group.name }));
@@ -65,9 +80,17 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
     console.warn("[colabora] banco dos cronometros indisponivel (relatorio do diretor)");
   }
 
+  // Gestor de cada linha: quem tem o setor como dono e é gestor no Zammad (shared/directory.ts). Falha de leitura = sem gestor.
+  const managers = await managerNamesFor([...report.areas, ...Object.values(report.children).flat()]);
+  const balance = openBalanceSeries(scoped, { now, days: input.days, timezone: calendar.timezone });
+
   return {
     success: true,
     data: {
+      children: report.children,
+      managers,
+      balance,
+      thresholds,
       days: input.days,
       basis: input.basis,
       area: node ? { key: node.area, label: node.label } : null,
