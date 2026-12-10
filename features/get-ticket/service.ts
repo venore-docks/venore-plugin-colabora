@@ -252,7 +252,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const pauseReason =
     mode === "agent" && flowStepOf(ticket.state) === "em_pausa" && pauseValue ? (pauseReasons.find((option) => option.value === String(pauseValue))?.label ?? String(pauseValue)) : null;
   // Vínculos pai/filho: só na visão da equipe (os filhos são internos; o solicitante do pai não os vê).
-  const links = mode === "agent" ? await loadLinkedTickets(requester, ticket.id) : { parent: null, children: [] };
+  const links = mode === "agent" ? await loadLinkedTickets(ticket.id) : { parent: null, children: [] };
   const linkedOwners = await getPeople(
     [links.parent, ...links.children].flatMap((linked) => (linked && !isUnassigned(linked.owner_id) ? [linked.owner_id as number] : [])),
   );

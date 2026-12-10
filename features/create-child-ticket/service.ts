@@ -91,7 +91,7 @@ export async function createChildTicket(requester: Requester, input: CreateChild
   if (!created.success) return finish(created);
   const child = { id: created.data.id, number: String(created.data.number) };
 
-  const linked = await linkChild(requester, parent.id, child);
+  const linked = await linkChild(parent.id, child);
   if (!linked.success) {
     return finish(failure("link_failed", `O chamado #${child.number} foi criado, mas não foi possível vinculá-lo ao pai: ${linked.error.message}`));
   }
