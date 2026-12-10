@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.5
+
+- Correção: a tela de Plugins mostrava a versão 1.36.3 (o `manifest.ts` não tinha sido atualizado). Sem mudança de comportamento.
+
 ## v1.36.4
 
 - Correção: "Pedir a outro setor" criava o chamado filho mas falhava ao vinculá-lo ("Not authorized") quando quem pedia não tinha leitura no setor de destino. O vínculo e a leitura de pai/filhos agora vão pela conta da integração, que precisa ter Ler e Alterar nos setores no Zammad. Assim o filho também aparece (e segura a conclusão do pai) para quem não enxerga o setor dele.
