@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WizardConfig } from "../contracts/types";
 import { FEM_SCHEMA } from "./__fixtures__/fem-schema";
-import { DEFAULT_GROUP_CONFIG, buildSectorForms } from "./form";
+import { DEFAULT_GROUP_CONFIG, buildSectorForms, showFieldLabel } from "./form";
 
 const EMPTY: WizardConfig = { intro: null, appName: null, groups: {} };
 
@@ -116,5 +116,16 @@ describe("buildSectorForms", () => {
     it("admin vê todos os setores (prévia)", () => {
       expect(ids({ isAdmin: true, groupIds: [] })).toHaveLength(13);
     });
+  });
+});
+
+describe("rótulo repetido no título da etapa", () => {
+  it("não repete a pergunta que o título já faz", () => {
+    expect(showFieldLabel("Sistema ou área afetada", "Sistema ou área afetada")).toBe(false);
+    expect(showFieldLabel("Sistema ou área afetada ", " Sistema ou área afetada")).toBe(false);
+  });
+  it("mostra o rótulo quando o título é outro (campo que entrou depois, etapa genérica)", () => {
+    expect(showFieldLabel("Sistema ou área afetada", "Qual ferramenta?")).toBe(true);
+    expect(showFieldLabel("Mais alguns detalhes", "Sistema ou área afetada")).toBe(true);
   });
 });

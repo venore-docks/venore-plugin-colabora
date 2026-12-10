@@ -10,7 +10,7 @@ import { countableRows } from "../../shared/test-tickets";
 import { flattenOptions } from "../../shared/workflow";
 import { isSelfResolvedTicket } from "../../shared/self-service";
 import { readTestRules } from "../../shared/test-rules";
-import { testTicketIds } from "../../shared/test-tickets";
+import { testTicketIds, withoutTestGroups } from "../../shared/test-tickets";
 import { searchTestTicketIds, searchTicketsByGroup } from "../../shared/ticket-search";
 import { formatGroupName } from "../../shared/format";
 import { failure } from "../../shared/results";
@@ -28,7 +28,8 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
 
   const [schema, calendar, rules] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules()]);
   if (!schema.success) return failure("report_unavailable", "Não foi possível ler os setores agora. Tente de novo em instantes.");
-  const groups = schema.data.groups.filter((group) => group.active !== false).map((group) => ({ id: group.id, name: group.name }));
+  // Setores de teste (regra do setting `colabora.test-rules`) não viram linha nem entram nos totais.
+  const groups = withoutTestGroups(schema.data.groups.filter((group) => group.active !== false), rules).map((group) => ({ id: group.id, name: group.name }));
 
   const [found, tagged] = await Promise.all([
     Promise.all(groups.map((group) => searchTicketsByGroup(requester, group.id))),

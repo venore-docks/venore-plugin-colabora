@@ -38,7 +38,7 @@ import {
   type Answers,
 } from "../../shared/answers";
 import { matchesSearch } from "../../shared/customer-stats";
-import { resolveForm } from "../../shared/form";
+import { resolveForm, showFieldLabel } from "../../shared/form";
 import { bodyGuidanceFor, type BodyGuidance } from "../../shared/hints";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 import { fieldsUntilTip, resolvedTip } from "../../shared/self-service";
@@ -293,7 +293,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
                 key={field.name}
                 field={field}
                 optionalTag={!current.step.optional}
-                showLabel={current.step.fields.length > 1 || current.step.title !== field.label}
+                showLabel={showFieldLabel(current.step.title, field.label)}
                 value={answers[field.name]}
                 error={errors[field.name]}
                 onChange={(value) => setAnswer(field.name, value)}

@@ -103,6 +103,12 @@ export function testTicketIds(tickets: readonly TestCandidate[], rules: TestRule
   return new Set(tickets.filter((ticket) => isTestTicket(ticket, rules, taggedIds)).map((ticket) => ticket.id));
 }
 
+// Setores de teste não aparecem como linha em tela nenhuma de estatística (ex.: "Teste de chamados"), a não ser que
+// "incluir chamados de teste" esteja ligado. É a regra `groupIds` do setting: o que o admin marcou lá.
+export function withoutTestGroups<Group extends { id: number }>(groups: readonly Group[], rules: TestRules): Group[] {
+  return rules.includeInStats ? [...groups] : groups.filter((group) => !rules.groupIds.includes(group.id));
+}
+
 // Intervalos do banco que entram nas contas: só de chamados que a pessoa ENXERGA agora no Zammad (a leitura da equipe)
 // e que não são de teste. O banco guarda o setor que valia quando o intervalo foi gravado; um chamado que saiu do alcance
 // da pessoa (ex.: movido para um setor de teste sem vínculo com ela) deixa de ser atualizado e o intervalo aberto

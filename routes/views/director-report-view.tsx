@@ -2,12 +2,12 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getDirectorReport } from "../../index";
-import { durationLabel } from "../../shared/format";
+import { durationLabel, hoursWithDays } from "../../shared/format";
 import { hrefWith } from "../../shared/manager-stats";
 import { PERIODS, parseBasis, parsePeriod } from "../../shared/manager-insights";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { parseArea } from "../../shared/sector-tree";
-import { attentionRows, type SectorReportRow } from "../../shared/sector-report";
+import { attentionRows, countNoun, verdictText, type SectorReportRow } from "../../shared/sector-report";
 import type { DirectorReportData } from "../../features/get-director-report/types";
 import { BlockedNotice, LIST_CLASS } from "../public/shared";
 import { LinkPending } from "../public/link-pending";
@@ -70,18 +70,6 @@ function trendText(row: Pick<SectorReportRow, "leadTimeS" | "previousLeadTimeS">
   return `${delta < 0 ? "−" : "+"}${durationLabel(Math.abs(delta), daySeconds)} vs. ${days} dias antes`;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-// A frase que resume: onde está concentrado o que pede ação.
-function verdictOf(total: SectorReportRow, attention: SectorReportRow[], sectorWord: string): string {
-  if (total.overdue === 0 && total.unassigned === 0) return "Nenhum prazo vencido nem chamado sem responsável.";
-  if (total.overdue === 0) return `${plural(total.unassigned, "chamado está", "chamados estão")} sem responsável, sem nenhum prazo vencido.`;
-  const sum = attention.reduce((acc, row) => acc + row.overdue, 0);
-  const where = attention.length === 1 ? `${attention[0].label} concentra` : `${attention.length} ${sectorWord}s concentram`;
-  return `${where} ${sum} dos ${plural(total.overdue, "prazo vencido", "prazos vencidos")}.`;
-}
 
 function StateBar({ row }: { row: SectorReportRow }) {
   const total = row.inDecision + row.inService + row.withRequester;
@@ -147,13 +135,14 @@ function SectorRow({ row, data, link }: { row: SectorReportRow; data: DirectorRe
 function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
   const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds } = data;
   const unit = basis === "uteis" ? "úteis" : "corridos";
-  const sectorWord = data.area ? "subsetor" : "setor";
   const attention = attentionRows(rows);
   const balance = flow.entered - flow.finished;
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
   const trend = trendText(total, daySeconds, days);
   const stageData = (stages ?? []).map((bar) => ({ label: bar.label, hours: Math.round((bar.averageS / 3600) * 10) / 10, tickets: bar.tickets, turn: bar.turn, bottleneck: bar.bottleneck }));
   const bottleneck = (stages ?? []).find((bar) => bar.bottleneck);
+  // A legenda diz QUAIS etapas são do solicitante, por nome: cor e tom mudam com o tema e enganam.
+  const requesterStages = (stages ?? []).filter((bar) => bar.turn === "solicitante").map((bar) => bar.label);
   const pausedTotal = pauseReasons.reduce((acc, entry) => acc + entry.count, 0);
   const topReason = pauseReasons[0];
 
@@ -182,7 +171,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
           <h2 id="report-attention" className="text-xs font-normal text-muted-foreground">
             {data.area ? `${data.area.label}: resumo` : "Precisa da sua atenção"}
           </h2>
-          <p className="text-base font-semibold text-foreground">{verdictOf(total, attention, sectorWord)}</p>
+          <p className="text-base font-semibold text-foreground">{verdictText(total, attention, data.area ? "subsetor" : "setor")}</p>
         </div>
         {attention.length > 0 && (
           <ul className="divide-y border-t">
@@ -194,7 +183,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
                     <span className="font-medium">{row.label}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      · {plural(row.overdue, "vencido", "vencidos")}
+                      · {countNoun(row.overdue, "vencido", "vencidos")}
                       {row.unassigned > 0 ? `, ${row.unassigned} sem responsável` : ""} · {row.open} em aberto
                     </span>
                   </p>
@@ -220,8 +209,8 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
 
       <section aria-label="Números do período" className="overflow-hidden rounded-lg border bg-card">
         <dl className="grid grid-cols-2 gap-px bg-border md:grid-cols-5">
-          <Kpi label="Em aberto" value={total.open} hint={`${total.inDecision} esperam decisão`} />
-          <Kpi label="Prazo vencido" value={total.overdue} alert={total.overdue > 0} hint={`${total.dueSoon} vencem em breve`} />
+          <Kpi label="Em aberto" value={total.open} hint={countNoun(total.inDecision, "espera decisão", "esperam decisão")} />
+          <Kpi label="Prazo vencido" value={total.overdue} alert={total.overdue > 0} hint={countNoun(total.dueSoon, "vence em breve", "vencem em breve")} />
           <Kpi label="Sem responsável" value={total.unassigned} hint={total.unassigned > 0 ? "parados na fila" : "tudo atribuído"} />
           <Kpi label="Entraram × finalizados" value={`${total.entered} × ${total.finished}`} hint={`últimos ${days} dias`} />
           <Kpi label="Tempo até finalizar" value={total.leadTimeS === null ? "—" : durationLabel(total.leadTimeS, daySeconds)} hint={trend ?? `mediana, horas ${unit}`} wide />
@@ -235,7 +224,9 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
           footer={
             balance === 0
               ? "Entrou e saiu o mesmo tanto."
-              : `${balance > 0 ? `Entraram ${balance} a mais do que saíram: a fila está crescendo.` : `Saíram ${-balance} a mais do que entraram: a fila está encolhendo.`}`
+              : balance > 0
+                ? `${countNoun(balance, "chamado entrou", "chamados entraram")} a mais do que saíram: a fila está crescendo.`
+                : `${countNoun(-balance, "chamado saiu", "chamados saíram")} a mais do que entraram: a fila está encolhendo.`
           }
         >
           {flowChart ? (
@@ -253,9 +244,10 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
               <div className="space-y-1">
                 {bottleneck && (
                   <p>
-                    Gargalo da equipe: <strong className="font-medium text-foreground">{bottleneck.label}</strong>, {durationLabel(bottleneck.averageS, daySeconds)} em média. Em cinza claro, a vez do solicitante.
+                    Gargalo da equipe: <strong className="font-medium text-foreground">{bottleneck.label}</strong>, {hoursWithDays(bottleneck.averageS, daySeconds, basis)} em média.
                   </p>
                 )}
+                {requesterStages.length > 0 && <p>A vez do solicitante (não é demora da equipe): {requesterStages.join(", ")}.</p>}
                 {topReason && pausedTotal > 0 && (
                   <p>
                     Em pausa agora: {pausedTotal}. Motivo mais comum: <strong className="font-medium text-foreground">{topReason.label}</strong> ({topReason.count}).

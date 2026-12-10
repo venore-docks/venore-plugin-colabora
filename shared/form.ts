@@ -395,6 +395,13 @@ function autoSteps(fields: WizardField[], prefix = "auto"): WizardStep[] {
   return steps;
 }
 
+// O título da etapa vem do rótulo do primeiro campo (etapa de um campo só); quando um campo condicional entra na mesma
+// etapa, o título continua o mesmo. Mostrar o rótulo de novo logo abaixo repete a pergunta: só aparece o que o título
+// ainda não diz.
+export function showFieldLabel(stepTitle: string, fieldLabel: string): boolean {
+  return stepTitle.trim() !== fieldLabel.trim();
+}
+
 // Campos com número de etapa na configuração do admin vêm primeiro (na ordem dos números); os demais
 // seguem a regra automática. Campo CONDICIONAL (sem número de etapa e liberado por outra resposta, ex.:
 // ferramenta_portal ← sistema_afetado) entra na mesma etapa do campo que o libera: aparece logo abaixo dele, na

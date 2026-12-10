@@ -28,6 +28,16 @@ export function durationLabel(seconds: number, daySeconds: number): string {
   return seconds >= daySeconds ? `${decimalLabel(seconds / daySeconds)} d` : `${decimalLabel(seconds / 3600)} h`;
 }
 
+// A mesma duração em horas E em dias, quando passa de um dia: "9,3 h úteis" ou "14 h úteis (cerca de 1,8 dia útil)".
+// Gráfico (em horas) e texto falam a mesma unidade: o texto nunca troca por dias sem dizer as horas.
+export function hoursWithDays(seconds: number, daySeconds: number, basis: "uteis" | "corrido"): string {
+  const hours = `${decimalLabel(seconds / 3600)} h ${basis === "uteis" ? "úteis" : "corridas"}`;
+  if (seconds < daySeconds) return hours;
+  const days = Math.round((seconds / daySeconds) * 10) / 10;
+  const word = basis === "uteis" ? (days === 1 ? "dia útil" : "dias úteis") : days === 1 ? "dia corrido" : "dias corridos";
+  return `${hours} (cerca de ${decimalLabel(days)} ${word})`;
+}
+
 // O Zammad guarda o setor como "Pai::Filho"; a pessoa vê "Pai > Filho", sempre assim (nunca o separador cru).
 export function formatGroupName(name: string): string {
   return name

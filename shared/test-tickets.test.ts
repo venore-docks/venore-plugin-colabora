@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TEST_RULES, countableRows, isTestTicket, normalizeTicketNumber, parseTestRules, splitList, testTicketIds, type TestRules } from "./test-tickets";
+import { DEFAULT_TEST_RULES, countableRows, isTestTicket, normalizeTicketNumber, parseTestRules, splitList, testTicketIds, withoutTestGroups, type TestRules } from "./test-tickets";
 
 const rules = (patch: Partial<TestRules> = {}): TestRules => ({ ...DEFAULT_TEST_RULES, ...patch });
 const ticket = (patch: Partial<{ id: number; number: string; title: string; group_id: number }> = {}) => ({
@@ -79,5 +79,18 @@ describe("listas digitadas", () => {
   it("número do chamado aceita # e espaços", () => {
     expect(normalizeTicketNumber(" #37171 ")).toBe("37171");
     expect(normalizeTicketNumber("37a")).toBeNull();
+  });
+});
+
+describe("withoutTestGroups", () => {
+  const groups = [{ id: 1, name: "TI" }, { id: 9, name: "Teste de chamados" }];
+  it("tira os setores marcados como teste", () => {
+    expect(withoutTestGroups(groups, { ...DEFAULT_TEST_RULES, groupIds: [9] }).map((group) => group.id)).toEqual([1]);
+  });
+  it("com 'incluir chamados de teste' ligado, mantém todos", () => {
+    expect(withoutTestGroups(groups, { ...DEFAULT_TEST_RULES, groupIds: [9], includeInStats: true })).toHaveLength(2);
+  });
+  it("sem regra, não tira nenhum", () => {
+    expect(withoutTestGroups(groups, DEFAULT_TEST_RULES)).toHaveLength(2);
   });
 });

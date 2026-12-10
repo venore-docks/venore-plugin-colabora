@@ -119,6 +119,22 @@ export function attentionRows(rows: readonly SectorReportRow[], limit = 3): Sect
   return (overdue.length > 0 ? overdue : rows.filter((row) => row.unassigned > 0)).slice(0, limit);
 }
 
+// "1 setor" / "2 setores", "1 subsetor" / "2 subsetores": o plural de -or é -ores (nunca "setors").
+export function countNoun(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+// A frase que resume a tela: onde está concentrado o que pede ação. `attention` vem de `attentionRows`.
+export function verdictText(total: Pick<SectorReportRow, "overdue" | "unassigned">, attention: readonly Pick<SectorReportRow, "label" | "overdue">[], kind: "setor" | "subsetor"): string {
+  if (total.overdue === 0 && total.unassigned === 0) return "Nenhum prazo vencido nem chamado sem responsável.";
+  if (total.overdue === 0) return `${countNoun(total.unassigned, "chamado está", "chamados estão")} sem responsável, sem nenhum prazo vencido.`;
+  if (total.overdue === 1 && attention.length >= 1) return `O único prazo vencido está em ${attention[0].label}.`;
+  const sum = attention.reduce((acc, row) => acc + row.overdue, 0);
+  if (attention.length === 1) return sum === total.overdue ? `Os ${total.overdue} prazos vencidos estão em ${attention[0].label}.` : `${attention[0].label} concentra ${sum} dos ${total.overdue} prazos vencidos.`;
+  const many = kind === "setor" ? "setores" : "subsetores";
+  return `${attention.length} ${many} concentram ${sum} dos ${total.overdue} prazos vencidos.`;
+}
+
 export type PauseReasonCount = { reason: string; count: number };
 
 // Por que os chamados estão em pausa AGORA: o motivo gravado no intervalo aberto em Em pausa (retrato do banco).
@@ -149,6 +165,11 @@ export type SectorReport = {
   tree: SectorNode[];
 };
 
+// Nada aberto e nada que entrou ou saiu na janela.
+export function isEmptyRow(row: Pick<SectorReportRow, "open" | "entered" | "finished">): boolean {
+  return row.open === 0 && row.entered === 0 && row.finished === 0;
+}
+
 // Agrupa pelo setor principal (shared/sector-tree.ts). Setor sem nenhum chamado visível continua na lista, com zeros:
 // o Diretor vê que o setor existe e está vazio.
 export function buildSectorReport(groups: readonly GroupRef[], tickets: readonly ReportTicket[], options: SectorReportOptions): SectorReport {
@@ -164,8 +185,10 @@ export function buildSectorReport(groups: readonly GroupRef[], tickets: readonly
     areas.push(summarizeTickets(node.area, node.label, ids, ticketsOf(ids), options));
     if (node.children.length > 0) {
       const rows = node.children.map((child) => summarizeTickets(String(child.id), child.label, [child.id], ticketsOf([child.id]), options));
-      // O próprio setor principal (quando existe como grupo) entra como a primeira linha do detalhe.
-      children[node.area] = node.groupId !== null ? [summarizeTickets(String(node.groupId), node.label, [node.groupId], ticketsOf([node.groupId]), options), ...rows] : rows;
+      // O próprio setor principal (quando existe como grupo) entra como a primeira linha do detalhe, mas só se recebeu
+      // chamado: setor pai com filhos em geral não recebe, e uma linha zerada entre os subsetores só atrapalha.
+      const own = node.groupId !== null ? summarizeTickets(String(node.groupId), node.label, [node.groupId], ticketsOf([node.groupId]), options) : null;
+      children[node.area] = own && !isEmptyRow(own) ? [own, ...rows] : rows;
     }
   }
   const allIds = areas.flatMap((area) => area.groupIds);

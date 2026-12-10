@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { attentionRows, buildSectorReport, isDirectorRoleName, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { attentionRows, buildSectorReport, countNoun, verdictText, isDirectorRoleName, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -122,5 +122,50 @@ describe("tendência, atenção, série e pausas", () => {
       { reason: "", count: 1 },
       { reason: "urgencia", count: 1 },
     ]);
+  });
+});
+
+describe("frase que resume a tela", () => {
+  const row = (label: string, overdue: number) => ({ label, overdue });
+
+  it("nenhum problema", () => {
+    expect(verdictText({ overdue: 0, unassigned: 0 }, [], "setor")).toBe("Nenhum prazo vencido nem chamado sem responsável.");
+  });
+  it("sem vencidos, mas com chamados sem responsável (um e vários)", () => {
+    expect(verdictText({ overdue: 0, unassigned: 1 }, [], "setor")).toBe("1 chamado está sem responsável, sem nenhum prazo vencido.");
+    expect(verdictText({ overdue: 0, unassigned: 4 }, [], "setor")).toBe("4 chamados estão sem responsável, sem nenhum prazo vencido.");
+  });
+  it("um só vencido: o único prazo vencido está no setor", () => {
+    expect(verdictText({ overdue: 1, unassigned: 0 }, [row("Suporte", 1)], "subsetor")).toBe("O único prazo vencido está em Suporte.");
+  });
+  it("vários vencidos em um setor só", () => {
+    expect(verdictText({ overdue: 5, unassigned: 0 }, [row("Manutenção", 5)], "setor")).toBe("Os 5 prazos vencidos estão em Manutenção.");
+    expect(verdictText({ overdue: 7, unassigned: 0 }, [row("Manutenção", 5)], "setor")).toBe("Manutenção concentra 5 dos 7 prazos vencidos.");
+  });
+  it("vários setores: plural correto (setores, subsetores)", () => {
+    expect(verdictText({ overdue: 32, unassigned: 0 }, [row("A", 14), row("B", 7)], "setor")).toBe("2 setores concentram 21 dos 32 prazos vencidos.");
+    expect(verdictText({ overdue: 9, unassigned: 0 }, [row("A", 4), row("B", 3), row("C", 1)], "subsetor")).toBe("3 subsetores concentram 8 dos 9 prazos vencidos.");
+  });
+  it("plural de contagens", () => {
+    expect(countNoun(1, "vencido", "vencidos")).toBe("1 vencido");
+    expect(countNoun(0, "vencido", "vencidos")).toBe("0 vencidos");
+    expect(countNoun(2, "vencido", "vencidos")).toBe("2 vencidos");
+  });
+});
+
+describe("linha do setor pai nos subsetores", () => {
+  const family = [{ id: 1, name: "Tecnologia" }, { id: 2, name: "Tecnologia::Suporte" }, { id: 3, name: "Tecnologia::Sistemas" }];
+
+  it("some quando o pai não recebeu chamado (zerada)", () => {
+    const report = buildSectorReport(family, [ticket(2, "Novo")], options);
+    expect(report.children.Tecnologia.map((row) => row.label)).toEqual(["Sistemas", "Suporte"]);
+  });
+  it("fica quando o pai tem chamados", () => {
+    const report = buildSectorReport(family, [ticket(1, "Novo"), ticket(2, "Novo")], options);
+    expect(report.children.Tecnologia.map((row) => row.label)).toEqual(["Tecnologia", "Sistemas", "Suporte"]);
+  });
+  it("o pai zerado continua somando no setor principal", () => {
+    const report = buildSectorReport(family, [ticket(2, "Novo")], options);
+    expect(report.areas.find((row) => row.key === "Tecnologia")?.open).toBe(1);
   });
 });

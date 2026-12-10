@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elapsedLabel, elapsedSince, formatGroupName, stripLeadingNumber, stripNumbersFromOptions } from "./format";
+import { elapsedLabel, elapsedSince, formatGroupName, hoursWithDays, stripLeadingNumber, stripNumbersFromOptions } from "./format";
 import { priorityLabel } from "./ticket-options";
 
 const MIN = 60 * 1000;
@@ -58,5 +58,17 @@ describe("prefixo numérico dos rótulos", () => {
       { value: "b", label: "Teclado" },
     ];
     expect(stripNumbersFromOptions(mixed).map((option) => option.label)).toEqual(["2 monitores", "Teclado"]);
+  });
+});
+
+describe("hoursWithDays (gráfico e texto na mesma unidade)", () => {
+  const day = 8 * 3600;
+  it("de um dia em diante, as horas e os dias", () => {
+    expect(hoursWithDays(9.3 * 3600, day, "uteis")).toBe("9,3 h úteis (cerca de 1,2 dias úteis)");
+    expect(hoursWithDays(8 * 3600, day, "uteis")).toBe("8,0 h úteis (cerca de 1,0 dia útil)");
+    expect(hoursWithDays(36 * 3600, 86_400, "corrido")).toBe("36 h corridas (cerca de 1,5 dias corridos)");
+  });
+  it("sem dia completo, só as horas", () => {
+    expect(hoursWithDays(5 * 3600, day, "uteis")).toBe("5,0 h úteis");
   });
 });
