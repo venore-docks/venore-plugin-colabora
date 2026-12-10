@@ -1,6 +1,13 @@
 import { isDirectorFor } from "../../shared/directory";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { buildSectorReport, rankReportRows, type ReportTicket } from "../../shared/sector-report";
+import { buildSectorReport, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
+import { businessDaySeconds } from "../../shared/business-hours";
+import { PAUSE_REASON_FIELD } from "../../shared/flow";
+import { stageBars, type StageBar } from "../../shared/manager-insights";
+import { aggregateSectorTimers } from "../../shared/sector-timers";
+import { listIntervalsByGroups } from "../../shared/ticket-store";
+import { countableRows } from "../../shared/test-tickets";
+import { flattenOptions } from "../../shared/workflow";
 import { isSelfResolvedTicket } from "../../shared/self-service";
 import { readTestRules } from "../../shared/test-rules";
 import { testTicketIds } from "../../shared/test-tickets";
@@ -9,7 +16,9 @@ import { formatGroupName } from "../../shared/format";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import type { Requester } from "../../shared/requester";
-import type { DirectorReportInput, GetDirectorReportResult } from "./types";
+import type { DirectorReportData, DirectorReportInput, GetDirectorReportResult } from "./types";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Relatório dos setores (v1.27.0): só o Diretor Geral. Lê os chamados de cada setor em nome dele (o Zammad devolve só o
 // que o papel dele enxerga) e entrega NÚMEROS por setor, sem nenhum chamado individual. Chamados de teste e resolvidos
@@ -36,6 +45,24 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   const report = buildSectorReport(groups, countable as ReportTicket[], { now, days: input.days, basis: input.basis, calendar });
   const node = input.area === undefined ? undefined : report.tree.find((candidate) => candidate.area === input.area);
   const rows = node ? (report.children[node.area] ?? []) : report.areas;
+  const total = node ? (report.areas.find((row) => row.key === node.area) ?? report.total) : report.total;
+
+  // Série e etapas do conjunto mostrado (todos os setores ou o setor aberto). A série sai da leitura por setor; as etapas
+  // e os motivos de pausa, dos registros do banco: banco fora do ar não derruba a tela (os blocos dizem que faltam).
+  const scopeIds = new Set(total.groupIds);
+  const scoped = (countable as ReportTicket[]).filter((ticket) => scopeIds.has(ticket.group_id));
+  const flow = reportFlow(scoped, { now, days: input.days, timezone: calendar.timezone });
+  let stages: StageBar[] | null = null;
+  let pauseReasons: DirectorReportData["pauseReasons"] = [];
+  try {
+    const visible = new Set(countable.map((ticket) => ticket.id));
+    const intervals = countableRows(await listIntervalsByGroups(total.groupIds, new Date(now.getTime() - input.days * DAY_MS)), visible, new Set<number>());
+    stages = stageBars(aggregateSectorTimers(intervals, { now, calendar, basis: input.basis, since: new Date(now.getTime() - input.days * DAY_MS) }).steps);
+    const labels = new Map(flattenOptions(schema.data.attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => [option.value, option.label]));
+    pauseReasons = pauseReasonCounts(intervals).map((entry) => ({ ...entry, label: entry.reason === "" ? "Sem motivo informado" : (labels.get(entry.reason) ?? entry.reason) }));
+  } catch {
+    console.warn("[colabora] banco dos cronometros indisponivel (relatorio do diretor)");
+  }
 
   return {
     success: true,
@@ -43,9 +70,13 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
       days: input.days,
       basis: input.basis,
       area: node ? { key: node.area, label: node.label } : null,
-      total: node ? (report.areas.find((row) => row.key === node.area) ?? report.total) : report.total,
+      total,
       rows: rankReportRows(rows),
       truncatedSectors,
+      flow,
+      stages,
+      pauseReasons,
+      daySeconds: input.basis === "uteis" ? businessDaySeconds(calendar) : 86_400,
       measuredAt: now.toISOString(),
     },
   };

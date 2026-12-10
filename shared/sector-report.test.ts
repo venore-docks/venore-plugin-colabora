@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { buildSectorReport, isDirectorRoleName, rankReportRows, type ReportTicket } from "./sector-report";
+import { attentionRows, buildSectorReport, isDirectorRoleName, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -69,5 +69,58 @@ describe("relatório dos setores", () => {
 
   it("põe no topo o setor com mais prazos vencidos", () => {
     expect(rankReportRows(report.areas)[0]?.key).toBe("TI");
+  });
+});
+
+describe("tendência, atenção, série e pausas", () => {
+  const finished = (group: number, created: string, closed: string) => ticket(group, "Finalizado", { created_at: created, close_at: closed, updated_at: closed });
+
+  it("calcula o tempo até finalizar da janela anterior, separado da atual", () => {
+    const tickets = [
+      finished(1, "2026-11-24T12:00:00Z", "2026-11-26T12:00:00Z"), // atual: 2 dias
+      finished(1, "2026-10-10T12:00:00Z", "2026-10-15T12:00:00Z"), // 30 dias antes (de 31/10 a 30/11 é a atual; antes: 1/10 a 31/10): 5 dias
+      finished(1, "2026-08-01T12:00:00Z", "2026-08-02T12:00:00Z"), // fora das duas janelas
+    ];
+    const row = buildSectorReport(groups, tickets, options).areas.find((item) => item.key === "TI")!;
+    expect(row.leadTimeS).toBe(2 * 24 * 3600);
+    expect(row.previousLeadTimeS).toBe(5 * 24 * 3600);
+  });
+
+  it("sem finalizados na janela anterior a tendência é nula", () => {
+    const row = buildSectorReport(groups, [ticket(1, "Novo")], options).areas.find((item) => item.key === "TI")!;
+    expect(row.previousLeadTimeS).toBeNull();
+  });
+
+  it("aponta os setores com prazo vencido; sem nenhum, os sem responsável", () => {
+    const overdue = buildSectorReport(groups, [ticket(1, "Em andamento", { prazo_entrega: "2026-11-29T12:00:00Z" }), ticket(3, "Novo", { owner_id: 1 })], options);
+    expect(attentionRows(rankReportRows(overdue.areas)).map((row) => row.key)).toEqual(["TI"]);
+    const unassigned = buildSectorReport(groups, [ticket(3, "Novo", { owner_id: 1 })], options);
+    expect(attentionRows(rankReportRows(unassigned.areas)).map((row) => row.key)).toEqual(["RH"]);
+    expect(attentionRows(rankReportRows(buildSectorReport(groups, [], options).areas))).toEqual([]);
+  });
+
+  it("monta a série de entrada e saída do conjunto", () => {
+    const tickets = [ticket(1, "Novo", { created_at: "2026-11-28T12:00:00Z" }), finished(1, "2026-11-24T12:00:00Z", "2026-11-26T12:00:00Z")];
+    const flow = reportFlow(tickets, { now: NOW, days: 7, timezone: "America/Sao_Paulo" });
+    expect(flow.granularity).toBe("dia");
+    expect(flow.entered).toBe(2);
+    expect(flow.finished).toBe(1);
+  });
+
+  it("conta só as pausas em curso, por motivo, mais comum primeiro", () => {
+    const at = new Date("2026-11-25T12:00:00Z");
+    const rows = [
+      { stateName: "Em pausa", endedAt: null, motivoPausa: "compra" },
+      { stateName: "Em pausa", endedAt: null, motivoPausa: "compra" },
+      { stateName: "Em pausa", endedAt: null, motivoPausa: "urgencia" },
+      { stateName: "Em pausa", endedAt: null, motivoPausa: null },
+      { stateName: "Em pausa", endedAt: at, motivoPausa: "compra" }, // já terminou
+      { stateName: "Em andamento", endedAt: null, motivoPausa: null },
+    ];
+    expect(pauseReasonCounts(rows)).toEqual([
+      { reason: "compra", count: 2 },
+      { reason: "", count: 1 },
+      { reason: "urgencia", count: 1 },
+    ]);
   });
 });

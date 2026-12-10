@@ -2,7 +2,7 @@ import type { BusinessCalendar } from "./business-hours";
 import { DEADLINE_FIELD } from "./deadline";
 import { flowStepOf, type FlowStep } from "./flow";
 import { isUnassigned } from "./access-rules";
-import { deadlineBucketOf, leadTimeSeconds, type LeadItem } from "./manager-insights";
+import { deadlineBucketOf, flowSeries, leadTimeSeconds, type FlowSeries, type LeadItem } from "./manager-insights";
 import { buildSectorTree, type GroupRef, type SectorNode } from "./sector-tree";
 import type { TimeBasis } from "./sector-timers";
 import { describeState, isAwaitingDecision, isOpenTicket } from "./ticket-state";
@@ -55,6 +55,8 @@ export type SectorReportRow = {
   finished: number;
   // Mediana da abertura a Finalizado (segundos) dos finalizados na janela; null = nenhum finalizado.
   leadTimeS: number | null;
+  // O mesmo, na janela de igual tamanho logo antes (para a tendência); null = nenhum finalizado lá.
+  previousLeadTimeS: number | null;
 };
 
 export type SectorReportOptions = { now: Date; days: number; basis: TimeBasis; calendar: BusinessCalendar };
@@ -73,8 +75,10 @@ function deadlineOf(ticket: ReportTicket): string | null {
 // Uma linha a partir dos chamados de um conjunto de grupos (o chamador já filtrou por grupo, teste e autoatendimento).
 export function summarizeTickets(key: string, label: string, groupIds: number[], tickets: readonly ReportTicket[], options: SectorReportOptions): SectorReportRow {
   const since = options.now.getTime() - options.days * DAY_MS;
-  const row: SectorReportRow = { key, label, groupIds, open: 0, inDecision: 0, inService: 0, withRequester: 0, unassigned: 0, overdue: 0, dueSoon: 0, entered: 0, finished: 0, leadTimeS: null };
+  const row: SectorReportRow = { key, label, groupIds, open: 0, inDecision: 0, inService: 0, withRequester: 0, unassigned: 0, overdue: 0, dueSoon: 0, entered: 0, finished: 0, leadTimeS: null, previousLeadTimeS: null };
   const lead: LeadItem[] = [];
+  const previousLead: LeadItem[] = [];
+  const previousSince = since - options.days * DAY_MS;
 
   for (const ticket of tickets) {
     const created = new Date(ticket.created_at);
@@ -85,6 +89,8 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
       if (finished.getTime() >= since && finished.getTime() <= options.now.getTime()) {
         row.finished += 1;
         if (!Number.isNaN(created.getTime())) lead.push({ createdAt: created, finishedAt: finished });
+      } else if (finished.getTime() >= previousSince && finished.getTime() < since && !Number.isNaN(created.getTime())) {
+        previousLead.push({ createdAt: created, finishedAt: finished });
       }
       continue;
     }
@@ -102,7 +108,37 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
     else if (bucket === "em_breve") row.dueSoon += 1;
   }
   row.leadTimeS = leadTimeSeconds(lead, options.basis, options.calendar);
+  row.previousLeadTimeS = leadTimeSeconds(previousLead, options.basis, options.calendar);
   return row;
+}
+
+// "Precisa da sua atenção": os setores (ou subsetores) com prazo vencido; sem nenhum vencido, os com chamados sem
+// responsável. `rows` já vem ordenado por `rankReportRows`.
+export function attentionRows(rows: readonly SectorReportRow[], limit = 3): SectorReportRow[] {
+  const overdue = rows.filter((row) => row.overdue > 0);
+  return (overdue.length > 0 ? overdue : rows.filter((row) => row.unassigned > 0)).slice(0, limit);
+}
+
+export type PauseReasonCount = { reason: string; count: number };
+
+// Por que os chamados estão em pausa AGORA: o motivo gravado no intervalo aberto em Em pausa (retrato do banco).
+// Sem motivo gravado entra como "" (o chamador mostra "Sem motivo informado"). Mais comum primeiro.
+export function pauseReasonCounts(intervals: readonly { stateName: string | null; endedAt: Date | null; motivoPausa: string | null }[]): PauseReasonCount[] {
+  const counts = new Map<string, number>();
+  for (const row of intervals) {
+    if (row.endedAt !== null || flowStepOf(row.stateName) !== "em_pausa") continue;
+    const reason = row.motivoPausa ?? "";
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return [...counts].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason, "pt-BR"));
+}
+
+// Entraram × finalizados por dia (7 dias) ou semana (30 e 90), dos mesmos chamados da linha. Reaproveita a série do
+// Início do gestor (flowSeries), só que a partir da leitura por setor, sem o banco.
+export function reportFlow(tickets: readonly ReportTicket[], options: { now: Date; days: number; timezone: string }): FlowSeries {
+  const entered = tickets.map((ticket) => new Date(ticket.created_at)).filter((date) => !Number.isNaN(date.getTime()));
+  const finished = tickets.filter((ticket) => !isOpenTicket(ticket)).map(finishedAt);
+  return flowSeries(entered, finished, options);
 }
 
 export type SectorReport = {

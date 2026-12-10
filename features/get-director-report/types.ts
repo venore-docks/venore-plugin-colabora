@@ -1,6 +1,6 @@
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { Period } from "../../shared/manager-insights";
-import type { SectorReportRow } from "../../shared/sector-report";
+import type { FlowSeries, Period, StageBar } from "../../shared/manager-insights";
+import type { PauseReasonCount, SectorReportRow } from "../../shared/sector-report";
 import type { TimeBasis } from "../../shared/sector-timers";
 
 // ?area=<setor principal>, ?periodo=7|30|90, ?tempo=uteis|corrido.
@@ -16,6 +16,14 @@ export type DirectorReportData = {
   rows: SectorReportRow[];
   // Setores em que a leitura chegou ao limite de chamados (os mais recentes): os números podem estar subestimados.
   truncatedSectors: string[];
+  // Entraram × finalizados do conjunto mostrado (todos os setores ou o setor aberto), por dia ou semana.
+  flow: FlowSeries;
+  // Tempo médio por etapa (registros do banco). null = banco indisponível agora.
+  stages: StageBar[] | null;
+  // Motivos das pausas em curso, do conjunto mostrado. Rótulos já resolvidos pelo Zammad. Vazio sem pausas ou sem banco.
+  pauseReasons: (PauseReasonCount & { label: string })[];
+  // Quantos segundos tem "1 dia" na unidade escolhida (jornada do calendário ou 24 h).
+  daySeconds: number;
   measuredAt: string;
 };
 

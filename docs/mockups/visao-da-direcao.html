@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Visão da direção (Diretor Geral)</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.86 0.008 275);
+    --primary: oklch(0.52 0.099 210.2); --primary-foreground: oklch(0.973 0.01 219.6);
+    --ring: oklch(0.52 0.099 210.2);
+    --warning: oklch(0.52 0.15 65); --destructive: oklch(0.55 0.2 25); --success: oklch(0.5 0.14 155);
+    --destructive-soft: color-mix(in oklab, var(--destructive) 9%, var(--card));
+  }
+  .dark {
+    --background: oklch(0.17 0.005 275); --foreground: oklch(0.92 0.004 275);
+    --card: oklch(0.21 0.006 275); --muted: oklch(0.26 0.008 275); --muted-foreground: oklch(0.66 0.012 275);
+    --border: oklch(0.3 0.008 275);
+    --primary: oklch(0.752 0.096 205.7); --primary-foreground: oklch(0.215 0.027 225.7); --ring: oklch(0.752 0.096 205.7);
+    --warning: oklch(0.75 0.15 70); --destructive: oklch(0.68 0.2 25); --success: oklch(0.7 0.15 155);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  /* barra do mockup (não faz parte do produto) */
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: oklch(0.2 0.01 260); color: #fff; font-size: 13px; }
+  .mk-bar b { font-weight: 600; margin-right: 4px; }
+  .seg { display: inline-flex; background: oklch(1 0 0 / .1); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 12px; border-radius: 6px; color: oklch(1 0 0 / .75); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 500; }
+  .mk-bar .sp { flex: 1; }
+  .mk-bar .hint { color: oklch(1 0 0 / .6); }
+
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .app { container-type: inline-size; width: 100%; max-width: 1180px; background: var(--background); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: max-width .25s; }
+  .app.mobile { max-width: 390px; }
+
+  /* moldura do Colabora (portal) */
+  .head { display: flex; align-items: center; gap: 12px; margin: 18px 28px 0; padding: 8px 10px 8px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+  .logo { font-weight: 600; letter-spacing: -.01em; }
+  .pills { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+  .pill { padding: 6px 12px; border-radius: 8px; color: var(--muted-foreground); white-space: nowrap; font-size: 13.5px; }
+  .pill[aria-current] { background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+
+  .page { padding: 22px 28px 36px; display: grid; gap: 22px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  h2 { font-size: 14px; font-weight: 600; }
+  .sub { color: var(--muted-foreground); }
+  .muted { color: var(--muted-foreground); }
+  .titlerow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 13px; margin-bottom: 6px; }
+  .back:hover { color: var(--foreground); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-size: 13.5px; }
+  .chip:hover { background: var(--muted); color: var(--foreground); }
+  .chip[aria-pressed="true"] { background: var(--muted); border-color: color-mix(in oklab, var(--foreground) 30%, var(--border)); color: var(--foreground); font-weight: 500; }
+
+  /* um nível de caixa: cada bloco é um card, dentro só linhas divisórias */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .card > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 18px 0; }
+  .card > header p { font-size: 12.5px; color: var(--muted-foreground); }
+  .pad { padding: 14px 18px 18px; }
+
+  /* veredito */
+  .verdict { padding: 18px; display: grid; gap: 4px; }
+  .verdict .big { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+
+  /* números */
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .kpi { padding: 16px 18px; border-inline-start: 1px solid var(--border); min-width: 0; }
+  .kpi:first-child { border-inline-start: 0; }
+  .kpi dt { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi dd.v { font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 2px; }
+  .kpi dd.d { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .alert { color: var(--destructive); }
+
+  .two { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; align-items: start; }
+
+  /* atenção */
+  .attn { list-style: none; padding: 0; margin: 12px 0 0; border-top: 1px solid var(--border); }
+  .attn li { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+  .attn li:last-child { border-bottom: 0; }
+  .attn .why { flex: 1; min-width: 0; }
+  .attn .why b { font-weight: 600; }
+  .attn .why span { display: block; color: var(--muted-foreground); font-size: 13px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .btn:hover { background: var(--muted); }
+  .btn.main { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .btn.main:hover { filter: brightness(1.08); background: var(--primary); }
+
+  /* gráfico */
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted-foreground); margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+  svg text { fill: var(--muted-foreground); font-size: 11px; font-family: inherit; }
+  .grid-line { stroke: var(--border); stroke-width: 1; }
+  .bar-in { fill: color-mix(in oklab, var(--foreground) 28%, var(--card)); }
+  .bar-out { fill: var(--primary); }
+  .net { margin-top: 10px; font-size: 13px; }
+
+  /* etapas */
+  .stages { list-style: none; padding: 0; margin: 12px 0 0; border-top: 1px solid var(--border); }
+  .stages li { display: grid; grid-template-columns: 124px 1fr 74px; gap: 10px; align-items: center; padding: 9px 18px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .stages li:last-child { border-bottom: 0; }
+  .stages .trk { height: 8px; background: var(--muted); border-radius: 4px; overflow: hidden; }
+  .stages .trk i { display: block; height: 100%; background: color-mix(in oklab, var(--foreground) 45%, var(--card)); border-radius: 4px; }
+  .stages .flag .trk i { background: var(--warning); }
+  .stages .time { text-align: end; color: var(--muted-foreground); }
+  .stages .flag .time { color: var(--warning); font-weight: 600; }
+  .stages .nm small { display: block; color: var(--muted-foreground); font-size: 11.5px; }
+  .note { padding: 12px 18px 16px; font-size: 13px; color: var(--muted-foreground); border-top: 1px solid var(--border); }
+  .note b { color: var(--foreground); font-weight: 600; }
+
+  /* setores */
+  .cols, .row { display: grid; grid-template-columns: minmax(150px, 1.25fr) minmax(150px, 1.3fr) 62px 62px 62px 74px 96px; gap: 14px; align-items: center; padding: 12px 18px; }
+  .cols { font-size: 12px; color: var(--muted-foreground); padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-top: 12px; }
+  .cols span, .row .n { text-align: end; }
+  .cols span:nth-child(1), .cols span:nth-child(2) { text-align: start; }
+  ul.rows { list-style: none; padding: 0; }
+  .row { border-bottom: 1px solid var(--border); }
+  ul.rows li:last-child .row { border-bottom: 0; }
+  .row .nm { min-width: 0; }
+  .row .nm b { font-weight: 600; }
+  .row .nm button { text-align: start; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .row .nm button:hover { text-decoration: underline; }
+  .row .nm small { display: block; color: var(--muted-foreground); font-size: 12px; }
+  .row .n { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .row .n small { display: none; }
+  .row .lead { text-align: end; font-variant-numeric: tabular-nums; }
+  .row .lead small { display: block; color: var(--muted-foreground); font-size: 11.5px; }
+  .zero { color: var(--muted-foreground); font-weight: 400 !important; }
+  .stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; background: var(--muted); }
+  .stack i { display: block; height: 100%; }
+  .s1 { background: color-mix(in oklab, var(--foreground) 62%, var(--card)); }
+  .s2 { background: color-mix(in oklab, var(--foreground) 36%, var(--card)); }
+  .s3 { background: color-mix(in oklab, var(--foreground) 16%, var(--card)); }
+  .legend .s1, .legend .s2, .legend .s3 { }
+  .foot { padding: 12px 18px; font-size: 12.5px; color: var(--muted-foreground); border-top: 1px solid var(--border); }
+
+  /* celular / larguras estreitas (container query: vale no frame simulado e em tela real) */
+  @container (max-width: 860px) {
+    .head, .page { margin-inline: 14px; }
+    .head { margin-inline: 14px; }
+    .page { padding: 18px 0 28px; margin: 0 14px; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi { border-inline-start: 0; border-top: 1px solid var(--border); }
+    .kpi:nth-child(-n+2) { border-top: 0; }
+    .kpi:nth-child(even) { border-inline-start: 1px solid var(--border); }
+    .kpi:last-child { grid-column: 1 / -1; border-inline-start: 0; }
+    .two { grid-template-columns: 1fr; }
+    .pills { display: none; }
+    .cols { display: none; }
+    .row { grid-template-columns: 1fr 1fr 1fr; gap: 10px 8px; }
+    .row .nm, .row .bar { grid-column: 1 / -1; }
+    .row .n { text-align: start; font-size: 15px; }
+    .row .n small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 11.5px; }
+    .row .lead { text-align: start; grid-column: 1 / -1; }
+    .row .lead small { display: inline; margin-inline-start: 6px; }
+    .attn li { flex-wrap: wrap; }
+    .attn .btn { width: 100%; justify-content: center; }
+    .stages li { grid-template-columns: 100px 1fr 62px; padding-inline: 14px; }
+    .card > header, .attn li, .row, .note, .foot { padding-inline: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="mk-bar">
+  <b>Mockup · Visão da direção</b>
+  <span class="seg" role="group" aria-label="Tamanho da tela">
+    <button type="button" data-view="desktop" aria-pressed="true">Computador</button>
+    <button type="button" data-view="mobile" aria-pressed="false">Celular</button>
+  </span>
+  <span class="seg" role="group" aria-label="Tema">
+    <button type="button" data-theme="light" aria-pressed="true">Claro</button>
+    <button type="button" data-theme="dark" aria-pressed="false">Escuro</button>
+  </span>
+  <span class="sp"></span>
+  <span class="hint">Números fictícios. Clique num setor para abrir os subsetores; mude período e tipo de tempo.</span>
+</div>
+
+<div class="stage">
+  <div class="app" id="app">
+    <div class="head">
+      <span class="logo">Colabora</span>
+      <nav class="pills" aria-label="Principal">
+        <span class="pill" aria-current="page">Visão da direção</span>
+        <span class="pill">Meus chamados</span>
+        <span class="pill">Abrir chamado</span>
+      </nav>
+      <span class="av" aria-hidden="true">DG</span>
+    </div>
+    <main class="page" id="page"></main>
+  </div>
+</div>
+
+<script>
+/* ---------- dados fictícios (a forma é a de SectorReportRow: shared/sector-report.ts) ---------- */
+const SECTORS = [
+  { key:"Manutenção", open:63, dec:21, serv:30, req:12, unas:11, over:14, soon:9, in30:86, out30:61, lead:74, prevLead:58,
+    why:"9 dos 14 vencidos estão em pausa esperando compra. 11 abertos sem responsável.",
+    kids:[["Elétrica",.34],["Hidráulica",.26],["Marcenaria",.18],["Limpeza e jardim",.22]] },
+  { key:"Compras", open:19, dec:8, serv:8, req:3, unas:5, over:5, soon:2, in30:33, out30:22, lead:96, prevLead:70,
+    why:"Entra mais do que sai há 3 semanas. É o que segura a Manutenção.",
+    kids:[["Material de consumo",.55],["Serviços e obras",.45]] },
+  { key:"Tecnologia", open:48, dec:9, serv:31, req:8, unas:4, over:7, soon:6, in30:112, out30:104, lead:31, prevLead:33,
+    why:"7 vencidos, 5 deles em Infraestrutura. Volume estável.",
+    kids:[["Suporte ao usuário",.5],["Infraestrutura",.28],["Sistemas",.22]] },
+  { key:"Pedagógico", open:29, dec:6, serv:17, req:6, unas:2, over:3, soon:5, in30:47, out30:43, lead:40, prevLead:44,
+    kids:[["Coordenação",.6],["Orientação",.4]] },
+  { key:"Financeiro", open:17, dec:4, serv:9, req:4, unas:1, over:2, soon:2, in30:54, out30:52, lead:22, prevLead:21, kids:null },
+  { key:"Secretaria", open:22, dec:3, serv:12, req:7, unas:0, over:1, soon:3, in30:140, out30:148, lead:9, prevLead:11,
+    kids:[["Matrículas",.4],["Documentos",.35],["Atendimento",.25]] },
+  { key:"Recursos Humanos", open:11, dec:2, serv:6, req:3, unas:0, over:0, soon:1, in30:29, out30:31, lead:26, prevLead:27, kids:null },
+  { key:"Comunicação", open:8, dec:1, serv:5, req:2, unas:0, over:0, soon:1, in30:21, out30:22, lead:18, prevLead:19, kids:null },
+];
+// Etapas do fluxo (flow.ts): quantos chamados abertos e há quanto tempo (mediana) estão nela.
+const STAGES = [
+  ["Novo","aguarda o gestor",14,5],["Em análise","aguarda o gestor",22,18],["Autorizado","aguarda atribuição",9,7],
+  ["Atribuído","com a equipe",27,11],["Em andamento","com a equipe",74,31],["Em pausa","com a equipe",21,62],
+  ["Aguard. solicitante","com o solicitante",36,50],["Concluído","com o solicitante",14,34],
+];
+const PERIOD = { 7:{f:.24,buckets:7,unit:"dia"}, 30:{f:1,buckets:10,unit:"3 dias"}, 90:{f:2.9,buckets:12,unit:"semana"} };
+
+const st = { days:30, basis:"uteis", area:null, theme:"light", view:"desktop" };
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- derivação ---------- */
+function scaleRow(r, label, share, last, taken) {
+  const f = PERIOD[st.days].f;
+  const part = (v, key) => last ? v - taken[key] : Math.round(v * share);
+  const out = { label };
+  for (const k of ["open","dec","serv","req","unas","over","soon"]) { out[k] = part(r[k], k); taken[k] += out[k]; }
+  for (const k of ["in30","out30"]) { out[k] = part(r[k], k); taken[k] += out[k]; }
+  out.entered = Math.round(out.in30 * f); out.finished = Math.round(out.out30 * f);
+  out.lead = r.lead; out.prevLead = r.prevLead; out.why = r.why; out.hasKids = !!r.kids;
+  return out;
+}
+function rows() {
+  if (!st.area) return SECTORS.map(r => scaleRow(r, r.key, 1, false, {}));
+  const s = SECTORS.find(x => x.key === st.area);
+  const taken = {}; ["open","dec","serv","req","unas","over","soon","in30","out30"].forEach(k => taken[k] = 0);
+  return s.kids.map(([name, share], i) => {
+    const row = scaleRow(s, name, share, i === s.kids.length - 1, taken);
+    const tweak = [1.15, .9, 1.05, .85][i % 4];
+    row.lead = Math.round(s.lead * tweak); row.prevLead = Math.round(s.prevLead * (i % 2 ? 1.02 : .96)); row.hasKids = false; row.why = null;
+    return row;
+  });
+}
+const sum = (a, k) => a.reduce((t, r) => t + r[k], 0);
+const rank = a => [...a].sort((x, y) => y.over - x.over || y.unas - x.unas || y.open - x.open);
+const hours = h => st.basis === "uteis" ? h : Math.round(h * 2.1);
+function dur(h) { h = hours(h); const day = st.basis === "uteis" ? 9 : 24; if (h < day) return h + " h"; const d = h / day; return (Math.round(d * 10) / 10).toString().replace(".", ",") + " d"; }
+function medianLead(a) { const w = sum(a, "finished") || 1; return Math.round(a.reduce((t, r) => t + r.lead * r.finished, 0) / w); }
+function prevMedianLead(a) { const w = sum(a, "finished") || 1; return Math.round(a.reduce((t, r) => t + r.prevLead * r.finished, 0) / w); }
+function rnd(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
+
+/* ---------- peças ---------- */
+function chart(entered, finished) {
+  const { buckets } = PERIOD[st.days]; const r = rnd(7 + st.days + entered);
+  const mk = total => { const w = Array.from({length:buckets}, () => .7 + r() * .6); const s = w.reduce((a,b)=>a+b,0); return w.map(x => Math.round(total * x / s)); };
+  const a = mk(entered), b = mk(finished), max = Math.max(...a, ...b, 1);
+  const W = 560, H = 190, padL = 28, padB = 22, ch = H - padB - 8, bw = (W - padL) / buckets;
+  const y = v => 8 + ch - (v / max) * ch;
+  const lines = [0, .5, 1].map(t => { const yy = 8 + ch - t * ch; return `<line class="grid-line" x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}"/><text x="0" y="${yy + 4}">${Math.round(max * t)}</text>`; }).join("");
+  const bars = a.map((v, i) => { const x = padL + i * bw + bw * .14, w = bw * .34;
+    return `<rect class="bar-in" x="${x}" y="${y(v)}" width="${w}" height="${8 + ch - y(v)}" rx="2"/><rect class="bar-out" x="${x + w + 2}" y="${y(b[i])}" width="${w}" height="${8 + ch - y(b[i])}" rx="2"/>`; }).join("");
+  const labels = a.map((_, i) => (buckets > 7 && i % 2) ? "" : `<text x="${padL + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${i + 1 === buckets ? "agora" : "−" + (buckets - 1 - i)}</text>`).join("");
+  const net = entered - finished;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Chamados que entraram e foram finalizados, por ${PERIOD[st.days].unit}">${lines}${bars}${labels}</svg>
+    <div class="legend"><span><i class="bar-in" style="background:color-mix(in oklab,var(--foreground) 28%,var(--card))"></i>Entraram</span><span><i style="background:var(--primary)"></i>Finalizados</span></div>
+    <p class="net">${net > 0 ? `Entraram <b>${net}</b> a mais do que saíram: a fila está <b>crescendo</b>.` : net < 0 ? `Saíram <b>${-net}</b> a mais do que entraram: a fila está <b>encolhendo</b>.` : "Entrou e saiu o mesmo tanto."}</p>`;
+}
+function stageBlock() {
+  const max = Math.max(...STAGES.map(s => s[2]));
+  const items = STAGES.map(([n, who, c, h], i) => { const flag = n === "Em pausa";
+    return `<li class="${flag ? "flag" : ""}"><span class="nm">${n}<small>${who}</small></span><span class="trk"><i style="width:${Math.round(c / max * 100)}%"></i></span><span class="time tnum"><b style="color:var(--foreground);font-weight:600">${c}</b> · ${dur(h)}</span></li>`; }).join("");
+  return `<section class="card" aria-labelledby="h-st"><header><h2 id="h-st">Onde o fluxo demora</h2><p>chamados abertos · tempo mediano na etapa</p></header>
+    <ul class="stages">${items}</ul>
+    <p class="note"><b>Em pausa</b> é a etapa mais lenta com a equipe (${dur(62)}). Motivo mais comum: <b>aguardando compra</b>, 11 dos 21.</p></section>`;
+}
+function rowHtml(r) {
+  const tot = r.dec + r.serv + r.req || 1, pc = v => (v / tot * 100).toFixed(1) + "%";
+  const trend = r.lead - r.prevLead, tr = trend === 0 ? "igual" : (trend > 0 ? "▲ " : "▼ ") + dur(Math.abs(trend)).replace(/^−/, "");
+  const nm = r.hasKids && !st.area ? `<button type="button" data-area="${esc(r.label)}">${esc(r.label)}<span class="muted" style="font-weight:400;font-size:12.5px">subsetores →</span></button>` : `<b>${esc(r.label)}</b>`;
+  const z = (v, cls="") => `<span class="n ${v === 0 ? "zero" : cls}">${v}<small>${cls ? "" : ""}</small></span>`;
+  return `<li><div class="row">
+    <div class="nm">${nm}${r.why && !st.area ? `<small>${esc(r.why)}</small>` : ""}</div>
+    <div class="bar"><div class="stack" role="img" aria-label="${r.dec} aguardando decisão, ${r.serv} com a equipe, ${r.req} com o solicitante"><i class="s1" style="width:${pc(r.dec)}"></i><i class="s2" style="width:${pc(r.serv)}"></i><i class="s3" style="width:${pc(r.req)}"></i></div></div>
+    <span class="n">${r.open}<small>em aberto</small></span>
+    <span class="n ${r.over ? "alert" : "zero"}">${r.over}<small>vencidos</small></span>
+    <span class="n ${r.unas ? "" : "zero"}">${r.unas}<small>sem resp.</small></span>
+    <span class="n">${r.entered - r.finished > 0 ? "+" : ""}${r.entered - r.finished}<small>entrou − saiu</small></span>
+    <span class="lead">${dur(r.lead)}<small>${tr} vs. período anterior</small></span>
+  </div></li>`;
+}
+
+/* ---------- tela ---------- */
+function render() {
+  const data = rows(), ranked = rank(data), isArea = !!st.area;
+  const open = sum(data, "open"), over = sum(data, "over"), unas = sum(data, "unas"), ent = sum(data, "entered"), fin = sum(data, "finished");
+  const lead = medianLead(data), prev = prevMedianLead(data), d = lead - prev;
+  const worst = ranked.filter(r => r.over > 0).slice(0, 3);
+  const verdict = isArea
+    ? `${st.area}: ${over} chamados com prazo vencido${over ? "" : " (nenhum)"}.`
+    : over === 0 ? "Nenhum prazo vencido na instituição." : `${worst.length} setores concentram ${worst.reduce((t, r) => t + r.over, 0)} dos ${over} prazos vencidos.`;
+  const sectorWord = isArea ? "subsetor" : "setor";
+
+  const attn = worst.map(r => `<li><div class="why"><b>${esc(r.label)}</b> · ${r.over} vencidos${r.unas ? `, ${r.unas} sem responsável` : ""}<span>${esc(r.why || `${r.over} prazos vencidos de ${r.open} em aberto.`)}</span></div>${!isArea && r.hasKids ? `<button class="btn ${r === worst[0] ? "main" : ""}" type="button" data-area="${esc(r.label)}">Ver subsetores</button>` : ""}</li>`).join("");
+
+  $("#page").innerHTML = `
+    <div>
+      ${isArea ? `<button type="button" class="back" data-area="">← Todos os setores</button>` : ""}
+      <div class="titlerow">
+        <div><h1>${isArea ? esc(st.area) : "Visão da direção"}</h1>
+        <p class="sub">${isArea ? "Como cada subsetor está." : "Como a instituição está: prazos, fluxo e carga de cada setor. Só números, nenhum chamado individual."}</p></div>
+        <div class="filters">
+          <div class="chips" role="group" aria-label="Período">${[7,30,90].map(n => `<button class="chip" type="button" data-days="${n}" aria-pressed="${n === st.days}">${n} dias</button>`).join("")}</div>
+          <div class="chips" role="group" aria-label="Tipo de tempo"><button class="chip" type="button" data-basis="uteis" aria-pressed="${st.basis === "uteis"}">Horas úteis</button><button class="chip" type="button" data-basis="corrido" aria-pressed="${st.basis === "corrido"}">Tempo corrido</button></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="card" aria-labelledby="h-v">
+      <div class="verdict"><p class="sub" id="h-v" style="font-size:12.5px">${isArea ? "Resumo" : "Precisa da sua atenção"}</p><p class="big">${verdict}</p></div>
+      ${worst.length ? `<ul class="attn">${attn}</ul>` : ""}
+    </section>
+
+    <section class="card" aria-label="Números principais"><dl class="kpis">
+      <div class="kpi"><dt>Em aberto</dt><dd class="v tnum">${open}</dd><dd class="d">${sum(data,"dec")} esperam decisão</dd></div>
+      <div class="kpi"><dt>Prazo vencido</dt><dd class="v tnum ${over ? "alert" : ""}">${over}</dd><dd class="d">${sum(data,"soon")} vencem em breve</dd></div>
+      <div class="kpi"><dt>Sem responsável</dt><dd class="v tnum">${unas}</dd><dd class="d">${unas ? "parados na fila" : "tudo atribuído"}</dd></div>
+      <div class="kpi"><dt>Entraram × finalizados</dt><dd class="v tnum">${ent} × ${fin}</dd><dd class="d">últimos ${st.days} dias</dd></div>
+      <div class="kpi"><dt>Tempo até finalizar</dt><dd class="v tnum">${dur(lead)}</dd><dd class="d">${d === 0 ? "igual ao período anterior" : (d > 0 ? "▲ " : "▼ ") + dur(Math.abs(d)) + " vs. período anterior"}</dd></div>
+    </dl></section>
+
+    <div class="two">
+      <section class="card" aria-labelledby="h-fl"><header><h2 id="h-fl">Entrada e saída</h2><p>a fila cresce ou encolhe?</p></header><div class="pad">${chart(ent, fin)}</div></section>
+      ${stageBlock()}
+    </div>
+
+    <section class="card" aria-labelledby="h-set">
+      <header><h2 id="h-set">${isArea ? "Subsetores" : "Por setor"} <span class="muted" style="font-weight:400">(mais atenção primeiro)</span></h2>
+        <p class="legend" style="margin:0"><span><i class="s1"></i>Decisão</span><span><i class="s2"></i>Equipe</span><span><i class="s3"></i>Solicitante</span></p></header>
+      <div class="cols" aria-hidden="true"><span>${isArea ? "Subsetor" : "Setor"}</span><span>Onde estão os abertos</span><span>Em aberto</span><span>Vencidos</span><span>Sem resp.</span><span>Entrou − saiu</span><span>Até finalizar</span></div>
+      <ul class="rows">${ranked.map(rowHtml).join("")}</ul>
+      <p class="foot">Mediana da abertura até Finalizado, ${st.basis === "uteis" ? "em horas úteis" : "em tempo corrido"}. Chamados de teste e abertos na própria equipe não entram.</p>
+    </section>`;
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.days) st.days = +t.dataset.days;
+  else if (t.dataset.basis) st.basis = t.dataset.basis;
+  else if (t.dataset.area !== undefined) { st.area = t.dataset.area || null; scrollTo({ top: 0 }); }
+  else if (t.dataset.view) { st.view = t.dataset.view; $("#app").classList.toggle("mobile", st.view === "mobile"); document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  else if (t.dataset.theme) { st.theme = t.dataset.theme; document.documentElement.classList.toggle("dark", st.theme === "dark"); document.querySelectorAll("[data-theme]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

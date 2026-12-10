@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import { getManagerDashboardHandler } from "../../../features/get-manager-dashboard/handler";
 import type { AttentionRow, ManagerDashboardData } from "../../../features/get-manager-dashboard/types";
-import { elapsedLabel } from "../../../shared/format";
+import { decimalLabel, durationLabel, elapsedLabel } from "../../../shared/format";
 import { DEADLINE_BUCKETS, DEADLINE_LABELS, PERIODS, parseBasis, parsePeriod, type AttentionReason } from "../../../shared/manager-insights";
 import { hrefWith, parseSectorFilter } from "../../../shared/manager-stats";
 import { parseArea, type SectorSelection } from "../../../shared/sector-tree";
@@ -26,12 +26,7 @@ const MAX_AGENT_ROWS = 8;
 // Abaixo disso (entraram + finalizados no período), o gráfico semanal é ruído: vai uma frase no lugar.
 const MIN_FLOW_FOR_CHART = 5;
 
-const decimal = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: value < 10 ? 1 : 0 });
-
-// "4,2 d" / "5,3 h" na unidade escolhida (dia útil = a jornada do calendário).
-function durationLabel(seconds: number, daySeconds: number): string {
-  return seconds >= daySeconds ? `${decimal(seconds / daySeconds)} d` : `${decimal(seconds / 3600)} h`;
-}
+const decimal = decimalLabel;
 
 // Um número da faixa: clicável, com uma linha de contexto. A cor fica no contexto que pede ação.
 function Stat({ label, value, suffix, hint, hintClass, valueClass, href }: { label: string; value: string | number; suffix?: string; hint: string; hintClass?: string; valueClass?: string; href: string }) {

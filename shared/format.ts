@@ -19,6 +19,15 @@ export function elapsedSince(iso: string, now: Date = new Date()): string {
   return elapsedLabel(Number.isNaN(time) ? 0 : now.getTime() - time);
 }
 
+// "4,2 d" / "5,3 h" para uma duração de segundos, na unidade escolhida (`daySeconds` = a jornada útil ou 24 h).
+export function decimalLabel(value: number): string {
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: value < 10 ? 1 : 0 });
+}
+
+export function durationLabel(seconds: number, daySeconds: number): string {
+  return seconds >= daySeconds ? `${decimalLabel(seconds / daySeconds)} d` : `${decimalLabel(seconds / 3600)} h`;
+}
+
 // O Zammad guarda o setor como "Pai::Filho"; a pessoa vê "Pai > Filho", sempre assim (nunca o separador cru).
 export function formatGroupName(name: string): string {
   return name

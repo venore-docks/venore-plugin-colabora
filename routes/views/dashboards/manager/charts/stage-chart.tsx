@@ -14,11 +14,11 @@ const hoursLabel = (value: unknown) => `${Number(value).toLocaleString("pt-BR", 
 
 // Tempo médio por etapa, barras horizontais (cabem no celular). Vermelho só no gargalo da equipe; a vez do solicitante
 // fica mais clara. Clicar leva aos Tempos do setor.
-export function StageChart({ data, href, unit }: { data: StageChartDatum[]; href: string; unit: string }) {
+export function StageChart({ data, href, unit }: { data: StageChartDatum[]; href?: string; unit: string }) {
   const router = useRouter();
   return (
     <ChartContainer config={config} className="aspect-auto w-full" style={{ height: data.length * 30 + 24 }} aria-label={`Tempo médio em cada etapa, em horas ${unit}`}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 44, left: 0, bottom: 0 }} onClick={() => router.push(href)} className="cursor-pointer">
+      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 44, left: 0, bottom: 0 }} onClick={href ? () => router.push(href) : undefined} className={href ? "cursor-pointer" : undefined}>
         <CartesianGrid horizontal={false} />
         <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} tickFormatter={(value) => `${value} h`} />
         <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={132} tick={{ fontSize: 12 }} interval={0} />

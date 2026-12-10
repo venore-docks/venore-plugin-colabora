@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.38.0
+
+- Melhoria: a tela do Diretor Geral (aba Relatório) virou a "Visão da direção". Abre com uma frase do que pede atenção ("3 setores concentram 26 dos 32 prazos vencidos") e os setores responsáveis, depois cinco números do período (em aberto, prazo vencido, sem responsável, entraram × finalizados e tempo até finalizar, já comparado ao período anterior).
+- Novo: dois gráficos na visão da direção. "A fila cresce ou encolhe?" (entraram × finalizados por dia ou semana) e "Onde o fluxo demora?" (tempo médio por etapa, com o gargalo e o motivo de pausa mais comum). Valem para todos os setores ou só para o setor aberto.
+- Melhoria: a lista por setor mostra onde estão os abertos (decisão, equipe, solicitante), vencidos, sem responsável, entrou − saiu e a tendência do tempo. Continua só com números, nenhum chamado individual.
+
 ## v1.37.0
 
 - Novo: busca de chamados. O botão "Buscar" no cabeçalho do Colabora (ou Ctrl K / "/") abre uma paleta que acha por número (#37117, ou só o começo), por título e, para a equipe, pelo nome de quem pediu ou de quem atende. Mostra o trecho encontrado, tem filtros (Todos, Em aberto, Finalizados), buscas recentes e teclado completo. Só aparece o que a pessoa pode abrir; a busca por texto olha os chamados recentes e a por número também os antigos.
