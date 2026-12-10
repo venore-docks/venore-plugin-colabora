@@ -3,6 +3,7 @@ import type { OperationResult } from "@venore/plugin-sdk";
 import type { ZammadExpandedTicket } from "../contracts/zammad";
 import { ACT_AS_TEST_TAG } from "./act-as";
 import type { Requester } from "./requester";
+import { recallTicketId } from "./ticket-number-registry";
 import { describeState } from "./ticket-state";
 import { zammadRequest } from "./zammad-client";
 
@@ -69,6 +70,8 @@ export async function searchTicketsByGroup(requester: Requester, groupId: number
 // Id interno do chamado a partir do NÚMERO (o #37117 que a pessoa vê e que vai na URL). Em nome de quem pergunta: o
 // Zammad só devolve o que os grupos dela permitem, então chamado alheio dá "não encontrado" como um que não existe.
 // O número é comparado por igualdade exata (a busca é por texto e poderia trazer parecidos).
+// Chamado recém-criado ainda não está no índice da busca: aí vale o registro do portal (o acesso é conferido na leitura
+// por id, com a mesma resposta "não encontrado" para quem não pode ver).
 export async function findTicketIdByNumber(requester: Requester, ticketNumber: string): Promise<OperationResult<number>> {
   const number = ticketNumber.trim();
   if (!/^\d{1,18}$/.test(number)) return { success: false, error: { code: "ticket_not_found", message: "Chamado não encontrado." } };
@@ -76,6 +79,7 @@ export async function findTicketIdByNumber(requester: Requester, ticketNumber: s
   const result = await zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}&expand=true`, { onBehalfOf: requester.email });
   if (!result.success) return result;
   const found = Array.isArray(result.data) ? result.data.find((ticket) => String(ticket.number) === number) : undefined;
-  if (!found) return { success: false, error: { code: "ticket_not_found", message: "Chamado não encontrado." } };
-  return { success: true, data: found.id };
+  const id = found?.id ?? (await recallTicketId(number));
+  if (!id) return { success: false, error: { code: "ticket_not_found", message: "Chamado não encontrado." } };
+  return { success: true, data: id };
 }

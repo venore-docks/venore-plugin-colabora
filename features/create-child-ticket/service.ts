@@ -11,6 +11,7 @@ import { writeAs } from "../../shared/act-as";
 import type { Requester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { linkChild } from "../../shared/ticket-links";
+import { rememberTicketNumber } from "../../shared/ticket-number-registry";
 import { zammadRequest } from "../../shared/zammad-client";
 import type { CreateChildTicketInput, CreateChildTicketResult } from "./types";
 
@@ -90,6 +91,7 @@ export async function createChildTicket(requester: Requester, input: CreateChild
   const created = await zammadRequest<CreatedTicketResponse>("tickets", { method: "POST", body: payload, onBehalfOf: writeAs(requester), timeoutMs: 45000 });
   if (!created.success) return finish(created);
   const child = { id: created.data.id, number: String(created.data.number) };
+  await rememberTicketNumber(child);
 
   const linked = await linkChild(parent.id, child);
   if (!linked.success) {

@@ -7,6 +7,8 @@ import { applyMigrations } from "./mocks";
 import {
   addPluginNote,
   getPushState,
+  getTicketIdByNumber,
+  saveTicketNumber,
   savePushState,
   listIntervalsByGroups,
   listOpenIntervals,
@@ -147,5 +149,14 @@ describe("retrato dos avisos push", () => {
     expect(await getPushState(802)).toBeNull();
     await savePushState({ ticketId: 801, stateName: "Novo", ownerId: 1, lastArticleId: 13, groupId: 6 });
     expect(await getPushState(801)).toMatchObject({ stateName: "Novo", groupId: 6 });
+  });
+});
+
+describe("registro de números", () => {
+  it("grava e lê o id pelo número, sem duplicar", async () => {
+    expect(await getTicketIdByNumber("37228")).toBeNull();
+    await saveTicketNumber("37228", 901);
+    await saveTicketNumber("37228", 901);
+    expect(await getTicketIdByNumber("37228")).toBe(901);
   });
 });

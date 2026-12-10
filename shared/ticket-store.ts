@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@venore/plugin-sdk";
-import { colPluginNotes, colPushState, colTicketEvents, colTicketIntervals } from "../database/schema";
+import { colPluginNotes, colPushState, colTicketEvents, colTicketIntervals, colTicketNumbers } from "../database/schema";
 
 // Acesso ao banco do Colabora (schema `colabora`). Regras:
 //   - eventos: gravação IDEMPOTENTE pela chave natural (`event_id` único). Repetido não duplica; a contagem devolvida
@@ -145,4 +145,13 @@ export async function savePushState(input: PushStateInput): Promise<void> {
     .insert(colPushState)
     .values({ ticketId: input.ticketId, ...values })
     .onConflictDoUpdate({ target: colPushState.ticketId, set: values });
+}
+
+export async function saveTicketNumber(number: string, ticketId: number): Promise<void> {
+  await db.insert(colTicketNumbers).values({ number, ticketId }).onConflictDoUpdate({ target: colTicketNumbers.number, set: { ticketId } });
+}
+
+export async function getTicketIdByNumber(number: string): Promise<number | null> {
+  const [row] = await db.select({ ticketId: colTicketNumbers.ticketId }).from(colTicketNumbers).where(eq(colTicketNumbers.number, number)).limit(1);
+  return row?.ticketId ?? null;
 }

@@ -62,7 +62,8 @@ O Colabora é a referência dessa regra.
   `scripts/e2e-transfer-sector.mjs --confirm`.
 - **Banco do plugin (v1.13.0)**: schema `colabora` (`database/schema/index.ts`, migrations em `migrations/`). O Zammad
   segue a fonte da verdade do estado ATUAL; o banco guarda eventos (idempotentes por `event_id`), intervalos
-  (derivados, trocados por inteiro em transação) e notas do plugin. Acesso só por `shared/ticket-store.ts`. Migration
+  (derivados, trocados por inteiro em transação), notas do plugin e número → id dos chamados criados pelo portal
+  (`shared/ticket-number-registry.ts`: a busca do Zammad demora a indexar chamado novo). Acesso só por `shared/ticket-store.ts`. Migration
   nova: mudar o schema e rodar `scripts\db-generate.ps1 -Name <nome>` (nunca editar `_journal.json`); testar com
   `scripts\run-tests.ps1 -Integration` (PGlite). Leitura do banco que falha não pode derrubar tela (try/catch).
   Scripts `.ps1` só em ASCII.

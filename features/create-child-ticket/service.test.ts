@@ -6,6 +6,8 @@ import type { Requester } from "../../shared/requester";
 // grupo com subgrupos) e que os campos do setor vão no payload. O recorte é o derivado (fem-schema-children).
 
 const zammadRequest = vi.fn();
+const rememberTicketNumber = vi.fn();
+vi.mock("../../shared/ticket-number-registry", () => ({ rememberTicketNumber: (...args: unknown[]) => rememberTicketNumber(...args) }));
 vi.mock("@venore/plugin-sdk/observability", () => ({ beginOperation: () => ({}), endOperation: () => undefined }));
 vi.mock("@venore/plugin-sdk/brand", () => ({ getBrandConfig: async () => ({ siteName: "Portal" }) }));
 vi.mock("../../shared/schema", () => ({ loadSchema: async () => ({ success: true, data: FEM_SCHEMA_CHILDREN }) }));
@@ -40,6 +42,7 @@ describe("criar chamado filho", () => {
   it("subtarefa em Desenvolvimento manda local_fisico e mantém a origem na 1ª linha do artigo", async () => {
     const result = await createChildTicket(requester, { ...base, mode: "subtask", answers: { local_fisico: "101" } });
     expect(result).toEqual({ success: true, data: { id: 200, number: "37200" } });
+    expect(rememberTicketNumber).toHaveBeenCalledWith({ id: 200, number: "37200" });
     const payload = zammadRequest.mock.calls[0][1].body;
     expect(payload).toMatchObject({ group_id: DESENVOLVIMENTO, owner_id: 5, state_id: 30, local_fisico: "101" });
     expect(payload.article.body.startsWith("<p><em>Chamado filho de #37117 — Sistema de matrículas</em></p>")).toBe(true);

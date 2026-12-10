@@ -95,3 +95,12 @@ export const colPushState = colaboraSchema.table("push_state", {
   groupId: integer("group_id"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Número → id de cada chamado criado pelo portal (v1.38.1). A URL do chamado leva o NÚMERO, mas a busca do Zammad que o
+// converte em id é indexada depois da criação: nos primeiros segundos ela volta vazia. O par gravado aqui cobre esse
+// intervalo; quem pode ver o chamado continua sendo decidido pelo Zammad na leitura por id.
+export const colTicketNumbers = colaboraSchema.table("ticket_numbers", {
+  number: text("number").primaryKey(),
+  ticketId: integer("ticket_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

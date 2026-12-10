@@ -12,6 +12,7 @@ import {
 import { isSectorVisible, type AudienceViewer } from "../../shared/audience";
 import { buildSectorForms, resolveForm } from "../../shared/form";
 import { writeAs } from "../../shared/act-as";
+import { rememberTicketNumber } from "../../shared/ticket-number-registry";
 import type { Requester } from "../../shared/requester";
 import { viewerMode } from "../../shared/access-rules";
 import { managedGroupsFor, staffRoleFor } from "../../shared/directory";
@@ -131,6 +132,8 @@ export async function createTicket(requester: Requester, input: CreateTicketInpu
     timeoutMs: 45000,
   });
   if (!created.success) return finish(created);
+  // Antes de responder: o link "Acompanhar este chamado" já precisa abrir.
+  await rememberTicketNumber({ id: created.data.id, number: String(created.data.number) });
 
   // Em nome de outra pessoa, o chamado nasce na fila (sem responsável): pela regra de leitura (`viewerMode`), só gestor
   // e admin o enxergam já; um agente, quando for atribuído a ele. A tela de sucesso diz isso em vez de um link que daria 404.

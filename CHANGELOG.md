@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.38.1
+
+- Correção: "Acompanhar este chamado" logo após abrir mostrava "Chamado não encontrado" até a busca do Zammad indexar o chamado. O portal agora grava número e id na criação (normal e filho) e usa o registro enquanto a busca não acha.
+- Banco: migration `0003_ticket_numbers` (tabela `colabora.ticket_numbers`).
+
 ## v1.38.0
 
 - Melhoria: a tela do Diretor Geral (aba Relatório) virou a "Visão da direção". Abre com uma frase do que pede atenção ("3 setores concentram 26 dos 32 prazos vencidos") e os setores responsáveis, depois cinco números do período (em aberto, prazo vencido, sem responsável, entraram × finalizados e tempo até finalizar, já comparado ao período anterior).
