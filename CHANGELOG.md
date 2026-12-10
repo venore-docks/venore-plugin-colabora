@@ -2,6 +2,14 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.40.0
+
+- Melhoria: a Visão da direção agora responde, em poucos segundos, se está tudo bem, onde não está e quem resolve. Abre com uma frase do maior problema (considera prazos vencidos e chamados sem responsável), com o setor e o gestor; depois três números de agora (sem responsável, vencidos e em aberto, com a variação sobre o período anterior ou "sem comparação").
+- Novo: a tabela mostra só os setores que pedem atenção, com situação (Crítico, Atenção, Em dia), sem responsável, vencidos, há quanto tempo o mais antigo espera, tendência e gestor. "Detalhar" abre os subsetores na própria tela, sem trocar de página. Os setores em dia ficam numa linha só.
+- Novo: os limites de Crítico e Atenção ficam no setting `colabora.director-thresholds` (padrão: 5 ou mais vencidos, ou sem responsável há mais de 3 dias). Ainda não há tela de administração para editá-los.
+- Melhoria: os gráficos (saldo em aberto ao longo do tempo, entraram × finalizados e onde o fluxo demora) ficam em "Ver detalhes", e os indicadores secundários e as notas de cálculo em outro bloco recolhido. A variação de vencidos e sem responsável aparece como "sem comparação" até haver histórico registrado.
+- Correção: plurais ("2 setores", "1 vence em breve"), frase com um só prazo vencido, o setor de teste fora da visão, o setor pai zerado fora dos subsetores, e a pergunta que aparecia duas vezes no "Novo chamado" (ex.: "Sistema ou área afetada").
+
 ## v1.39.0
 
 - Novo: quadro do setor para TV (/ext/colabora/app/tv), em tela cheia e só leitura, sem a casca do portal. Três colunas fixas (Esperando decisão, Em atendimento, Aguardando retorno); cada chamado é um cartão com o estado, o número, o título e o responsável. Vencido pulsa em vermelho, em risco fica âmbar e chamado novo (menos de 10 min) pisca em azul. Todos os chamados aparecem sempre, sem rolar: quanto mais chamados, menores os cartões. Clicar num cartão abre um resumo só com o que é público.
