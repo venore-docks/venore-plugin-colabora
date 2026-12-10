@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Eye, Loader2, Undo2 } from "lucide-react";
+import { ChevronDown, Eye, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -27,8 +27,7 @@ const keyOf = (role: Role) => role ?? "admin";
 const labelOf = (role: Role) => OPTIONS.find((option) => option.value === role)?.label ?? "Administrador";
 
 // Quem administra o portal e também atende escolhe com qual papel quer ver o Colabora (sem trocar de pessoa).
-// Visão de administrador: um botão discreto que abre a lista de papéis. Visão restrita: faixa de aviso (a tela
-// mostra menos do que o normal) com UMA ação principal, voltar a administrador, e a troca recolhida no menu.
+// Em qualquer papel: um botão discreto, sem caixa de aviso, que abre a lista de papéis.
 export function RoleViewSwitch({ role }: { role: Role }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -65,48 +64,29 @@ export function RoleViewSwitch({ role }: { role: Role }) {
     </DropdownMenuContent>
   );
 
-  if (role === null) {
-    return (
+  // Um só gatilho, discreto, nos dois estados: escolher o papel é preferência de uso, não um alerta. O papel atual
+  // aparece em texto de apoio; a troca (inclusive voltar a administrador) fica no menu.
+  const current = labelOf(role);
+  return (
+    <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" className="bg-background" disabled={busy} aria-label="Ver o Colabora com o papel. Agora: Administrador">
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
-            Ver com o papel
-            <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 gap-1.5 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+            disabled={busy}
+            aria-label={`Ver o Colabora com o papel. Agora: ${current}`}
+          >
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Eye className="size-3.5" aria-hidden />}
+            <span>
+              Vendo como <span className="font-medium text-foreground">{current}</span>
+            </span>
+            <ChevronDown className="size-3.5" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         {menu}
       </DropdownMenu>
-    );
-  }
-
-  return (
-    <div
-      role="status"
-      className="flex flex-col gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
-    >
-      <p className="flex min-w-0 items-start gap-2">
-        <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <span className="min-w-0">
-          Vendo como <strong className="font-semibold">{labelOf(role)}</strong>
-          <span className="block text-muted-foreground">Você é administrador, mas a tela mostra só o que este papel libera.</span>
-        </span>
-      </p>
-      <div className="flex gap-2">
-        <Button size="sm" className="flex-1 sm:flex-none" disabled={busy} onClick={() => choose(null)}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
-          Voltar a administrador
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="bg-background" disabled={busy} aria-label="Trocar o papel">
-              Trocar
-              <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          {menu}
-        </DropdownMenu>
-      </div>
     </div>
   );
 }

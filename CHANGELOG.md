@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.36.6
+
+- Melhoria: o seletor "Ver com o papel" ficou discreto. Em qualquer papel é só uma linha pequena ("Vendo como Gestor do setor") que abre o menu de papéis; a faixa amarela de aviso saiu.
+
 ## v1.36.5
 
 - Correção: a tela de Plugins mostrava a versão 1.36.3 (o `manifest.ts` não tinha sido atualizado). Sem mudança de comportamento.
