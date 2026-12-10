@@ -87,7 +87,7 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
         }
         // Pai não é concluído com chamado filho aberto (regra da FEM; a tela já esconde o botão).
         if (targetStep === "concluido") {
-          const { children } = await loadLinkedTickets(requester, ticket.id);
+          const { children } = await loadLinkedTickets(ticket.id);
           const open = openChildren(children.map((child) => ({ closed: describeState(child.state ?? "").closed })));
           if (open > 0) return finish(failure("children_open", childrenBlockMessage(open)));
         }

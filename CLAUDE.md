@@ -21,6 +21,7 @@ O Colabora é a referência dessa regra.
 - **Toda ação da pessoa vai com `X-On-Behalf-Of`** (`shared/zammad-client.ts`). O dono do token pode
   não ter acesso a nenhum grupo: no Zammad da FEM, o admin tem `group_ids: {}` e por isso enxerga
   0 tickets. Sem o header, a busca volta vazia e a criação esbarra em permissão de grupo.
+  Única exceção: vínculos pai/filho (`shared/ticket-links.ts`) vão pela conta da integração (docs §3.5).
 - **`/core_workflows/perform` não aceita token** (testado no 7.2.2: "Token authorization failed").
   Por isso existe `shared/workflow.ts`. Ao estender esse avaliador, adicione um caso em
   `workflow.test.ts`, que roda contra o recorte real em `shared/__fixtures__/fem-schema.ts`.

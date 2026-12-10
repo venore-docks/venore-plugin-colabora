@@ -225,6 +225,9 @@ Colabora continua vendo tudo (prévia). Testado em `group-audience.test.ts`.
 - O **solicitante do filho é quem o criou** (filho interno; o solicitante do pai não vê os filhos).
 - Vínculo pelo Zammad (`POST /links/add`, pai/filho); o plugin confere a direção depois de vincular e inverte
   se precisar. O pai lista os filhos (estado e responsável); o filho mostra "Faz parte de #N".
+- **Vínculo e leitura pela conta da integração (v1.36.4)**, não em nome da pessoa: o Zammad 7.2.2 exige Alterar no
+  pai e Ler no filho como agente (ser o solicitante do filho não conta). A conta dona do token precisa de **Ler e
+  Alterar em todos os setores**; setor novo precisa entrar nela.
 - **O pai não pode ser concluído com filho aberto** (qualquer estado menos Finalizado — a partir da v1.10.0 isso inclui
   Não autorizado e Concluído): o botão some e o servidor recusa.
 - **Campos do setor de destino (v1.8.0).** O Zammad exige os campos customizados de cada setor (ex.: "Missing

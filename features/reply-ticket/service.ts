@@ -107,7 +107,7 @@ export async function replyTicket(requester: Requester, input: ReplyTicketInput)
     const returns = returnOptions(attributes);
     let children = 0;
     if (outcome === "conclude") {
-      const { children: linked } = await loadLinkedTickets(requester, ticket.id);
+      const { children: linked } = await loadLinkedTickets(ticket.id);
       children = openChildren(linked.map((child) => ({ closed: describeState(child.state ?? "").closed })));
     }
     const plan = replyPlan(step, actor, { hasStep: (target) => Boolean(stateOf(target)), canReturnTo: (target) => returns.includes(target), openChildren: children });

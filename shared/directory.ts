@@ -42,14 +42,19 @@ export async function loadDirUsers(): Promise<DirUser[] | null> {
   const roles = await loadDirRoles();
   if (!roles) return null;
   const staffRoles = roles.filter((role) => role.permissions.includes("ticket.agent") || role.permissions.includes("admin"));
-  const found = await Promise.all(staffRoles.map((role) => zammadRequest<ZammadUserRaw[]>(`users/search?query=role_ids:${role.id}&limit=${SEARCH_LIMIT}`)));
+  const [me, ...found] = await Promise.all([
+    zammadRequest<{ id: number }>("users/me"),
+    ...staffRoles.map((role) => zammadRequest<ZammadUserRaw[]>(`users/search?query=role_ids:${role.id}&limit=${SEARCH_LIMIT}`)),
+  ]);
   if (found.some((result) => !result.success)) return null;
+  // A conta da integração (dono do token) tem Alterar nos setores só para vincular chamados: não é da equipe.
+  const integrationId = me.success ? (me.data as { id: number }).id : null;
 
   const byId = new Map<number, DirUser>();
   for (const result of found) {
     if (!result.success || !Array.isArray(result.data)) continue;
     for (const user of result.data) {
-      if (byId.has(user.id)) continue;
+      if (byId.has(user.id) || user.id === integrationId) continue;
       const name = [user.firstname, user.lastname].filter(Boolean).join(" ").trim();
       byId.set(user.id, {
         id: user.id,
