@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getDirectorReport } from "../../index";
-import { durationLabel, elapsedLabel } from "../../shared/format";
+import { decimalLabel, durationLabel, elapsedLabel } from "../../shared/format";
 import { hrefWith } from "../../shared/manager-stats";
 import { PERIODS, parseBasis, parsePeriod } from "../../shared/manager-insights";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
@@ -63,7 +63,19 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
   const unit = basis === "uteis" ? "úteis" : "corridos";
   const openDelta = variation(total.open, total.previousOpen);
   const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
-  const lead = total.leadTimeS === null ? null : durationLabel(total.leadTimeS, daySeconds).split(" ");
+  // "1 dia útil", "2,5 dias úteis", "5,3 horas corridas": número e unidade no singular ou plural certo.
+  const lead = (() => {
+    if (total.leadTimeS === null) return null;
+    const inDays = total.leadTimeS >= daySeconds;
+    const raw = total.leadTimeS / (inDays ? daySeconds : 3600);
+    const amount = Math.round(raw * 10) / 10;
+    const text = decimalLabel(amount).replace(/,0$/, "");
+    const one = amount === 1;
+    const noun = inDays ? (one ? "dia" : "dias") : one ? "hora" : "horas";
+    // "dia" é masculino (útil, corrido) e "hora" é feminino (útil, corrida).
+    const kind = basis === "uteis" ? (one ? "útil" : "úteis") : inDays ? (one ? "corrido" : "corridos") : one ? "corrida" : "corridas";
+    return { text, unit: `${noun} ${kind}` };
+  })();
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
   const turns = [
     { label: "Gestor decide", value: total.inDecision, hint: "Novo, Em análise, Autorizado, Reavaliação" },
@@ -131,12 +143,12 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
           }
         />
         <Kpi
-          label={`Tempo até finalizar · ${days} dias`}
-          help={`Da abertura do chamado até Finalizado. É o valor típico (mediana) dos chamados finalizados nos últimos ${days} dias.`}
-          value={lead ? lead[0] : "—"}
-          unit={lead ? (lead[1] === "d" ? `dias ${unit}` : `horas ${basis === "uteis" ? "úteis" : "corridas"}`) : undefined}
+          label={`Tempo para finalizar um chamado · ${days} dias`}
+          help={`Metade dos chamados finalizados nos últimos ${days} dias levou esse tempo ou menos, da abertura até Finalizado.`}
+          value={lead ? lead.text : "—"}
+          unit={lead?.unit}
           note={
-            total.leadTimeS === null ? "Nenhum chamado finalizado no período" : leadDelta === null ? "Sem comparação" : leadDelta === 0 ? `Igual aos ${days} dias antes` : (
+            total.leadTimeS === null ? "Nenhum chamado finalizado no período" : leadDelta === null ? `Sem comparação: nenhum chamado foi finalizado nos ${days} dias anteriores` : leadDelta === 0 ? `Igual aos ${days} dias antes` : (
               <>
                 <span className={strong}>{durationLabel(Math.abs(leadDelta), daySeconds)} {leadDelta < 0 ? "mais rápido" : "mais lento"}</span> que nos {days} dias antes
               </>
@@ -201,7 +213,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         <ul className="mt-2 list-disc space-y-1 ps-5">
           <li>Prazo vencido: chamado em atendimento, com responsável, cuja data de entrega já passou.</li>
           <li>Sem responsável: chamado aberto que ninguém assumiu. A idade conta desde a abertura.</li>
-          <li>Tempo até finalizar: o valor do meio (mediana) entre os finalizados no período, da abertura até Finalizado.</li>
+          <li>Tempo para finalizar: da abertura até Finalizado. Mostramos o valor do meio (mediana) dos finalizados no período: metade levou isso ou menos, e poucos casos muito demorados não distorcem o número.</li>
           <li>Gestor: quem é gestor do setor no Zammad.</li>
           <li>Ficam fora: chamados de teste e os resolvidos na própria abertura.</li>
         </ul>
