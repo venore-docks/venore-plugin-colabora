@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.45.2
+
+- Melhoria: o indicador de tempo para finalizar da Visão da direção ficou mais claro: valor com unidade certa ("1 dia útil"), explicação sem termo técnico e o motivo quando não há comparação.
+
 ## v1.45.1
 
 - Correção: a barra inferior do app (gestor e administrador, que têm muitas abas) não quebra mais. Com mais de 5 abas, as últimas vão para uma aba "Mais".
