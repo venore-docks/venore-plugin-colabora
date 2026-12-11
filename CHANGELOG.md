@@ -2,6 +2,13 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.45.0
+
+- Melhoria: a Visão da direção explica "Horas úteis" e "Tempo corrido" e o que é o tempo até finalizar; o título do card "Por setor" voltou ao recuo certo.
+- Novo: o tempo médio em cada etapa tem seletor "Geral" ou por setor.
+- Novo: a seta de cada setor abre também os chamados em aberto dele (número, título, subsetor, estado, responsável, idade e prazo vencido; nunca o solicitante).
+- Novo: "Em pausa agora" por setor; o setor abre os chamados e o chamado mostra o motivo da pausa.
+
 ## v1.44.0
 
 - Melhoria: a Visão da direção virou um painel. No topo, quatro indicadores: em aberto (com a curva do período), sem responsável (com a idade do mais antigo), prazo vencido e tempo até finalizar. Abaixo, os gráficos de entraram e finalizados e de quem é a vez, a tabela de todos os setores (com gestor, barra de em aberto dividida em com e sem responsável, ordenável pela coluna e com os subsetores na própria tabela), o tempo médio em cada etapa e as pausas em curso por motivo.
