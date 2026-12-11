@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.47.0
+
+- Melhoria: as telas de chamados abrem mais rápido. As buscas no Zammad deixaram de pedir os dados expandidos (cerca de 3 vezes mais rápidas, e muito mais quando várias telas carregam juntas); os nomes de estado, setor e prioridade vêm de listas que o portal já guarda em memória. Se o Zammad responder num formato inesperado, a busca volta sozinha ao modo antigo; a variável `COLABORA_SEARCH_EXPAND=1` força esse modo.
+- Melhoria: papéis, equipe, campos, estados, prioridades e calendário do Zammad são lidos uma vez só, mesmo com várias telas abrindo ao mesmo tempo (antes, logo depois de uma atualização do portal, cada tela aberta refazia a leitura inteira). Depois do prazo, a tela recebe o que já está guardado e a atualização acontece em segundo plano. Mudança de papel ou de setor feita no Zammad pode levar até 15 minutos para aparecer; "Recarregar do Zammad" no admin atualiza na hora.
+- Melhoria: as tags de um chamado só são lidas de novo quando o chamado muda (eram relidas a cada minuto).
+
 ## v1.46.2
 
 - Correção: a tela diz sempre "chamado", nunca "ticket". Textos que vêm do Zammad (descrição do setor tirada da nota do grupo, nome dos campos do formulário e dos campos obrigatórios ao mudar de estado) trocam "ticket" por "chamado".
