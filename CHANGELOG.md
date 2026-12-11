@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.42.0
+
+- Novo: flag "Relatório Geral". Quem a tem abre a Visão da direção (só números por setor, nenhum chamado individual) sem ter o papel Diretor Geral no Zammad e até sem conta no Zammad; nesse caso vê só a aba Relatório. Quem tem conta soma o relatório ao que o papel já dá.
+- Novo: tela /admin/colabora/relatorios para dar e tirar a flag por e-mail e escolher a conta do Zammad que lê os números (acionada por X-On-Behalf-Of, sem outro token). Sem escolha, vale a conta dona do token de integração. A tela mostra quantos setores a conta enxerga e avisa quando não enxerga nenhum.
+- Interno: tabela colabora.report_viewers (migration 0005) e setting colabora.report-reader. Nada muda no Zammad: a conta de leitura precisa ter acesso de leitura aos setores lá.
+
 ## v1.41.0
 
 - Melhoria: as telas de TV são criadas só por quem administra o Colabora, para qualquer setor, e o administrador repassa o link e o PIN aos administradores de setor (que não acessam Administração, TVs). A TV lê os chamados em nome de gestores dos setores escolhidos; a tela mostra um aviso quando um setor não tem gestor ativo no Zammad. O link tem botão de copiar.
