@@ -16,7 +16,9 @@ import { ColaboraFrame } from "./frame";
 import type { ViewQuery } from "./query";
 import { BalanceChart } from "./dashboards/manager/charts/balance-chart";
 import { FlowChart } from "./dashboards/manager/charts/flow-chart";
-import { StageChart } from "./dashboards/manager/charts/stage-chart";
+import { Legend, Panel } from "./director-panel";
+import { DirectorPauses } from "./director-pauses";
+import { DirectorStages } from "./director-stages";
 
 // Abaixo disso (entraram + finalizados no período), o gráfico é ruído: vai uma frase no lugar (mesma regra do Início do gestor).
 const MIN_FLOW_FOR_CHART = 5;
@@ -39,23 +41,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
-// Um bloco do painel: título, uma linha que diz de quando é o dado, e o conteúdo. Um nível de caixa só.
-function Panel({ title, hint, aside, className, children }: { title: string; hint?: React.ReactNode; aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
-  return (
-    <section className={cn("min-w-0 rounded-lg border bg-card p-4", className)}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Kpi({ label, value, unit, alert, note, children }: { label: string; value: string; unit?: string; alert?: boolean; note: React.ReactNode; children?: React.ReactNode }) {
+function Kpi({ label, value, unit, alert, note, help, children }: { label: string; value: string; unit?: string; alert?: boolean; note: React.ReactNode; help?: string; children?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-lg border bg-card p-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -64,35 +50,21 @@ function Kpi({ label, value, unit, alert, note, children }: { label: string; val
         {unit && <span className="ms-1.5 text-sm font-medium">{unit}</span>}
       </dd>
       <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>
+      {help && <dd className="mt-1 text-xs text-muted-foreground/80">{help}</dd>}
       {children && <dd className="mt-2">{children}</dd>}
     </div>
-  );
-}
-
-function Legend({ items }: { items: { label: string; className: string }[] }) {
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {items.map((item) => (
-        <li key={item.label} className="inline-flex items-center gap-1.5">
-          <span className={cn("size-2.5 rounded-sm", item.className)} aria-hidden="true" />
-          {item.label}
-        </li>
-      ))}
-    </ul>
   );
 }
 
 const strong = "font-semibold text-foreground";
 
 function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
-  const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds } = data;
+  const { total, rows, flow, days, basis, daySeconds } = data;
   const unit = basis === "uteis" ? "úteis" : "corridos";
   const openDelta = variation(total.open, total.previousOpen);
   const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
   const lead = total.leadTimeS === null ? null : durationLabel(total.leadTimeS, daySeconds).split(" ");
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
-  const stageData = (stages ?? []).map((bar) => ({ label: bar.label, hours: Math.round((bar.averageS / 3600) * 10) / 10, tickets: bar.tickets, turn: bar.turn, bottleneck: bar.bottleneck }));
-  const pausedTotal = pauseReasons.reduce((acc, entry) => acc + entry.count, 0);
   const turns = [
     { label: "Gestor decide", value: total.inDecision, hint: "Novo, Em análise, Autorizado, Reavaliação" },
     { label: "Equipe atende", value: total.inService, hint: "Atribuído, Em andamento, Em pausa" },
@@ -123,6 +95,9 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
           </nav>
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        {basis === "uteis" ? "Horas úteis: conta só o expediente do calendário da instituição, sem noites, fins de semana e feriados." : "Tempo corrido: conta 24 horas por dia, inclusive noites, fins de semana e feriados."} Vale para os tempos desta tela.
+      </p>
 
       {data.truncatedSectors.length > 0 && (
         <p className="text-sm text-muted-foreground" role="note">
@@ -157,6 +132,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         />
         <Kpi
           label={`Tempo até finalizar · ${days} dias`}
+          help={`Da abertura do chamado até Finalizado. É o valor típico (mediana) dos chamados finalizados nos últimos ${days} dias.`}
           value={lead ? lead[0] : "—"}
           unit={lead ? (lead[1] === "d" ? `dias ${unit}` : `horas ${basis === "uteis" ? "úteis" : "corridas"}`) : undefined}
           note={
@@ -205,44 +181,19 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
       ) : (
         <Panel
           title="Por setor"
-          hint="Todos os setores. Clique no cabeçalho para ordenar e na seta para ver os subsetores."
+          hint="Todos os setores. Clique no cabeçalho para ordenar e na seta para ver os subsetores e os chamados em aberto."
           aside={<Legend items={[{ label: "Com responsável", className: "bg-primary" }, { label: "Sem responsável", className: "bg-primary/30" }]} />}
-          className="px-0"
+          flush
         >
-          <DirectorSectorTable rows={rows} childrenOf={data.children} managers={data.managers} daySeconds={daySeconds} />
+          <DirectorSectorTable rows={rows} childrenOf={data.children} managers={data.managers} ticketsOf={data.tickets} daySeconds={daySeconds} />
           <p className="mt-3 px-4 text-xs text-muted-foreground">Em aberto, sem responsável e prazo vencido são de agora. Entraram, finalizados e tempo são dos últimos {days} dias.</p>
         </Panel>
       )}
 
       {/* 4. Etapas e pausas. */}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Panel
-          title="Tempo médio em cada etapa"
-          hint={`Horas ${unit}, nos últimos ${days} dias.`}
-          aside={<Legend items={[{ label: "Equipe", className: "bg-primary" }, { label: "Espera do solicitante", className: "bg-muted-foreground/30" }]} />}
-        >
-          {stages === null ? (
-            <p className="text-sm text-muted-foreground">Os registros de tempo estão indisponíveis agora. Os outros blocos seguem atualizados.</p>
-          ) : stageData.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum tempo registrado no período ainda. Os registros completam sozinhos conforme o Colabora é usado.</p>
-          ) : (
-            <StageChart data={stageData} unit={unit} highlightBottleneck={false} team="var(--primary)" />
-          )}
-        </Panel>
-        <Panel title="Em pausa agora" hint={pausedTotal === 0 ? undefined : `${pausedTotal} ${pausedTotal === 1 ? "chamado" : "chamados"}, por motivo.`}>
-          {pausedTotal === 0 ? (
-            <p className="text-sm text-muted-foreground">{stages === null ? "Indisponível agora." : "Nenhum chamado em pausa."}</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {pauseReasons.map((entry) => (
-                <li key={entry.reason} className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-foreground">{entry.label}</span>
-                  <span className="font-semibold tabular-nums text-foreground">{entry.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+        <DirectorStages general={data.stages} byArea={data.stagesByArea} areas={rows.map((row) => ({ key: row.key, label: row.label }))} days={days} unit={unit} />
+        <DirectorPauses pauses={data.pauses} reasonsKnown={data.pauseReasonsKnown} />
       </div>
 
       <details className="text-sm text-muted-foreground">
@@ -260,7 +211,8 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
 }
 
 // Visão da direção (Diretor Geral e quem tem a flag Relatório Geral): um painel com o estado de agora, o movimento do
-// período, a tabela por setor e os tempos por etapa. Só números agregados: nenhum chamado individual nem solicitante.
+// período, a tabela por setor (com os chamados em aberto de cada um) e os tempos por etapa. Mostra número, título,
+// responsável e idade dos chamados, nunca o solicitante.
 // A tela mostra os números e não dá veredito. Filtros na URL: ?periodo=7|30|90&tempo=uteis|corrido.
 export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
@@ -287,7 +239,7 @@ export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: Su
   const link: LinkFn = (params) => hrefWith(surface.report, { periodo: params.periodo ?? days, tempo: params.tempo ?? basis });
 
   return (
-    <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Números de todos os setores. Nenhum chamado individual.">
+    <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Números de todos os setores e os chamados de cada um. Sem dados dos solicitantes.">
       {!result.success ? <BlockedNotice title="Visão da direção" message={result.error.message} /> : <Report data={result.data} link={link} />}
     </ColaboraFrame>
   );

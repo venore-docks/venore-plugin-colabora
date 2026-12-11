@@ -1,6 +1,6 @@
 import { loadDirUsers, managersOfGroup } from "../../shared/directory";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { buildSectorReport, openBalanceSeries, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
+import { buildSectorReport, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { PAUSE_REASON_FIELD } from "../../shared/flow";
 import { stageBars, type StageBar } from "../../shared/manager-insights";
@@ -16,9 +16,11 @@ import { formatGroupName } from "../../shared/format";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import type { Requester } from "../../shared/requester";
-import type { DirectorReportData, DirectorReportInput, GetDirectorReportResult } from "./types";
+import type { DirectorReportData, DirectorReportInput, GetDirectorReportResult, PausedSector } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Chamados listados por setor na tela (o total real vem junto).
+const TICKET_LIST_LIMIT = 60;
 
 // Nomes dos gestores de cada linha (chave da linha → nomes, sem repetir e em ordem alfabética).
 async function managerNamesFor(rows: readonly { key: string; groupIds: number[] }[]): Promise<Record<string, string[]>> {
@@ -67,20 +69,48 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   const scoped = (countable as ReportTicket[]).filter((ticket) => scopeIds.has(ticket.group_id));
   const flow = reportFlow(scoped, { now, days: input.days, timezone: calendar.timezone });
   let stages: StageBar[] | null = null;
-  let pauseReasons: DirectorReportData["pauseReasons"] = [];
+  const stagesByArea: Record<string, StageBar[]> = {};
+  const pauseLabels = new Map<string, string>();
+  let openPauses = new Map<number, { reason: string; since: Date }>();
+  let pauseReasonsKnown = true;
   try {
     const visible = new Set(countable.map((ticket) => ticket.id));
     const intervals = countableRows(await listIntervalsByGroups(total.groupIds, new Date(now.getTime() - input.days * DAY_MS)), visible, new Set<number>());
     stages = stageBars(aggregateSectorTimers(intervals, { now, calendar, basis: input.basis, since: new Date(now.getTime() - input.days * DAY_MS) }).steps);
     const labels = new Map(flattenOptions(schema.data.attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => [option.value, option.label]));
-    pauseReasons = pauseReasonCounts(intervals).map((entry) => ({ ...entry, label: entry.reason === "" ? "Sem motivo informado" : (labels.get(entry.reason) ?? entry.reason) }));
+    for (const [value, label] of labels) pauseLabels.set(value, label);
+    openPauses = openPauseByTicket(intervals);
+    const since = new Date(now.getTime() - input.days * DAY_MS);
+    for (const area of report.areas) {
+      const ids = new Set(area.groupIds);
+      const own = intervals.filter((row) => row.groupId !== null && ids.has(row.groupId));
+      if (own.length > 0) stagesByArea[area.key] = stageBars(aggregateSectorTimers(own, { now, calendar, basis: input.basis, since }).steps);
+    }
   } catch {
+    pauseReasonsKnown = false;
     console.warn("[colabora] banco dos cronometros indisponivel (relatorio do diretor)");
   }
 
   // Gestor de cada linha: quem tem o setor como dono e é gestor no Zammad (shared/directory.ts). Falha de leitura = sem gestor.
   const managers = await managerNamesFor([...report.areas, ...Object.values(report.children).flat()]);
   const balance = openBalanceSeries(scoped, { now, days: input.days, timezone: calendar.timezone });
+
+  // Chamados em aberto e em pausa de cada setor principal. Aqui a tela mostra chamados individuais (número, título,
+  // responsável, idade), mas NUNCA o solicitante.
+  const userNames = new Map(((await loadDirUsers()) ?? []).map((user) => [user.id, user.name]));
+  const tickets: DirectorReportData["tickets"] = {};
+  const pauses: PausedSector[] = [];
+  for (const area of report.areas) {
+    const ids = new Set(area.groupIds);
+    const own = (countable as ReportTicketInfo[]).filter((ticket) => ids.has(ticket.group_id));
+    if (area.open > 0) tickets[area.key] = openTicketLines(own, { now, calendar, ownerNames: userNames, limit: TICKET_LIST_LIMIT });
+    const paused = pausedTicketLines(own, openPauses, { now, ownerNames: userNames }).map((line) => ({ ...line, reasonLabel: line.reason === "" ? "Sem motivo informado" : (pauseLabels.get(line.reason) ?? line.reason) }));
+    if (paused.length === 0) continue;
+    const counts = new Map<string, number>();
+    for (const line of paused) counts.set(line.reasonLabel, (counts.get(line.reasonLabel) ?? 0) + 1);
+    pauses.push({ key: area.key, label: area.label, count: paused.length, reasons: [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR")), tickets: paused });
+  }
+  pauses.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
 
   return {
     success: true,
@@ -96,7 +126,10 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
       truncatedSectors,
       flow,
       stages,
-      pauseReasons,
+      stagesByArea,
+      pauses,
+      pauseReasonsKnown,
+      tickets,
       daySeconds: input.basis === "uteis" ? businessDaySeconds(calendar) : 86_400,
       measuredAt: now.toISOString(),
     },

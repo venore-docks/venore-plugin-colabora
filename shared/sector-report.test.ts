@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -192,5 +192,44 @@ describe("idade, variação, ordenação e saldo", () => {
 
   it("período sem nenhum chamado: série zerada e sem erro", () => {
     expect(openBalanceSeries([], { now: NOW, days: 7, timezone: "America/Sao_Paulo" }).every((point) => point.open === 0)).toBe(true);
+  });
+});
+
+describe("chamados do setor e pausas", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const base = { updated_at: "2026-12-09T12:00:00Z" };
+  const names = new Map([[7, "Ana"]]);
+  const mk = (id: number, extra: Record<string, unknown>) => ({ id, group_id: 1, number: `10${id}`, title: `Chamado ${id}`, group: "TI", state: "Em andamento", owner_id: 7, created_at: "2026-12-08T12:00:00Z", ...base, ...extra }) as unknown as ReportTicket;
+
+  it("lista só os abertos: vencido primeiro, depois sem responsável, depois o mais antigo", () => {
+    const tickets = [
+      mk(1, { created_at: "2026-12-09T12:00:00Z" }),
+      mk(2, { state: "Finalizado" }),
+      mk(3, { owner_id: 1, state: "Novo" }),
+      mk(4, { prazo_entrega: "2026-12-01T12:00:00Z", created_at: "2026-12-09T00:00:00Z" }),
+      mk(5, { created_at: "2026-12-01T12:00:00Z" }),
+    ];
+    const { lines, total } = openTicketLines(tickets, { now, calendar: FALLBACK_CALENDAR, ownerNames: names });
+    expect(total).toBe(4);
+    expect(lines.map((line) => line.id)).toEqual([4, 3, 5, 1]);
+    expect(lines[0]).toMatchObject({ overdue: true, ownerName: "Ana", number: "104" });
+    expect(lines[1].ownerName).toBeNull();
+  });
+
+  it("corta a lista no limite e diz o total", () => {
+    const tickets = [1, 2, 3].map((id) => mk(id, {}));
+    const { lines, total } = openTicketLines(tickets, { now, calendar: FALLBACK_CALENDAR, ownerNames: names, limit: 2 });
+    expect([lines.length, total]).toEqual([2, 3]);
+  });
+
+  it("pausas: motivo e início vêm do intervalo aberto; sem registro, motivo vazio; mais antigo primeiro", () => {
+    const pauses = openPauseByTicket([
+      { ticketId: 1, stateName: "Em pausa", startedAt: new Date("2026-12-09T12:00:00Z"), endedAt: null, motivoPausa: "aguardando_peca" },
+      { ticketId: 2, stateName: "Em pausa", startedAt: new Date("2026-12-01T12:00:00Z"), endedAt: new Date("2026-12-02T12:00:00Z"), motivoPausa: "x" },
+      { ticketId: 4, stateName: "Em andamento", startedAt: new Date("2026-12-01T12:00:00Z"), endedAt: null, motivoPausa: null },
+    ]);
+    expect([...pauses.keys()]).toEqual([1]);
+    const lines = pausedTicketLines([mk(1, { state: "Em pausa" }), mk(2, { state: "Em pausa" }), mk(3, { state: "Em andamento" })], pauses, { now, ownerNames: names });
+    expect(lines.map((line) => [line.id, line.reason, line.sinceS])).toEqual([[1, "aguardando_peca", 86_400], [2, "", null]]);
   });
 });

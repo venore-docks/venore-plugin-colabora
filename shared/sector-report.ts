@@ -228,3 +228,79 @@ export function buildSectorReport(groups: readonly GroupRef[], tickets: readonly
 export function rankReportRows(rows: readonly SectorReportRow[]): SectorReportRow[] {
   return [...rows].sort((a, b) => b.overdue - a.overdue || b.unassigned - a.unassigned || b.open - a.open || a.label.localeCompare(b.label, "pt-BR"));
 }
+
+// ── Chamados do setor e pausas por setor (v1.45.0) ─────────────────────────────────────────────────────────────────────
+
+// Campos extras que o Zammad devolve na busca (expand=true) e que a lista mostra. Nunca o solicitante.
+export type ReportTicketInfo = ReportTicket & { number?: string; title?: string; group?: string };
+
+export type SectorTicketLine = {
+  id: number;
+  number: string;
+  title: string;
+  // Setor onde o chamado está (o subsetor, quando há).
+  group: string;
+  state: string;
+  ownerName: string | null;
+  // Idade desde a abertura, em segundos (calculada no servidor: a tela não depende do relógio do navegador).
+  ageS: number;
+  overdue: boolean;
+  dueSoon: boolean;
+};
+
+// Os chamados em aberto de um conjunto de setores, do que mais pede atenção ao menos: prazo vencido, depois sem
+// responsável, depois o mais antigo. `limit` corta a lista (a tela diz quantos há no total).
+export function openTicketLines(tickets: readonly ReportTicketInfo[], options: { now: Date; calendar: BusinessCalendar; ownerNames: ReadonlyMap<number, string>; limit?: number }): { lines: SectorTicketLine[]; total: number } {
+  const open = tickets.filter((ticket) => isOpenTicket(ticket));
+  const lines = open.map((ticket) => {
+    const step = describeState(ticket.state ?? "").step ?? flowStepOf(ticket.state);
+    const ownerId = isUnassigned(ticket.owner_id) ? null : ticket.owner_id;
+    const bucket = deadlineBucketOf({ step, ownerId, deadline: deadlineOf(ticket) }, options.now, options.calendar);
+    const created = new Date(ticket.created_at).getTime();
+    return {
+      id: ticket.id,
+      number: ticket.number ?? String(ticket.id),
+      title: ticket.title ?? "",
+      group: ticket.group ?? "",
+      state: ticket.state,
+      ownerName: ownerId === null ? null : (options.ownerNames.get(ownerId) ?? "Responsável"),
+      ageS: Number.isNaN(created) ? 0 : Math.max(0, Math.floor((options.now.getTime() - created) / 1000)),
+      overdue: bucket === "vencido",
+      dueSoon: bucket === "em_breve",
+    };
+  });
+  lines.sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.ownerName !== null) - Number(b.ownerName !== null) || b.ageS - a.ageS || a.id - b.id);
+  return { lines: lines.slice(0, options.limit ?? lines.length), total: lines.length };
+}
+
+export type PausedTicketLine = { id: number; number: string; title: string; ownerName: string | null; reason: string; sinceS: number | null };
+
+// Os chamados em pausa AGORA de um conjunto de setores. O motivo e o início vêm do intervalo aberto em Em pausa
+// (retrato do banco, por chamado); sem registro, o motivo fica vazio e o início é desconhecido (null). Mais tempo em pausa primeiro.
+export function pausedTicketLines(tickets: readonly ReportTicketInfo[], openPauses: ReadonlyMap<number, { reason: string; since: Date }>, options: { now: Date; ownerNames: ReadonlyMap<number, string> }): PausedTicketLine[] {
+  return tickets
+    .filter((ticket) => isOpenTicket(ticket) && flowStepOf(ticket.state) === "em_pausa")
+    .map((ticket) => {
+      const pause = openPauses.get(ticket.id);
+      return {
+        id: ticket.id,
+        number: ticket.number ?? String(ticket.id),
+        title: ticket.title ?? "",
+        ownerName: isUnassigned(ticket.owner_id) ? null : (options.ownerNames.get(ticket.owner_id as number) ?? "Responsável"),
+        reason: pause?.reason ?? "",
+        sinceS: pause ? Math.max(0, Math.floor((options.now.getTime() - pause.since.getTime()) / 1000)) : null,
+      };
+    })
+    .sort((a, b) => (b.sinceS ?? -1) - (a.sinceS ?? -1) || a.id - b.id);
+}
+
+// Intervalos abertos em Em pausa, por chamado (o mais recente vence se houver mais de um).
+export function openPauseByTicket(intervals: readonly { ticketId: number; stateName: string | null; startedAt: Date; endedAt: Date | null; motivoPausa: string | null }[]): Map<number, { reason: string; since: Date }> {
+  const result = new Map<number, { reason: string; since: Date }>();
+  for (const row of intervals) {
+    if (row.endedAt !== null || flowStepOf(row.stateName) !== "em_pausa") continue;
+    const previous = result.get(row.ticketId);
+    if (!previous || row.startedAt.getTime() > previous.since.getTime()) result.set(row.ticketId, { reason: row.motivoPausa ?? "", since: row.startedAt });
+  }
+  return result;
+}

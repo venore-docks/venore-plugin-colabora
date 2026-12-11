@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { ArrowDown, ChevronRight } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
-import { durationLabel } from "../../shared/format";
-import { sortSectorRows, type SectorReportRow, type SectorSortKey } from "../../shared/sector-report";
+import { durationLabel, elapsedLabel } from "../../shared/format";
+import { sortSectorRows, type SectorReportRow, type SectorSortKey, type SectorTicketLine } from "../../shared/sector-report";
 
 // Tabela "Por setor" da Visão da direção: todos os setores, uma linha cada, ordenável pela coluna. A seta abre os
 // subsetores na própria tabela. Só números agregados (nenhum chamado, nenhum solicitante).
@@ -60,7 +60,34 @@ function Row({ row, max, daySeconds, managers, child, toggle }: { row: SectorRep
   );
 }
 
-export function DirectorSectorTable({ rows, childrenOf, managers, daySeconds }: { rows: SectorReportRow[]; childrenOf: Record<string, SectorReportRow[]>; managers: Record<string, string[]>; daySeconds: number }) {
+// Os chamados em aberto do setor: número, título, onde está, com quem e há quanto tempo. Nunca o solicitante.
+function TicketList({ lines, total }: { lines: SectorTicketLine[]; total: number }) {
+  return (
+    <div className="border-t px-4 py-3 ps-12">
+      <p className="mb-2 text-xs font-semibold text-foreground">
+        Chamados em aberto
+        <span className="ms-1 font-normal text-muted-foreground">{total > lines.length ? `(${lines.length} mais urgentes de ${total})` : `(${total})`}</span>
+      </p>
+      <ul className="divide-y rounded-md border bg-card">
+        {lines.map((line) => (
+          <li key={line.id} className="px-3 py-2">
+            <p className="flex min-w-0 items-baseline gap-2 text-sm">
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">#{line.number}</span>
+              <span className="min-w-0 truncate text-foreground">{line.title}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {line.group} · {line.state} · {line.ownerName ?? "Sem responsável"} · aberto {elapsedLabel(line.ageS * 1000)}
+              {line.overdue && <span className="font-semibold text-destructive"> · Prazo vencido</span>}
+              {line.dueSoon && !line.overdue && <span> · Prazo vence em breve</span>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function DirectorSectorTable({ rows, childrenOf, managers, ticketsOf, daySeconds }: { rows: SectorReportRow[]; childrenOf: Record<string, SectorReportRow[]>; managers: Record<string, string[]>; ticketsOf: Record<string, { lines: SectorTicketLine[]; total: number }>; daySeconds: number }) {
   const [sortKey, setSortKey] = useState<SectorSortKey>("open");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const max = Math.max(1, ...rows.map((row) => row.open));
@@ -108,6 +135,7 @@ export function DirectorSectorTable({ rows, childrenOf, managers, daySeconds }: 
       <ul className="divide-y">
         {sorted.map((row) => {
           const kids = (childrenOf[row.key] ?? []).filter((kid) => kid.open > 0 || kid.entered > 0 || kid.finished > 0);
+          const list = ticketsOf[row.key];
           const expanded = open.has(row.key);
           return (
             <li key={row.key}>
@@ -117,8 +145,8 @@ export function DirectorSectorTable({ rows, childrenOf, managers, daySeconds }: 
                 daySeconds={daySeconds}
                 managers={managers[row.key] ?? []}
                 toggle={
-                  kids.length > 0 ? (
-                    <button type="button" onClick={() => toggle(row.key)} aria-expanded={expanded} aria-label={`Subsetores de ${row.label}`} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                  kids.length > 0 || list ? (
+                    <button type="button" onClick={() => toggle(row.key)} aria-expanded={expanded} aria-label={`Subsetores e chamados de ${row.label}`} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                       <ChevronRight className={cn("size-4 transition-transform rtl:rotate-180", expanded && "rotate-90 rtl:rotate-90")} aria-hidden />
                     </button>
                   ) : (
@@ -126,7 +154,7 @@ export function DirectorSectorTable({ rows, childrenOf, managers, daySeconds }: 
                   )
                 }
               />
-              {expanded && (
+              {expanded && kids.length > 0 && (
                 <ul className="divide-y border-t">
                   {sortSectorRows(kids, sortKey).map((kid) => (
                     <li key={kid.key}>
@@ -135,6 +163,7 @@ export function DirectorSectorTable({ rows, childrenOf, managers, daySeconds }: 
                   ))}
                 </ul>
               )}
+              {expanded && list && <TicketList lines={list.lines} total={list.total} />}
             </li>
           );
         })}
