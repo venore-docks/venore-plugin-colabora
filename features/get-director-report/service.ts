@@ -1,6 +1,6 @@
 import { loadDirUsers, managersOfGroup } from "../../shared/directory";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { buildSectorReport, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, resolveListWindow, stateBreakdown, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
+import { buildSectorReport, openBalanceSeries, openPauseByTicket, openStateByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, resolveListWindow, stateBreakdown, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { PAUSE_REASON_FIELD } from "../../shared/flow";
 import { stageBars, type StageBar } from "../../shared/manager-insights";
@@ -72,6 +72,7 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   const stagesByArea: Record<string, StageBar[]> = {};
   const pauseLabels = new Map<string, string>();
   let openPauses = new Map<number, { reason: string; since: Date }>();
+  let stateSince = new Map<number, { state: string; since: Date }>();
   let pauseReasonsKnown = true;
   try {
     const visible = new Set(countable.map((ticket) => ticket.id));
@@ -80,6 +81,7 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
     const labels = new Map(flattenOptions(schema.data.attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => [option.value, option.label]));
     for (const [value, label] of labels) pauseLabels.set(value, label);
     openPauses = openPauseByTicket(intervals);
+    stateSince = openStateByTicket(intervals);
     const since = new Date(now.getTime() - input.days * DAY_MS);
     for (const area of report.areas) {
       const ids = new Set(area.groupIds);
@@ -105,7 +107,7 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   for (const area of report.areas) {
     const ids = new Set(area.groupIds);
     const own = (countable as ReportTicketInfo[]).filter((ticket) => ids.has(ticket.group_id));
-    if (area.open > 0) tickets[area.key] = openTicketLines(own, { now, calendar, ownerNames: userNames, limit: TICKET_LIST_LIMIT });
+    if (area.open > 0) tickets[area.key] = openTicketLines(own, { now, calendar, ownerNames: userNames, stateSince, limit: TICKET_LIST_LIMIT });
     const paused = pausedTicketLines(own, openPauses, { now, ownerNames: userNames }).map((line) => ({ ...line, reasonLabel: line.reason === "" ? "Sem motivo informado" : (pauseLabels.get(line.reason) ?? line.reason) }));
     if (paused.length === 0) continue;
     const counts = new Map<string, number>();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, resolveListWindow, stateBreakdown, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, openPauseByTicket, openStateByTicket, openTicketLines, pausedTicketLines, resolveListWindow, stateBreakdown, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -214,6 +214,17 @@ describe("chamados do setor e pausas", () => {
     expect(lines.map((line) => line.id)).toEqual([4, 3, 5, 1]);
     expect(lines[0]).toMatchObject({ overdue: true, ownerName: "Ana", number: "104" });
     expect(lines[1].ownerName).toBeNull();
+  });
+
+  it("mostra há quanto tempo o chamado está no estado atual, só se o registro for do mesmo estado", () => {
+    const since = openStateByTicket([
+      { ticketId: 1, stateName: "Em andamento", startedAt: new Date("2026-12-09T12:00:00Z"), endedAt: null },
+      { ticketId: 2, stateName: "Novo", startedAt: new Date("2026-12-01T12:00:00Z"), endedAt: null },
+      { ticketId: 3, stateName: "Em andamento", startedAt: new Date("2026-12-01T12:00:00Z"), endedAt: new Date("2026-12-02T12:00:00Z") },
+    ]);
+    const { lines } = openTicketLines([mk(1, {}), mk(2, {}), mk(3, {}), mk(4, {})], { now, calendar: FALLBACK_CALENDAR, ownerNames: names, stateSince: since });
+    const byId = new Map(lines.map((line) => [line.id, line.stateAgeS]));
+    expect([byId.get(1), byId.get(2), byId.get(3), byId.get(4)]).toEqual([86_400, null, null, null]);
   });
 
   it("corta a lista no limite e diz o total", () => {

@@ -244,19 +244,23 @@ export type SectorTicketLine = {
   ownerName: string | null;
   // Idade desde a abertura, em segundos (calculada no servidor: a tela não depende do relógio do navegador).
   ageS: number;
+  // Há quanto tempo está NESTE estado (intervalo aberto do banco). null = sem registro, ou registro de outro estado.
+  stateAgeS: number | null;
   overdue: boolean;
   dueSoon: boolean;
 };
 
 // Os chamados em aberto de um conjunto de setores, do que mais pede atenção ao menos: prazo vencido, depois sem
 // responsável, depois o mais antigo. `limit` corta a lista (a tela diz quantos há no total).
-export function openTicketLines(tickets: readonly ReportTicketInfo[], options: { now: Date; calendar: BusinessCalendar; ownerNames: ReadonlyMap<number, string>; limit?: number }): { lines: SectorTicketLine[]; total: number } {
+export function openTicketLines(tickets: readonly ReportTicketInfo[], options: { now: Date; calendar: BusinessCalendar; ownerNames: ReadonlyMap<number, string>; stateSince?: ReadonlyMap<number, { state: string; since: Date }>; limit?: number }): { lines: SectorTicketLine[]; total: number } {
   const open = tickets.filter((ticket) => isOpenTicket(ticket));
   const lines = open.map((ticket) => {
     const step = describeState(ticket.state ?? "").step ?? flowStepOf(ticket.state);
     const ownerId = isUnassigned(ticket.owner_id) ? null : ticket.owner_id;
     const bucket = deadlineBucketOf({ step, ownerId, deadline: deadlineOf(ticket) }, options.now, options.calendar);
     const created = new Date(ticket.created_at).getTime();
+    const since = options.stateSince?.get(ticket.id);
+    const sameState = since !== undefined && since.state.trim().toLowerCase() === (ticket.state ?? "").trim().toLowerCase();
     return {
       id: ticket.id,
       number: ticket.number ?? String(ticket.id),
@@ -265,6 +269,7 @@ export function openTicketLines(tickets: readonly ReportTicketInfo[], options: {
       state: ticket.state,
       ownerName: ownerId === null ? null : (options.ownerNames.get(ownerId) ?? "Responsável"),
       ageS: Number.isNaN(created) ? 0 : Math.max(0, Math.floor((options.now.getTime() - created) / 1000)),
+      stateAgeS: sameState ? Math.max(0, Math.floor((options.now.getTime() - since.since.getTime()) / 1000)) : null,
       overdue: bucket === "vencido",
       dueSoon: bucket === "em_breve",
     };
@@ -363,4 +368,15 @@ export function resolveListWindow(input: ListWindowInput, now: Date): ListWindow
     return { kind: "custom", from, to, de: input.de, ate: input.ate, invalid: false };
   }
   return input.lista === "7" ? back(7, "7", false) : back(30, "30", false);
+}
+
+// Desde quando cada chamado está no estado atual: o intervalo ABERTO do banco (o mais recente, se houver mais de um).
+export function openStateByTicket(intervals: readonly { ticketId: number; stateName: string | null; startedAt: Date; endedAt: Date | null }[]): Map<number, { state: string; since: Date }> {
+  const result = new Map<number, { state: string; since: Date }>();
+  for (const row of intervals) {
+    if (row.endedAt !== null || !row.stateName) continue;
+    const previous = result.get(row.ticketId);
+    if (!previous || row.startedAt.getTime() > previous.since.getTime()) result.set(row.ticketId, { state: row.stateName, since: row.startedAt });
+  }
+  return result;
 }

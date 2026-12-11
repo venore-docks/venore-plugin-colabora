@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Visão da direção · lista por situação</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.88 0.008 275); --primary: oklch(0.52 0.099 210.2); --ring: oklch(0.52 0.099 210.2);
+    --destructive: oklch(0.55 0.2 25);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); padding: 20px; }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .page { max-width: 1100px; margin: 0 auto; background: var(--background); border: 1px solid var(--border); border-radius: 14px; padding: 24px 28px 32px; display: grid; gap: 14px; }
+  .note { font-size: 12.5px; color: var(--muted-foreground); background: var(--card); border: 1px dashed var(--border); border-radius: 8px; padding: 8px 12px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  h2 { font-size: 14px; font-weight: 600; }
+  .sub, .hint { font-size: 12.5px; color: var(--muted-foreground); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-size: 13.5px; }
+  .chip.sm { padding: 4px 10px; font-size: 12.5px; }
+  .chip[aria-pressed="true"] { background: var(--muted); border-color: color-mix(in oklab, var(--foreground) 30%, var(--border)); color: var(--foreground); font-weight: 500; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .kpi .lbl { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi .val { font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+  .kpi .nt { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi .nt b { color: var(--foreground); }
+  .red { color: var(--destructive); font-weight: 600; }
+  .two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+  .chart text { fill: var(--muted-foreground); font-size: 11px; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted-foreground); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .filters { display: grid; gap: 8px; margin: 10px 0 14px; }
+  .custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+  .custom label { font-size: 12px; color: var(--muted-foreground); }
+  .custom input { display: block; margin-top: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; background: var(--card); font-size: 13.5px; }
+  .lines { list-style: none; padding: 0; display: grid; gap: 12px; }
+  .lines .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .lines .top b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lines .pct { font-size: 12.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .track { height: 6px; border-radius: 3px; background: var(--muted); overflow: hidden; margin: 4px 0 2px; }
+  .track span { display: block; height: 100%; border-radius: 3px; background: var(--primary); transition: width .2s; }
+  @media (max-width: 760px) { .kpis, .two { grid-template-columns: 1fr; } body { padding: 8px; } .page { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="note">Mockup com dados fictícios. Mostra só o topo da tela: os indicadores, o gráfico e a nova lista. Clique em "Última semana", "Últimos 30 dias" ou informe as datas para ver a lista mudar.</p>
+
+  <div class="row">
+    <div><h1>Visão da direção</h1><p class="sub">Números de todos os setores e os chamados de cada um. Sem dados dos solicitantes.</p></div>
+    <div class="chips" aria-label="Período da tela">
+      <button class="chip">7 dias</button><button class="chip" aria-pressed="true">30 dias</button><button class="chip">90 dias</button>
+      <button class="chip" aria-pressed="true">Horas úteis</button><button class="chip">Tempo corrido</button>
+    </div>
+  </div>
+  <p class="hint">Horas úteis: conta só o expediente do calendário da instituição, sem noites, fins de semana e feriados. Vale para os tempos desta tela.</p>
+
+  <div class="kpis">
+    <div class="card kpi"><p class="lbl">Em aberto agora</p><p class="val">148</p><p class="nt"><b>12 a menos</b> que há 30 dias</p></div>
+    <div class="card kpi"><p class="lbl">Sem responsável agora</p><p class="val">13</p><p class="nt">O mais antigo espera <b>há 4 d</b></p></div>
+    <div class="card kpi"><p class="lbl">Prazo vencido agora</p><p class="val red">3</p><p class="nt"><span class="red">Fora do prazo.</span> Outros 9 vencem em breve</p></div>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>Entraram e finalizados</h2>
+      <p class="hint" style="margin-bottom:8px">Por semana, nos últimos 30 dias. Entraram 212, finalizados 224.</p>
+      <div class="legend"><span><i style="background:color-mix(in oklab,var(--muted-foreground) 55%,var(--card))"></i>Entraram</span><span><i style="background:var(--primary)"></i>Finalizados</span></div>
+      <svg class="chart" viewBox="0 0 520 190" role="img" aria-label="Entraram e finalizados por semana">
+        <g stroke="var(--border)"><line x1="30" x2="515" y1="20" y2="20"/><line x1="30" x2="515" y1="65" y2="65"/><line x1="30" x2="515" y1="110" y2="110"/><line x1="30" x2="515" y1="155" y2="155"/></g>
+        <g text-anchor="end"><text x="24" y="24">80</text><text x="24" y="69">60</text><text x="24" y="114">40</text><text x="24" y="159">20</text></g>
+        <g fill="color-mix(in oklab,var(--muted-foreground) 55%,var(--card))"><rect x="55" y="62" width="30" height="93" rx="3"/><rect x="170" y="52" width="30" height="103" rx="3"/><rect x="285" y="75" width="30" height="80" rx="3"/><rect x="400" y="68" width="30" height="87" rx="3"/></g>
+        <g fill="var(--primary)"><rect x="89" y="48" width="30" height="107" rx="3"/><rect x="204" y="58" width="30" height="97" rx="3"/><rect x="319" y="56" width="30" height="99" rx="3"/><rect x="434" y="70" width="30" height="85" rx="3"/></g>
+        <g text-anchor="middle"><text x="87" y="176">16/11</text><text x="202" y="176">23/11</text><text x="317" y="176">30/11</text><text x="432" y="176">07/12</text></g>
+      </svg>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>Chamados abertos no período</h2>
+      <p class="hint" id="hint"></p>
+      <div class="filters">
+        <div class="chips">
+          <button class="chip sm" data-k="7">Última semana</button>
+          <button class="chip sm" data-k="30" aria-pressed="true">Últimos 30 dias</button>
+        </div>
+        <div class="custom">
+          <label>De<input type="date" id="de" value="2026-12-01" /></label>
+          <label>Até<input type="date" id="ate" value="2026-12-10" /></label>
+          <button class="chip sm" id="apply">Ver período</button>
+        </div>
+      </div>
+      <ul class="lines" id="lines"></ul>
+    </section>
+  </div>
+</div>
+
+<script>
+  const data = {
+    "7":  { total: 51,  v: [12, 21, 6, 3, 9],  label: "na última semana" },
+    "30": { total: 212, v: [38, 74, 24, 17, 59], label: "nos últimos 30 dias" },
+    custom: { total: 96, v: [19, 33, 11, 8, 25], label: "de 01/12/2026 a 10/12/2026" },
+  };
+  const names = [
+    ["chamado com o gestor", "chamados com o gestor", "Novo, Em análise, Autorizado, Reavaliação"],
+    ["chamado em atendimento", "chamados em atendimento", "Atribuído, Em andamento, Em pausa"],
+    ["chamado aguardando o solicitante", "chamados aguardando o solicitante", "Aguardando solicitante, Não autorizado"],
+    ["chamado concluído", "chamados concluídos", "O solicitante ainda aprova ou contesta"],
+    ["chamado finalizado", "chamados finalizados", "Encerrados"],
+  ];
+  function show(key) {
+    const d = data[key];
+    document.querySelectorAll("[data-k]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === key)));
+    document.getElementById("apply").setAttribute("aria-pressed", String(key === "custom"));
+    document.getElementById("hint").textContent = d.total + " chamados abertos " + d.label + ", e onde estão agora.";
+    document.getElementById("lines").innerHTML = names.map((n, i) => {
+      const v = d.v[i], pct = Math.round(v / d.total * 100);
+      return '<li><div class="top"><span><b>' + v + "</b> " + (v === 1 ? n[0] : n[1]) + '</span><span class="pct">' + pct + '%</span></div><div class="track"><span style="width:' + pct + '%"></span></div><p class="hint">' + n[2] + "</p></li>";
+    }).join("");
+  }
+  document.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => show(b.dataset.k)));
+  document.getElementById("apply").addEventListener("click", () => show("custom"));
+  show("30");
+</script>
+</body>
+</html>

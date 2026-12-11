@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ArrowDown, ChevronRight } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import { durationLabel, elapsedLabel } from "../../shared/format";
+import { describeState } from "../../shared/ticket-state";
+import { StateBadge } from "../public/shared";
 import { sortSectorRows, type SectorReportRow, type SectorSortKey, type SectorTicketLine } from "../../shared/sector-report";
 
 // Tabela "Por setor" da Visão da direção: todos os setores, uma linha cada, ordenável pela coluna. A seta abre os
@@ -75,11 +77,15 @@ function TicketList({ lines, total }: { lines: SectorTicketLine[]; total: number
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">#{line.number}</span>
               <span className="min-w-0 truncate text-foreground">{line.title}</span>
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {line.group} · {line.state} · {line.ownerName ?? "Sem responsável"} · aberto {elapsedLabel(line.ageS * 1000)}
-              {line.overdue && <span className="font-semibold text-destructive"> · Prazo vencido</span>}
-              {line.dueSoon && !line.overdue && <span> · Prazo vence em breve</span>}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <StateBadge label={describeState(line.state).label} tone={describeState(line.state).tone} color={describeState(line.state).color} />
+              {line.stateAgeS !== null && <span>{elapsedLabel(line.stateAgeS * 1000)} neste estado</span>}
+              <span>· {line.group}</span>
+              <span>· {line.ownerName ?? "Sem responsável"}</span>
+              <span>· aberto {elapsedLabel(line.ageS * 1000)}</span>
+              {line.overdue && <span className="font-semibold text-destructive">· Prazo vencido</span>}
+              {line.dueSoon && !line.overdue && <span>· Prazo vence em breve</span>}
+            </div>
           </li>
         ))}
       </ul>
