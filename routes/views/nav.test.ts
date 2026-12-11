@@ -34,3 +34,16 @@ describe("navegação do Diretor Geral", () => {
     expect(navItemsFor(PORTAL_SURFACE, { isStaff: true, isSupervisor: true }).map((item) => item.key)).not.toContain("report");
   });
 });
+
+describe("navegação com a flag Relatório Geral", () => {
+  it("sem conta no Zammad: só o relatório", () => {
+    const who = { isStaff: false, isSupervisor: false, hasGeneralReport: true, reportOnly: true };
+    expect(navItemsFor(PORTAL_SURFACE, who).map((item) => item.key)).toEqual(["report"]);
+    expect(navItemsFor(APP_SURFACE, who).map((item) => item.key)).toEqual(["report"]);
+  });
+
+  it("com conta: acrescenta o relatório ao que o papel já dá", () => {
+    expect(navItemsFor(PORTAL_SURFACE, { isStaff: false, isSupervisor: false, hasGeneralReport: true }).map((item) => item.key)).toEqual(["report", "home", "mine", "new"]);
+    expect(navItemsFor(PORTAL_SURFACE, { isStaff: true, isSupervisor: true, hasGeneralReport: true }).map((item) => item.key)).toContain("report");
+  });
+});

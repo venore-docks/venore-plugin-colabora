@@ -1,0 +1,75 @@
+import { findUserByEmail } from "@venore/plugin-sdk/auth";
+import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
+import type { OperationResult } from "@venore/plugin-sdk";
+import { loadDirRoles, loadDirUsers } from "../../shared/directory";
+import { parsePastedEmails } from "../../shared/people-groups";
+import { integrationAccount } from "../../shared/report-access";
+import { deleteReportViewer, insertReportViewer, isReportViewer, listReportViewers } from "../../shared/report-viewers-store";
+import { failure } from "../../shared/results";
+import { loadSchema } from "../../shared/schema";
+import { effectiveAccess } from "../../shared/team-rules";
+import type { AddViewersResult, IntegrationReaderView, RemoveViewerResult, ReportAccessResult } from "./types";
+
+// Quem tem a flag "Relatório Geral" (v1.42.0). Só quem administra o Colabora mexe aqui (o handler confere). A flag NÃO
+// muda nada no Zammad: só decide quem abre a Visão da direção; os números vêm da conta da integração.
+
+async function audit<T>(actorId: string, useCase: string, run: () => Promise<OperationResult<T>>): Promise<OperationResult<T>> {
+  const handle = beginOperation({ useCase: `colabora.${useCase}`, actor: { id: actorId, type: "user" }, kind: "write" });
+  const result = await run();
+  endOperation(handle, result);
+  return result;
+}
+
+async function readerView(): Promise<{ reader: IntegrationReaderView | null; error: string | null }> {
+  const account = await integrationAccount();
+  if (!account.success) return { reader: null, error: "Não foi possível identificar a conta da integração do Zammad agora." };
+  const [users, roles, schema] = await Promise.all([loadDirUsers(), loadDirRoles(), loadSchema()]);
+  const name = [account.data.firstname, account.data.lastname].filter(Boolean).join(" ").trim() || null;
+  const activeGroups = schema.success ? schema.data.groups.filter((group) => group.active !== false) : [];
+  const me = users?.find((user) => user.id === account.data.id);
+  const access = me && roles ? effectiveAccess(me, roles) : null;
+  const readable = access ? activeGroups.filter((group) => (access.get(group.id)?.size ?? 0) > 0).length : 0;
+  return { reader: { name, email: account.data.email, readableSectors: readable, totalSectors: activeGroups.length }, error: null };
+}
+
+export async function listReportAccess(): Promise<ReportAccessResult> {
+  const [rows, { reader, error }] = await Promise.all([listReportViewers(), readerView()]);
+  return {
+    success: true,
+    data: {
+      viewers: rows.map((row) => ({ actorId: row.actorId, email: row.email, name: row.name, createdAt: row.createdAt.toISOString() })),
+      reader,
+      readerError: error,
+    },
+  };
+}
+
+// Cola de e-mails: dá a flag a quem tem conta aprovada no portal e informa o resto.
+export async function addReportViewers(actorId: string, text: string): Promise<AddViewersResult> {
+  return audit(actorId, "add-report-viewers", async () => {
+    const parsed = parsePastedEmails(text);
+    if (parsed.emails.length === 0 && parsed.invalid.length === 0) return failure("no_emails", "Cole ao menos um e-mail.");
+    const outcome = { added: [] as string[], alreadyHave: [] as string[], notFound: [] as string[], invalid: parsed.invalid, truncated: parsed.truncated };
+    for (const email of parsed.emails) {
+      const found = await findUserByEmail({ email });
+      if (!found.success || found.data.status !== "approved") {
+        outcome.notFound.push(email);
+        continue;
+      }
+      if (await isReportViewer(found.data.id)) {
+        outcome.alreadyHave.push(found.data.email);
+        continue;
+      }
+      await insertReportViewer({ actorId: found.data.id, email: found.data.email, name: found.data.name, addedBy: actorId });
+      outcome.added.push(found.data.email);
+    }
+    return { success: true, data: outcome };
+  });
+}
+
+export async function removeReportViewer(actorId: string, viewerId: string): Promise<RemoveViewerResult> {
+  return audit(actorId, "remove-report-viewer", async () => {
+    await deleteReportViewer(viewerId);
+    return { success: true, data: undefined };
+  });
+}

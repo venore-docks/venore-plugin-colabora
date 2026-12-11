@@ -8,7 +8,7 @@ import type { Surface } from "../../shared/routes";
 //   equipe       + Planner, quando o plugin Planner está ativo (`hasPlanner`, preenchido em views/context.ts)
 export type NavKey = "report" | "home" | "assigned" | "queue" | "team" | "planner" | "mine" | "new";
 
-export type Who = { isStaff: boolean; isSupervisor: boolean; hasPlanner?: boolean; isDirector?: boolean };
+export type Who = { isStaff: boolean; isSupervisor: boolean; hasPlanner?: boolean; isDirector?: boolean; hasGeneralReport?: boolean; reportOnly?: boolean };
 
 type Audience = "all" | "staff" | "supervisor" | "director";
 
@@ -37,6 +37,10 @@ export type NavItem = { key: NavKey; label: string; shortLabel: string; icon: Lu
 
 function visibleTo(def: NavDef, who: Who): boolean {
   if (def.key === "planner" && !who.hasPlanner) return false;
+  // Quem tem só a flag Relatório Geral e nenhuma conta no Zammad: só o relatório.
+  if (who.reportOnly) return def.key === "report";
+  // Flag Relatório Geral com conta: acrescenta o relatório ao que a pessoa já tem pelo papel.
+  if (who.hasGeneralReport && !who.isDirector && def.key === "report") return true;
   // O Diretor Geral só tem o relatório (e, como colaborador, abrir e acompanhar os próprios chamados).
   if (who.isDirector) return def.key === "report" || def.key === "mine" || def.key === "new";
   if (def.audience === "director") return false;

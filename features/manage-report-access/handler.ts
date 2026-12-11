@@ -1,0 +1,27 @@
+import type { OperationResult } from "@venore/plugin-sdk";
+import { authorizeActor } from "@venore/plugin-sdk/rbac";
+import { COLABORA_PERMISSIONS } from "../../shared/permissions";
+import { addReportViewers, listReportAccess, removeReportViewer } from "./service";
+import type { AddViewersResult, RemoveViewerResult, ReportAccessResult } from "./types";
+
+// Só quem administra o Colabora (settings.manage) concede ou tira a flag Relatório Geral.
+async function authorizeManager(): Promise<OperationResult<string>> {
+  const authz = await authorizeActor(COLABORA_PERMISSIONS.settingsManage);
+  if (!authz.authorized) return { success: false, error: authz.error };
+  return { success: true, data: authz.actorId };
+}
+
+export async function listReportAccessHandler(): Promise<ReportAccessResult> {
+  const actor = await authorizeManager();
+  return actor.success ? listReportAccess() : actor;
+}
+
+export async function addReportViewersHandler(text: string): Promise<AddViewersResult> {
+  const actor = await authorizeManager();
+  return actor.success ? addReportViewers(actor.data, text) : actor;
+}
+
+export async function removeReportViewerHandler(viewerId: string): Promise<RemoveViewerResult> {
+  const actor = await authorizeManager();
+  return actor.success ? removeReportViewer(actor.data, viewerId) : actor;
+}

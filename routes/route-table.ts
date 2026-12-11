@@ -6,6 +6,7 @@ import AdminGroupsPage from "./admin/grupos/page";
 import AdminSectorEditPage from "./admin/setores/editar-page";
 import AdminSectorsPage from "./admin/setores/page";
 import AdminTestsPage from "./admin/testes/page";
+import AdminReportsPage from "./admin/relatorios/page";
 import AdminTvsPage from "./admin/tvs/page";
 import AdminNotificationsPage from "./admin/notificacoes/page";
 import AdminTextsPage from "./admin/textos/page";
@@ -38,6 +39,7 @@ export const colaboraRouteTable: PluginRouteTable = {
     { pattern: "notificacoes", Component: asPluginPage(AdminNotificationsPage) },
     { pattern: "testes", Component: asPluginPage(AdminTestsPage) },
     { pattern: "tvs", Component: asPluginPage(AdminTvsPage) },
+    { pattern: "relatorios", Component: asPluginPage(AdminReportsPage) },
   ],
   public: [
     { pattern: "colabora", Component: asPluginPage(portalEntries.Home) },

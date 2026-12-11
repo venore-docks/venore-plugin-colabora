@@ -1,4 +1,4 @@
-import { isDirectorFor, loadDirUsers, managersOfGroup } from "../../shared/directory";
+import { loadDirUsers, managersOfGroup } from "../../shared/directory";
 import { readDirectorThresholds } from "../../shared/director-settings";
 import { loadBusinessCalendar } from "../../shared/calendar";
 import { buildSectorReport, openBalanceSeries, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
@@ -35,12 +35,11 @@ async function managerNamesFor(rows: readonly { key: string; groupIds: number[] 
   return result;
 }
 
-// Relatório dos setores (v1.27.0): só o Diretor Geral. Lê os chamados de cada setor em nome dele (o Zammad devolve só o
+// Relatório dos setores (v1.27.0). Quem pode ver já foi decidido em shared/report-access.ts; `requester` é QUEM LÊ (o Diretor
+// Geral ou a conta da integração). Lê os chamados de cada setor em nome dele (o Zammad devolve só o
 // que o papel dele enxerga) e entrega NÚMEROS por setor, sem nenhum chamado individual. Chamados de teste e resolvidos
 // na abertura ficam fora, como em toda estatística do plugin.
 export async function getDirectorReport(requester: Requester, input: DirectorReportInput): Promise<GetDirectorReportResult> {
-  if (!(await isDirectorFor(requester))) return failure("forbidden_report", "O relatório dos setores é do Diretor Geral.");
-
   const [schema, calendar, rules, thresholds] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules(), readDirectorThresholds()]);
   if (!schema.success) return failure("report_unavailable", "Não foi possível ler os setores agora. Tente de novo em instantes.");
   // Setores de teste (regra do setting `colabora.test-rules`) não viram linha nem entram nos totais.

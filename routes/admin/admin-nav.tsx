@@ -16,6 +16,7 @@ const SECTIONS = [
   { href: `${BASE}/textos`, label: "Textos", exact: false },
   { href: `${BASE}/notificacoes`, label: "Avisos", exact: false },
   { href: `${BASE}/tvs`, label: "TVs", exact: false },
+  { href: `${BASE}/relatorios`, label: "Relatórios", exact: false },
   { href: `${BASE}/testes`, label: "Chamados de teste", exact: false },
 ];
 

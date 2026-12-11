@@ -7,6 +7,10 @@ export type AppViewer = {
   role: StaffRole;
   /** Papel "Diretor Geral" no Zammad: só a aba Relatório dos setores (v1.27.0). */
   isDirector: boolean;
+  /** Flag "Relatório Geral" (/admin/colabora/relatorios): vê a Visão da direção sem ser Diretor Geral (v1.42.0). */
+  hasGeneralReport: boolean;
+  /** Sem conta no Zammad: só a Visão da direção, sem abrir nem acompanhar chamados. */
+  reportOnly: boolean;
   isStaff: boolean;
   isSupervisor: boolean;
   name: string;

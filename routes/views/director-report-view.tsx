@@ -484,7 +484,7 @@ export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: Su
     );
   }
   const { viewer } = entered;
-  if (!viewer.isDirector) {
+  if (!viewer.isDirector && !viewer.hasGeneralReport && !viewer.reportOnly) {
     return (
       <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="home" title="Visão da direção">
         <BlockedNotice title="Área do Diretor Geral" message="A visão da direção é do Diretor Geral." />

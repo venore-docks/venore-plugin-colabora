@@ -67,7 +67,7 @@ export async function ColaboraFrame({ surfaceKey, viewer, active, title, subtitl
   const pushOn = isWebPushEnabled() && (await isNotificationsEnabled());
   const items = viewer ? navItemsFor(surface, viewer).filter((item) => item.key !== "new") : [];
   const newTicketAction =
-    viewer && actions === undefined && active !== "new" && !(active === "home" && !viewer.isStaff) ? (
+    viewer && !viewer.reportOnly && actions === undefined && active !== "new" && !(active === "home" && !viewer.isStaff) ? (
       <Button asChild variant="outline" size="sm">
         <Link href={surface.newTicket}>
           <Plus className="size-4" />
@@ -116,7 +116,7 @@ export async function ColaboraFrame({ surfaceKey, viewer, active, title, subtitl
                 </ScrollTabs>
               )}
             </div>
-            <TicketSearch surfaceKey={surfaceKey} isStaff={viewer.isStaff} />
+            {!viewer.reportOnly && <TicketSearch surfaceKey={surfaceKey} isStaff={viewer.isStaff} />}
           </div>
         )}
         {backHref && (

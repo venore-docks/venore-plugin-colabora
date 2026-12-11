@@ -27,7 +27,7 @@ export async function DashboardView({ surfaceKey, query }: { surfaceKey: Surface
   }
   const { viewer } = entered;
   // O Diretor Geral recebe só o relatório dos setores: o Início dele é essa tela.
-  if (viewer.isDirector) redirect(surface.report);
+  if (viewer.isDirector || viewer.reportOnly) redirect(surface.report);
   const firstName = viewer.name.trim().split(/\s+/)[0] || "colaborador";
 
   return (

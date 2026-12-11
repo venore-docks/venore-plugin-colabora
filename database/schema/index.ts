@@ -141,3 +141,14 @@ export const colTvSessions = colaboraSchema.table(
   },
   (table) => [uniqueIndex("col_tv_sessions_token_uidx").on(table.tokenHash), index("col_tv_sessions_screen_idx").on(table.screenId)],
 );
+
+// Quem tem a flag "Relatório Geral" (v1.42.0): vê a Visão da direção mesmo sem o papel Diretor Geral e até sem conta no
+// Zammad. Os números são lidos pela conta da integração (shared/report-reader.ts). `actor_id` é o id do usuário no portal;
+// e-mail e nome ficam aqui só para a tela de administração listar sem consultar o cadastro a cada abertura.
+export const colReportViewers = colaboraSchema.table("report_viewers", {
+  actorId: text("actor_id").primaryKey(),
+  email: text("email").notNull(),
+  name: text("name"),
+  addedBy: text("added_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

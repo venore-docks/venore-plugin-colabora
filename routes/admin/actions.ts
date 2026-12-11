@@ -21,6 +21,8 @@ import {
   updateTvScreenHandler,
 } from "../../features/manage-tv-screens/handler";
 import type { TvPinResult } from "../../features/manage-tv-screens/types";
+import { addReportViewersHandler, removeReportViewerHandler } from "../../features/manage-report-access/handler";
+import type { AddViewersOutcome } from "../../features/manage-report-access/types";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
 import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, savePushConfigHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
 
@@ -137,4 +139,14 @@ export async function disconnectTvDevicesAction(id: string): Promise<AdminAction
 
 export async function deleteTvScreenAction(id: string): Promise<AdminActionResult> {
   return run(() => deleteTvScreenHandler(id), nothing);
+}
+
+// --- Relatório Geral (flag de acesso à Visão da direção) ---
+
+export async function addReportViewersAction(text: string): Promise<AdminActionResult<AddViewersOutcome>> {
+  return run(() => addReportViewersHandler(text), (outcome) => outcome);
+}
+
+export async function removeReportViewerAction(viewerId: string): Promise<AdminActionResult> {
+  return run(() => removeReportViewerHandler(viewerId), nothing);
 }
