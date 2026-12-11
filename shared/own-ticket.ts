@@ -1,9 +1,10 @@
 import "server-only";
 import type { OperationResult } from "@venore/plugin-sdk";
-import type { ZammadArticle, ZammadExpandedTicket, ZammadTicketPriority, ZammadTicketState } from "../contracts/zammad";
+import type { ZammadArticle, ZammadExpandedTicket } from "../contracts/zammad";
 import { isStaff, isSupervisor, viewerMode, type StaffRole, type ViewerMode } from "./access-rules";
 import { managedGroupsFor, staffRoleFor } from "./directory";
 import type { Requester } from "./requester";
+import { loadPriorities, loadStates } from "./ticket-catalog";
 import { buildPriorityOptions, buildStateOptions, type PriorityOption, type StateOption } from "./ticket-options";
 import { failure } from "./results";
 import { zammadRequest } from "./zammad-client";
@@ -77,28 +78,12 @@ export async function loadPublicArticles(requester: Requester, ticketId: number)
   return loadArticles(requester, ticketId);
 }
 
-let prioritiesCache: { at: number; priorities: ZammadTicketPriority[] } | null = null;
-
-// Estados e prioridades que o agente pode escolher (dados do Zammad, em cache de 10 min).
+// Estados e prioridades que o agente pode escolher (dados do Zammad, em cache: shared/ticket-catalog.ts).
 export async function loadAgentOptions(): Promise<OperationResult<{ states: StateOption[]; priorities: PriorityOption[] }>> {
-  const states = await loadStates();
+  const [states, priorities] = await Promise.all([loadStates(), loadPriorities()]);
   if (!states.success) return states;
-  if (!prioritiesCache || Date.now() - prioritiesCache.at > 10 * 60 * 1000) {
-    const result = await zammadRequest<ZammadTicketPriority[]>("ticket_priorities");
-    if (!result.success) return result;
-    prioritiesCache = { at: Date.now(), priorities: result.data };
-  }
-  return { success: true, data: { states: buildStateOptions(states.data), priorities: buildPriorityOptions(prioritiesCache.priorities) } };
-}
-
-let statesCache: { at: number; states: ZammadTicketState[] } | null = null;
-
-async function loadStates(): Promise<OperationResult<ZammadTicketState[]>> {
-  if (statesCache && Date.now() - statesCache.at < 10 * 60 * 1000) return { success: true, data: statesCache.states };
-  const result = await zammadRequest<ZammadTicketState[]>("ticket_states");
-  if (!result.success) return result;
-  statesCache = { at: Date.now(), states: result.data };
-  return result;
+  if (!priorities.success) return priorities;
+  return { success: true, data: { states: buildStateOptions(states.data), priorities: buildPriorityOptions(priorities.data) } };
 }
 
 // Equipe de atendimento (agente, gestor ou admin): é quem pode encerrar/reabrir pelo portal e entrar no

@@ -71,3 +71,24 @@ export class SwrCache<T> {
     return promise;
   }
 }
+
+// Um cache por NOME no processo inteiro. Em `globalThis` porque o Next pode carregar o mesmo módulo mais de uma vez
+// (telas, rotas e ações): com o cache no módulo, cada cópia leria o Zammad de novo. Catálogos que mudam pouco (papéis,
+// equipe, campos, estados) usam uma chave só e ganham de graça a "leitura única": várias telas pedindo ao mesmo tempo
+// esperam a MESMA chamada em andamento.
+export function sharedSwrCache<T>(name: string, options: SwrCacheOptions<T>): SwrCache<T> {
+  const holder = globalThis as typeof globalThis & { __colaboraSwrCaches?: Map<string, SwrCache<unknown>> };
+  const caches = (holder.__colaboraSwrCaches ??= new Map<string, SwrCache<unknown>>());
+  let cache = caches.get(name) as SwrCache<T> | undefined;
+  if (!cache) {
+    cache = new SwrCache<T>(options);
+    caches.set(name, cache as SwrCache<unknown>);
+  }
+  return cache;
+}
+
+// "Recarregar do Zammad" (admin): descarta todos os catálogos com nome de uma vez.
+export function invalidateSharedSwrCaches(): void {
+  const holder = globalThis as typeof globalThis & { __colaboraSwrCaches?: Map<string, SwrCache<unknown>> };
+  for (const cache of holder.__colaboraSwrCaches?.values() ?? []) cache.invalidate();
+}

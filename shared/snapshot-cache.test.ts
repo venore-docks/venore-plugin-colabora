@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SwrCache } from "./snapshot-cache";
+import { SwrCache, invalidateSharedSwrCaches, sharedSwrCache } from "./snapshot-cache";
 
 function setup(options: { freshMs?: number; staleMs?: number; isCacheable?: (value: number) => boolean } = {}) {
   let time = 0;
@@ -104,6 +104,33 @@ describe("SwrCache", () => {
     const { cache, load } = setup({ freshMs: 0 });
     await cache.get("a", load);
     await cache.get("a", load);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("sharedSwrCache", () => {
+  it("o mesmo nome devolve o mesmo cache (o módulo pode ser carregado mais de uma vez)", () => {
+    const first = sharedSwrCache<number>("teste.mesmo", { freshMs: 1000, staleMs: 1000 });
+    expect(sharedSwrCache<number>("teste.mesmo", { freshMs: 5, staleMs: 5 })).toBe(first);
+    expect(sharedSwrCache<number>("teste.outro", { freshMs: 1000, staleMs: 1000 })).not.toBe(first);
+  });
+
+  it("leitura única: quem chega com a leitura em andamento espera a mesma", async () => {
+    const cache = sharedSwrCache<number>("teste.unica", { freshMs: 1000, staleMs: 1000 });
+    let release: (value: { success: true; data: number }) => void = () => undefined;
+    const load = vi.fn(() => new Promise<{ success: true; data: number }>((resolve) => (release = resolve)));
+    const pending = [cache.get("all", load), cache.get("all", load), cache.get("all", load)];
+    release({ success: true, data: 7 });
+    expect(await Promise.all(pending)).toEqual([7, 7, 7].map((data) => ({ success: true, data })));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("invalidateSharedSwrCaches descarta todos", async () => {
+    const cache = sharedSwrCache<number>("teste.zerar", { freshMs: 1000, staleMs: 1000 });
+    const load = vi.fn(async () => ({ success: true as const, data: 1 }));
+    await cache.get("all", load);
+    invalidateSharedSwrCaches();
+    await cache.get("all", load);
     expect(load).toHaveBeenCalledTimes(2);
   });
 });

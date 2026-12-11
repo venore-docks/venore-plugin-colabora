@@ -5,10 +5,9 @@ import { formatGroupName } from "../../shared/format";
 import { getPeople } from "../../shared/people";
 import type { Requester } from "../../shared/requester";
 import { loadManagerSnapshot } from "../../shared/manager-snapshot";
-import { searchTicketsByOwner } from "../../shared/ticket-search";
+import { searchTickets as searchZammadTickets, searchTicketsByOwner } from "../../shared/ticket-search";
 import { FIND_LIMIT, isSearchable, parseFindQuery, rankCandidates, type FindCandidate } from "../../shared/ticket-find";
 import { describeState } from "../../shared/ticket-state";
-import { zammadRequest } from "../../shared/zammad-client";
 import type { SearchHit, SearchTicketsResult, TicketFilter } from "./types";
 
 const OWN_LIMIT = 100;
@@ -28,9 +27,7 @@ export async function searchTickets(requester: Requester, input: { term: string;
   const staff = isStaff(role);
   const pools: Promise<ZammadExpandedTicket[] | null>[] = [
     // Os que a pessoa abriu (agente e gestor também são solicitantes dos próprios).
-    zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${new URLSearchParams({ query: `customer_id:${meId}`, limit: String(OWN_LIMIT), expand: "true", sort_by: "updated_at", order_by: "desc" })}`, {
-      onBehalfOf: requester.email,
-    }).then((r) => (r.success && Array.isArray(r.data) ? r.data : null)),
+    searchZammadTickets(requester, { query: `customer_id:${meId}`, limit: String(OWN_LIMIT), sort_by: "updated_at", order_by: "desc" }).then((r) => (r.success ? r.data : null)),
   ];
   if (staff) pools.push(searchTicketsByOwner(requester, meId).then((r) => (r.success ? r.data : null)));
   if (isSupervisor(role)) {
@@ -40,9 +37,7 @@ export async function searchTickets(requester: Requester, input: { term: string;
   }
   if (query.digits) {
     pools.push(
-      zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${new URLSearchParams({ query: `number:${query.digits}*`, limit: String(NUMBER_LIMIT), expand: "true" })}`, {
-        onBehalfOf: requester.email,
-      }).then((r) => (r.success && Array.isArray(r.data) ? r.data : null)),
+      searchZammadTickets(requester, { query: `number:${query.digits}*`, limit: String(NUMBER_LIMIT) }).then((r) => (r.success ? r.data : null)),
     );
   }
 

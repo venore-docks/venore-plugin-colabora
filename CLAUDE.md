@@ -105,6 +105,16 @@ O Colabora é a referência dessa regra.
   sequência. `resolveRequester` roda uma vez por requisição (`cache` do React) e a conta no Zammad fica 5 min em
   cache; solicitante e tags (uma leitura por chamado) só para as linhas que vão para a tela. `COLABORA_TIMING=1`
   registra cada chamada ao Zammad (caminho, status, duração) no log do servidor.
+- **Catálogos e buscas (medido na FEM em 2026-12-11)**: papéis, equipe, esquema, estados, prioridades e calendário ficam em
+  `sharedSwrCache` (`shared/snapshot-cache.ts`, em `globalThis`): leitura ÚNICA mesmo com várias telas pedindo juntas,
+  e depois de fresco entrega o antigo enquanto atualiza em segundo plano (equipe 5 min + até 15; esquema 5 + até 30;
+  estados/prioridades 10 min + até 1 h; calendário 1 h + até 6). Catálogo novo = `sharedSwrCache`, nunca `let cache` no
+  módulo. Toda busca de chamados passa por `searchTickets` (`shared/ticket-search.ts`): vai SEM `expand` (3x mais
+  rápida; 5–14 s viram ~1,7 s com seis juntas) e os nomes de estado/setor/prioridade vêm dos catálogos
+  (`shared/ticket-names.ts`, puro); formato inesperado ou id fora do catálogo refaz a busca com `expand`
+  (`COLABORA_SEARCH_EXPAND=1` força o modo antigo). Nunca chamar `tickets/search` direto num serviço. Tags
+  (`shared/tag-cache.ts`, puro): valem enquanto o `updated_at` do chamado não mudar (o Zammad o muda ao pôr/tirar tag),
+  por até 1 h.
 - **Toda ação na tela mostra que está carregando**: links de navegação com `LinkPending` (`useLinkStatus`) e
   `router.refresh()` sempre dentro da mesma transição do botão (`startTransition(() => router.refresh())`), para o
   botão seguir ocupado até a tela atualizar.
@@ -266,7 +276,8 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   no Zammad real (só leituras: busca `owner_id:`, papéis, `users/search?query=role_ids:`).
 - **Diretório** (`shared/directory.ts` + `team-rules.ts`): papéis (`roles?expand=true`) e a EQUIPE por busca
   `users/search?query=role_ids:N` (lista completa de usuários passa de 500 e leva ~10 s/página — não usar).
-  Acesso a grupo = usuário ∪ papéis; "dono" do grupo = `full`/`change`. Cache de 5 min.
+  Acesso a grupo = usuário ∪ papéis; "dono" do grupo = `full`/`change`. Cache fresco por 5 min (até 15 min entrega o
+  antigo e atualiza em segundo plano); "Recarregar do Zammad" no admin zera todos os catálogos.
 - **App instalável (v1.17.0)**: nome, ícone, manifest, convite e `<head>` do iOS são do CORE (Configurações → Apps
   instaláveis, `platform/installable-apps`). O plugin só declara o app em `contributions.ts` (`installableApps`) e o
   `generateMetadata` do app (`routes/app/metadata.ts`) NÃO pode declarar `manifest`/`icons`/`appleWebApp` (substituiria o

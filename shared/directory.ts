@@ -4,11 +4,16 @@ import { readRoleView } from "./role-view";
 import type { Requester } from "./requester";
 import { assigneesForGroup, managedGroupIds, memberGroupIds, teamOf, transferableGroupIds, type DirRole, type DirUser } from "./team-rules";
 import { isDirectorRoleName } from "./sector-report";
+import { failure } from "./results";
+import { sharedSwrCache } from "./snapshot-cache";
 import { zammadRequest } from "./zammad-client";
 
 // Papéis, usuários e grupos do Zammad (quem atende o quê), lidos com o token da integração e guardados
 // em memória por poucos minutos: mudam raramente e a conversa os consulta a cada abertura de chamado.
 // Falha de leitura = vazio/"colaborador comum" (falha segura: nunca concede acesso a mais).
+// Cache (shared/snapshot-cache.ts): fresco por 5 min; até 15 min entrega o que tem e atualiza em segundo plano (ninguém
+// espera a recarga); e a leitura é ÚNICA, mesmo com várias telas pedindo juntas. Antes, cada tela que chegava com o
+// cache vencido refazia tudo: 1 leitura de papéis + 1 busca por papel de atendimento, repetidas por tela aberta.
 type ZammadRoleRaw = { id: number; name?: string; permissions?: string[]; group_ids?: Record<string, string[]> };
 type ZammadUserRaw = {
   id: number;
@@ -20,25 +25,35 @@ type ZammadUserRaw = {
   group_ids?: Record<string, string[]>;
 };
 
-const TTL_MS = 5 * 60 * 1000;
+const FRESH_MS = 5 * 60 * 1000;
+const STALE_MS = 15 * 60 * 1000;
 const SEARCH_LIMIT = 200;
+const UNREADABLE = "Não foi possível ler a equipe no Zammad.";
 
-let rolesCache: { at: number; roles: DirRole[] } | null = null;
-let usersCache: { at: number; users: DirUser[] } | null = null;
+const rolesCache = sharedSwrCache<DirRole[]>("directory.roles", { freshMs: FRESH_MS, staleMs: STALE_MS });
+const usersCache = sharedSwrCache<DirUser[]>("directory.users", { freshMs: FRESH_MS, staleMs: STALE_MS });
 
 export async function loadDirRoles(): Promise<DirRole[] | null> {
-  if (rolesCache && Date.now() - rolesCache.at < TTL_MS) return rolesCache.roles;
-  const result = await zammadRequest<ZammadRoleRaw[]>("roles?expand=true");
-  if (!result.success || !Array.isArray(result.data)) return null;
-  const roles = result.data.map((role) => ({ id: role.id, name: role.name ?? "", permissions: role.permissions ?? [], groupAccess: role.group_ids ?? {} }));
-  rolesCache = { at: Date.now(), roles };
-  return roles;
+  const cached = await rolesCache.get("all", async () => {
+    const result = await zammadRequest<ZammadRoleRaw[]>("roles?expand=true");
+    if (!result.success) return result;
+    if (!Array.isArray(result.data)) return failure("directory_unreadable", UNREADABLE);
+    return { success: true, data: result.data.map((role) => ({ id: role.id, name: role.name ?? "", permissions: role.permissions ?? [], groupAccess: role.group_ids ?? {} })) };
+  });
+  return cached.success ? cached.data : null;
 }
 
 // A EQUIPE de atendimento (quem tem papel com ticket.agent/admin), não todos os usuários: a lista completa
 // passa de 500 pessoas e leva ~10 s por página no Zammad. Uma busca por papel (≈0,5 s) em paralelo e união.
 export async function loadDirUsers(): Promise<DirUser[] | null> {
-  if (usersCache && Date.now() - usersCache.at < TTL_MS) return usersCache.users;
+  const cached = await usersCache.get("all", async () => {
+    const users = await fetchDirUsers();
+    return users ? { success: true, data: users } : failure("directory_unreadable", UNREADABLE);
+  });
+  return cached.success ? cached.data : null;
+}
+
+async function fetchDirUsers(): Promise<DirUser[] | null> {
   const roles = await loadDirRoles();
   if (!roles) return null;
   const staffRoles = roles.filter((role) => role.permissions.includes("ticket.agent") || role.permissions.includes("admin"));
@@ -66,9 +81,7 @@ export async function loadDirUsers(): Promise<DirUser[] | null> {
       });
     }
   }
-  const users = [...byId.values()];
-  usersCache = { at: Date.now(), users };
-  return users;
+  return [...byId.values()];
 }
 
 // Papel da pessoa no atendimento: customer | agent | manager | admin (ver access-rules.staffRoleOf).

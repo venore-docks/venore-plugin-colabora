@@ -1,13 +1,12 @@
 import type { TicketSummary } from "../../contracts/types";
 import { formatGroupName } from "../../shared/format";
-import type { ZammadExpandedTicket } from "../../contracts/zammad";
 import { customerMustDecide } from "../../shared/flow";
 import { articleVisibleText, makeExcerpt } from "../../shared/html-text";
 import { loadPublicArticles } from "../../shared/own-ticket";
 import type { Requester } from "../../shared/requester";
 import { priorityLabel } from "../../shared/ticket-options";
+import { searchTickets } from "../../shared/ticket-search";
 import { describeState, isAwaitingYou } from "../../shared/ticket-state";
-import { zammadRequest } from "../../shared/zammad-client";
 import type { ListMyTicketsResult } from "./types";
 
 const LIMIT = 50;
@@ -15,17 +14,10 @@ const LIMIT = 50;
 export async function listMyTickets(requester: Requester): Promise<ListMyTicketsResult> {
   // Em nome da pessoa: o Zammad só devolve o que ELA pode ver; o filtro por customer_id deixa só os
   // chamados em que ela é a solicitante (agente também vê só os próprios aqui, não a fila do setor).
-  const query = new URLSearchParams({
-    query: `customer_id:${requester.zammadUser.id}`,
-    limit: String(LIMIT),
-    expand: "true",
-    sort_by: "updated_at",
-    order_by: "desc",
-  });
-  const result = await zammadRequest<ZammadExpandedTicket[]>(`tickets/search?${query.toString()}`, { onBehalfOf: requester.email });
+  const result = await searchTickets(requester, { query: `customer_id:${requester.zammadUser.id}`, limit: String(LIMIT), sort_by: "updated_at", order_by: "desc" });
   if (!result.success) return result;
 
-  const found = Array.isArray(result.data) ? result.data : [];
+  const found = result.data;
   // A pergunta da equipe só dos chamados que esperam a resposta (poucos): uma leitura de artigos por chamado.
   const waiting = found.filter((ticket) => describeState(ticket.state ?? "").step === "aguardando_solicitante").slice(0, 10);
   const questions = new Map<number, string>();

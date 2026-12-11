@@ -14,7 +14,7 @@ import { isOpenTicket } from "./ticket-state";
 import { onZammadWrite } from "./zammad-client";
 
 // A leitura mais cara do Colabora: os chamados da fila e de CADA agente da equipe do gestor (1 + N buscas no Zammad,
-// todas com `expand`, ~0,3–0,8 s cada). Fila, Início do gestor, Equipe e a carga por agente usam a mesma leitura, e ela
+// sem `expand` desde 2026-12: shared/ticket-search.ts). Fila, Início do gestor, Equipe e a carga por agente usam a mesma leitura, e ela
 // fica em memória (shared/snapshot-cache.ts): trocar de aba, setor ou ordem na Fila não volta ao Zammad.
 //
 //   - fresca por COLABORA_QUEUE_CACHE_SECONDS (padrão 20 s; 0 desliga);
