@@ -3,12 +3,13 @@ import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import type { OperationResult } from "@venore/plugin-sdk";
 import { loadDirRoles, loadDirUsers } from "../../shared/directory";
 import { parsePastedEmails } from "../../shared/people-groups";
-import { integrationAccount } from "../../shared/report-access";
+import { readerAccount } from "../../shared/report-access";
+import { readReportReaderEmail, writeReportReaderEmail } from "../../shared/report-reader";
 import { deleteReportViewer, insertReportViewer, isReportViewer, listReportViewers } from "../../shared/report-viewers-store";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import { effectiveAccess } from "../../shared/team-rules";
-import type { AddViewersResult, IntegrationReaderView, RemoveViewerResult, ReportAccessResult } from "./types";
+import type { AddViewersResult, IntegrationReaderView, RemoveViewerResult, ReportAccessResult, SaveReaderResult } from "./types";
 
 // Quem tem a flag "Relatório Geral" (v1.42.0). Só quem administra o Colabora mexe aqui (o handler confere). A flag NÃO
 // muda nada no Zammad: só decide quem abre a Visão da direção; os números vêm da conta da integração.
@@ -21,25 +22,26 @@ async function audit<T>(actorId: string, useCase: string, run: () => Promise<Ope
 }
 
 async function readerView(): Promise<{ reader: IntegrationReaderView | null; error: string | null }> {
-  const account = await integrationAccount();
-  if (!account.success) return { reader: null, error: "Não foi possível identificar a conta da integração do Zammad agora." };
+  const account = await readerAccount();
+  if (!account.success) return { reader: null, error: account.error.code === "reader_account_missing" ? account.error.message : "Não foi possível identificar a conta de leitura no Zammad agora." };
   const [users, roles, schema] = await Promise.all([loadDirUsers(), loadDirRoles(), loadSchema()]);
-  const name = [account.data.firstname, account.data.lastname].filter(Boolean).join(" ").trim() || null;
+  const name = [account.data.user.firstname, account.data.user.lastname].filter(Boolean).join(" ").trim() || null;
   const activeGroups = schema.success ? schema.data.groups.filter((group) => group.active !== false) : [];
-  const me = users?.find((user) => user.id === account.data.id);
+  const me = users?.find((user) => user.id === account.data.user.id);
   const access = me && roles ? effectiveAccess(me, roles) : null;
   const readable = access ? activeGroups.filter((group) => (access.get(group.id)?.size ?? 0) > 0).length : 0;
-  return { reader: { name, email: account.data.email, readableSectors: readable, totalSectors: activeGroups.length }, error: null };
+  return { reader: { configured: account.data.configured, name, email: account.data.user.email, readableSectors: readable, totalSectors: activeGroups.length }, error: null };
 }
 
 export async function listReportAccess(): Promise<ReportAccessResult> {
-  const [rows, { reader, error }] = await Promise.all([listReportViewers(), readerView()]);
+  const [rows, { reader, error }, readerEmail] = await Promise.all([listReportViewers(), readerView(), readReportReaderEmail()]);
   return {
     success: true,
     data: {
       viewers: rows.map((row) => ({ actorId: row.actorId, email: row.email, name: row.name, createdAt: row.createdAt.toISOString() })),
       reader,
       readerError: error,
+      readerEmail,
     },
   };
 }
@@ -71,5 +73,21 @@ export async function removeReportViewer(actorId: string, viewerId: string): Pro
   return audit(actorId, "remove-report-viewer", async () => {
     await deleteReportViewer(viewerId);
     return { success: true, data: undefined };
+  });
+}
+
+// Troca a conta de leitura. Vazio volta para a conta dona do token. Uma conta que não existe é recusada na hora.
+export async function saveReportReader(actorId: string, email: string): Promise<SaveReaderResult> {
+  return audit(actorId, "save-report-reader", async () => {
+    const saved = await writeReportReaderEmail(email);
+    if (!saved.success) return saved;
+    if (saved.data !== "") {
+      const account = await readerAccount();
+      if (!account.success) {
+        await writeReportReaderEmail("");
+        return failure("reader_account_missing", account.error.message);
+      }
+    }
+    return saved;
   });
 }

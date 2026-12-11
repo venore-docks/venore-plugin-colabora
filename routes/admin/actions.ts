@@ -21,7 +21,7 @@ import {
   updateTvScreenHandler,
 } from "../../features/manage-tv-screens/handler";
 import type { TvPinResult } from "../../features/manage-tv-screens/types";
-import { addReportViewersHandler, removeReportViewerHandler } from "../../features/manage-report-access/handler";
+import { addReportViewersHandler, removeReportViewerHandler, saveReportReaderHandler } from "../../features/manage-report-access/handler";
 import type { AddViewersOutcome } from "../../features/manage-report-access/types";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
 import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, savePushConfigHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
@@ -149,4 +149,8 @@ export async function addReportViewersAction(text: string): Promise<AdminActionR
 
 export async function removeReportViewerAction(viewerId: string): Promise<AdminActionResult> {
   return run(() => removeReportViewerHandler(viewerId), nothing);
+}
+
+export async function saveReportReaderAction(email: string): Promise<AdminActionResult<string>> {
+  return run(() => saveReportReaderHandler(email), (saved) => saved);
 }

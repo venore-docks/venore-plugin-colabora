@@ -23,3 +23,5 @@ export const TEST_RULES_SETTING_KEY = "colabora.test-rules";
 export const LEGACY_WIZARD_SETTING_KEY = "zammad.wizard";
 // Avisos push ligados/desligados por situação (v1.32.0; shared/push-config.ts). Leitura pública no core: só tipos de aviso.
 export const PUSH_SETTING_KEY = "colabora.push";
+// Conta do Zammad que lê os números do Relatório Geral (v1.42.0; shared/report-reader.ts). Leitura pública no core: só um e-mail de conta de serviço.
+export const REPORT_READER_SETTING_KEY = "colabora.report-reader";

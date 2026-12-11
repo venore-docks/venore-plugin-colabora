@@ -4,14 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { TriangleAlert, Trash2 } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, Textarea } from "@venore/plugin-sdk/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Input, Textarea } from "@venore/plugin-sdk/ui";
 import type { ReportAccessData } from "../../../features/manage-report-access/types";
-import { addReportViewersAction, removeReportViewerAction } from "../actions";
+import { addReportViewersAction, removeReportViewerAction, saveReportReaderAction } from "../actions";
 
 export function ReportAccessManager({ data }: { data: ReportAccessData }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [text, setText] = useState("");
+  const [readerEmail, setReaderEmail] = useState(data.readerEmail);
   const { reader } = data;
   const empty = reader !== null && reader.readableSectors === 0;
 
@@ -24,6 +25,15 @@ export function ReportAccessManager({ data }: { data: ReportAccessData }) {
       const notes = [alreadyHave.length > 0 && `Já tinham: ${alreadyHave.join(", ")}.`, notFound.length > 0 && `Sem conta aprovada no portal: ${notFound.join(", ")}.`, invalid.length > 0 && `Fora do formato de e-mail: ${invalid.join(", ")}.`].filter(Boolean);
       if (notes.length > 0) toast.warning(notes.join(" "));
       if (added.length > 0) setText("");
+      startTransition(() => router.refresh());
+    });
+  }
+
+  function saveReader() {
+    startTransition(async () => {
+      const result = await saveReportReaderAction(readerEmail);
+      if (!result.ok) return void toast.error(result.error);
+      toast.success(result.data === "" ? "Voltou a usar a conta da integração." : "Conta de leitura salva.");
       startTransition(() => router.refresh());
     });
   }
@@ -47,7 +57,7 @@ export function ReportAccessManager({ data }: { data: ReportAccessData }) {
           {reader ? (
             <>
               <p className="text-foreground">
-                A conta da integração do Zammad: <strong className="font-medium">{reader.name ?? reader.email}</strong>
+                Conta de leitura{reader.configured ? "" : " (a da integração, padrão)"}: <strong className="font-medium">{reader.name ?? reader.email}</strong>
                 {reader.name && <span className="text-muted-foreground"> ({reader.email})</span>}. Ela enxerga {reader.readableSectors} de {reader.totalSectors} setores ativos.
               </p>
               {empty ? (
@@ -60,8 +70,16 @@ export function ReportAccessManager({ data }: { data: ReportAccessData }) {
               )}
             </>
           ) : (
-            <p className="text-warning" role="alert">{data.readerError ?? "Não foi possível identificar a conta da integração."}</p>
+            <p className="text-warning" role="alert">{data.readerError ?? "Não foi possível identificar a conta de leitura."}</p>
           )}
+          <div className="space-y-2 pt-2">
+            <label htmlFor="reader-email" className="text-sm font-medium text-foreground">E-mail da conta de leitura no Zammad</label>
+            <div className="flex flex-wrap gap-2">
+              <Input id="reader-email" type="email" value={readerEmail} onChange={(event) => setReaderEmail(event.target.value)} placeholder="relatorio@fem.edu.br" className="max-w-sm" />
+              <Button onClick={saveReader} disabled={pending || readerEmail.trim() === data.readerEmail}>Salvar</Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Uma conta só de leitura nos setores. Vazio = usa a conta dona do token de integração. O plugin só lê por ela; nunca escreve.</p>
+          </div>
         </CardContent>
       </Card>
 
