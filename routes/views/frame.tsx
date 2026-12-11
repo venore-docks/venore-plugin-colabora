@@ -95,18 +95,19 @@ export async function ColaboraFrame({ surfaceKey, viewer, active, title, subtitl
                         aria-current={isActive ? "page" : undefined}
                         className={cn(
                           SCROLL_TAB_CLASS,
-                          "rounded-md px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          // `relative` fixo: o traço do LinkPending não precisa mexer na posição do link durante o carregamento.
+                          "relative rounded-md px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                           isActive ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
-                        {item.label}
+                        <span className="whitespace-nowrap">{item.label}</span>
                         {count > 0 && (
                           <span
-                            className={cn("rounded-full px-1.5 py-px text-xs tabular-nums", isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground")}
+                            className={cn("shrink-0 rounded-full px-1.5 py-px text-xs tabular-nums", isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground")}
                             title={item.key === "queue" ? `${count} aguardando a sua decisão` : undefined}
+                            aria-label={item.key === "queue" ? `${count} aguardando a sua decisão` : undefined}
                           >
                             {count}
-                            {item.key === "queue" && <span className="sr-only"> aguardando a sua decisão</span>}
                           </span>
                         )}
                         <LinkPending />

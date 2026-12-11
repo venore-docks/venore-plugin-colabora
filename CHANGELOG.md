@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.45.3
+
+- Melhoria: "Atribuídos a mim" agora agrupa os chamados por estado, na ordem do fluxo e com a cor de cada etapa, no mesmo padrão da Fila.
+- Correção: o menu do portal não quebra mais o layout (rótulos em duas linhas, contador desalinhado) quando o número da Fila aparece.
+
 ## v1.45.2
 
 - Melhoria: o indicador de tempo para finalizar da Visão da direção ficou mais claro: valor com unidade certa ("1 dia útil"), explicação sem termo técnico e o motivo quando não há comparação.

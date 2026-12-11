@@ -3,6 +3,9 @@ import { CircleCheck, Inbox } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { listAgentTickets } from "../../index";
 import { ASSIGNED_FILTERS, filterCounts, filterTickets, parseAssignedFilter, type AssignedFilter } from "../../shared/agent-stats";
+import { flowStepOf } from "../../shared/flow";
+import { STAGES, bucketOf } from "../../shared/queue-buckets";
+import { FLOW_BADGE, FLOW_EDGE } from "../public/palette";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { BlockedNotice } from "../public/shared";
 import { enterSurface } from "./context";
@@ -91,7 +94,33 @@ export async function AssignedView({ surfaceKey, query }: { surfaceKey: SurfaceK
               <p className="text-sm text-muted-foreground">Nada por aqui neste filtro.</p>
             </div>
           ) : (
-            <AgentTicketList tickets={shown} hrefFor={surface.detail} now={now} label="Chamados atribuídos a você" calendar={result.success ? result.data.calendar : undefined} />
+            // Por estado, na ordem do fluxo, igual à Fila ("Em aberto"): cor da etapa na bolinha e na faixa da lista.
+            <div className="space-y-6">
+              {STAGES.map((stage) => {
+                const rows = shown.filter((ticket) => bucketOf(flowStepOf(ticket.stateLabel), true, false, true) === stage.key);
+                if (rows.length === 0) return null;
+                const id = `etapa-${stage.key}`;
+                return (
+                  <section key={stage.key} aria-labelledby={id} className="space-y-2">
+                    <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", FLOW_BADGE[stage.color].dot)} />
+                      <h3 id={id} className="text-sm font-semibold text-foreground">
+                        {stage.label}
+                      </h3>
+                      <span className="text-sm text-muted-foreground tabular-nums">{rows.length}</span>
+                    </header>
+                    <AgentTicketList
+                      tickets={rows}
+                      hrefFor={surface.detail}
+                      now={now}
+                      label={`Chamados em ${stage.label}`}
+                      calendar={result.success ? result.data.calendar : undefined}
+                      className={FLOW_EDGE[stage.color]}
+                    />
+                  </section>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
