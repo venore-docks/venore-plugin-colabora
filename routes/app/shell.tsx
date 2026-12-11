@@ -5,6 +5,10 @@ import { isNotificationsEnabled } from "@venore/plugin-sdk/notifications";
 import { isWebPushEnabled } from "@venore/plugin-sdk/web-push";
 import type { NavItem, NavKey } from "../views/nav";
 import { LinkPending } from "../public/link-pending";
+import { MoreTabs } from "./more-tabs";
+
+// Quantas abas cabem na barra inferior do celular. Com mais do que isso, as últimas vão para "Mais".
+const MAX_TABS = 5;
 
 // Casca do app Colabora: cabeçalho fixo + navegação inferior, no formato de app de celular. NÃO usa a casca do
 // Venore Docks (a página roda sob /ext, fora do layout da plataforma). Respeita a área segura (notch e barra de
@@ -31,6 +35,10 @@ export async function AppShell({
   children: React.ReactNode;
 }) {
   const items = nav?.items ?? [];
+  const overflow = items.length > MAX_TABS;
+  const shown = overflow ? items.slice(0, MAX_TABS - 1) : items;
+  const extra = overflow ? items.slice(MAX_TABS - 1) : [];
+  const extraCount = extra.reduce((sum, item) => sum + (nav?.counts?.[item.key] ?? 0), 0);
   // Sino só aparece com o push configurado e o admin ligado (/admin/settings/notifications).
   const pushOn = isWebPushEnabled() && (await isNotificationsEnabled());
   return (
@@ -72,8 +80,8 @@ export async function AppShell({
 
       {nav && items.length > 0 && (
         <nav aria-label="Navegação do app" className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-            {items.map((item) => {
+          <ul className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${shown.length + (overflow ? 1 : 0)}, minmax(0, 1fr))` }}>
+            {shown.map((item) => {
               const active = nav.active === item.key;
               const count = nav.counts?.[item.key] ?? 0;
               return (
@@ -102,6 +110,28 @@ export async function AppShell({
                 </li>
               );
             })}
+            {overflow && (
+              <MoreTabs active={extra.some((item) => item.key === nav.active)} count={extraCount}>
+                {extra.map((item) => {
+                  const active = nav.active === item.key;
+                  const count = nav.counts?.[item.key] ?? 0;
+                  return (
+                    <li key={item.key}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn("flex min-h-12 items-center gap-3 px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", active ? "font-medium text-primary" : "text-foreground hover:bg-muted")}
+                      >
+                        <item.icon className="size-5" aria-hidden />
+                        <span className="flex-1">{item.label}</span>
+                        {count > 0 && <span className="rounded-full bg-muted px-1.5 py-px text-xs tabular-nums text-muted-foreground">{count}</span>}
+                        <LinkPending />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </MoreTabs>
+            )}
           </ul>
         </nav>
       )}
