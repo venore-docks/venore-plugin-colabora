@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.46.2
+
+- Correção: a tela diz sempre "chamado", nunca "ticket". Textos que vêm do Zammad (descrição do setor tirada da nota do grupo, nome dos campos do formulário e dos campos obrigatórios ao mudar de estado) trocam "ticket" por "chamado".
+
 ## v1.46.1
 
 - Correção: clicar em link ou item e a tela demorar não deixa mais a pessoa sem resposta. Todos os links do portal, do app e do admin mostram carregamento e travam cliques repetidos; os gráficos do gestor também.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elapsedLabel, elapsedSince, formatGroupName, hoursWithDays, stripLeadingNumber, stripNumbersFromOptions } from "./format";
+import { chamadoWording, elapsedLabel, elapsedSince, formatGroupName, hoursWithDays, stripLeadingNumber, stripNumbersFromOptions } from "./format";
 import { priorityLabel } from "./ticket-options";
 
 const MIN = 60 * 1000;
@@ -70,5 +70,17 @@ describe("hoursWithDays (gráfico e texto na mesma unidade)", () => {
   });
   it("sem dia completo, só as horas", () => {
     expect(hoursWithDays(5 * 3600, day, "uteis")).toBe("5,0 h úteis");
+  });
+});
+
+describe("chamadoWording (a tela diz chamado, nunca ticket)", () => {
+  it("troca a palavra inteira, no singular e no plural, mantendo a caixa", () => {
+    expect(chamadoWording("Grupo para Tickets da Manutenção")).toBe("Grupo para Chamados da Manutenção");
+    expect(chamadoWording("Tipo de ticket")).toBe("Tipo de chamado");
+    expect(chamadoWording("TICKET urgente")).toBe("CHAMADO urgente");
+  });
+  it("não mexe em pedaço de palavra nem em texto sem ticket", () => {
+    expect(chamadoWording("Ticketeria e tickets_id")).toBe("Ticketeria e tickets_id");
+    expect(chamadoWording("Prazo de entrega")).toBe("Prazo de entrega");
   });
 });

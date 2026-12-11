@@ -11,7 +11,7 @@ import type {
 } from "../contracts/types";
 import type { ZammadAttribute, ZammadGroup, ZammadSchema, ZammadWorkflow } from "../contracts/zammad";
 import type { Answers } from "./answers";
-import { stripNumbersFromOptions } from "./format";
+import { chamadoWording, stripNumbersFromOptions } from "./format";
 import { DEFAULT_AUDIENCE, isSectorVisible, type AudienceViewer } from "./audience";
 import { SELF_RESOLVED_FIELD } from "./self-service";
 import {
@@ -349,7 +349,7 @@ function buildSectorForm(
     groupId: group.id,
     parentId: group.parent_id,
     label: groupConfig.label?.trim() || group.name_last || group.name,
-    description: groupConfig.description?.trim() || group.note?.trim() || null,
+    description: groupConfig.description?.trim() || (group.note?.trim() ? chamadoWording(group.note.trim()) : null),
     bodyHint: groupConfig.bodyHint?.trim() || null,
     order: groupConfig.order,
     steps: resolved.steps,
@@ -507,7 +507,7 @@ function toWizardField(
 
   return {
     name: attribute.name,
-    label: attribute.display,
+    label: chamadoWording(attribute.display),
     type,
     required,
     options,

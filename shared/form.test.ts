@@ -15,6 +15,11 @@ describe("buildSectorForms", () => {
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "pt-BR")));
   });
 
+  it("a nota do grupo no Zammad vira a descrição do setor dizendo “chamado”, não “ticket”", () => {
+    const maintenance = buildSectorForms(FEM_SCHEMA, EMPTY).sectors.find((sector) => sector.groupId === 1)!;
+    expect(maintenance.description).toBe("Grupo para Chamados da Manutenção");
+  });
+
   it("prioridade nunca é perguntada ao solicitante (quem define é o gestor)", () => {
     const names = buildSectorForms(FEM_SCHEMA, EMPTY).sectors.flatMap((sector) => sector.steps.flatMap((step) => step.fields.map((field) => field.name)));
     expect(names).not.toContain("prioridade_cliente");

@@ -1,5 +1,6 @@
 import type { FieldOption } from "../contracts/types";
 import type { ZammadAttribute, ZammadWorkflow } from "../contracts/zammad";
+import { chamadoWording } from "./format";
 import { evaluateWorkflows, flattenOptions } from "./workflow";
 
 // O que uma mudança no chamado (estado, responsável…) EXIGE, pelos Core Workflows da tela de edição do Zammad.
@@ -32,7 +33,7 @@ export function missingForChange(
     .map(([name, state]) => {
       const attribute = byName.get(name);
       const options = flattenOptions(attribute?.data_option?.options).filter((option) => option.value !== "" && (!state.allowed || state.allowed.includes(option.value)));
-      return { name, label: attribute?.display ?? name, options };
+      return { name, label: attribute?.display ? chamadoWording(attribute.display) : name, options };
     });
 }
 

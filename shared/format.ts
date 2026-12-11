@@ -47,6 +47,16 @@ export function formatGroupName(name: string): string {
     .join(" > ");
 }
 
+// A tela diz "chamado", nunca "ticket": textos que vêm do Zammad (nota do grupo, nome do campo) passam por aqui.
+// Troca só a palavra inteira e mantém a caixa ("Tickets" → "Chamados", "TICKET" → "CHAMADO").
+export function chamadoWording(text: string): string {
+  return text.replace(/\b(ticket)(s?)\b/gi, (_, word: string, plural: string) => {
+    const target = `chamado${plural ? "s" : ""}`;
+    if (word === word.toUpperCase()) return target.toUpperCase();
+    return word[0] === "T" ? target[0].toUpperCase() + target.slice(1) : target;
+  });
+}
+
 // "1 - Baixa", "2 Normal", "3. Alta" → "Baixa", "Normal", "Alta" (o número é só a ordem no Zammad).
 export function stripLeadingNumber(label: string): string {
   const text = label.replace(/^\d+\s*[-–—.)]?\s*/, "").trim();
