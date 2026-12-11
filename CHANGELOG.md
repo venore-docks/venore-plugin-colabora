@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.45.1
+
+- Correção: a barra inferior do app (gestor e administrador, que têm muitas abas) não quebra mais. Com mais de 5 abas, as últimas vão para uma aba "Mais".
+
 ## v1.45.0
 
 - Melhoria: a Visão da direção explica "Horas úteis" e "Tempo corrido" e o que é o tempo até finalizar; o título do card "Por setor" voltou ao recuo certo.
