@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.44.0
+
+- Melhoria: a Visão da direção virou um painel. No topo, quatro indicadores: em aberto (com a curva do período), sem responsável (com a idade do mais antigo), prazo vencido e tempo até finalizar. Abaixo, os gráficos de entraram e finalizados e de quem é a vez, a tabela de todos os setores (com gestor, barra de em aberto dividida em com e sem responsável, ordenável pela coluna e com os subsetores na própria tabela), o tempo médio em cada etapa e as pausas em curso por motivo.
+- Removido: a frase "O maior problema está em…" e o card dela, os selos Crítico/Atenção/Em dia (e o setting colabora.director-thresholds) e os blocos recolhidos. A tela mostra os números e não dá veredito sobre setor.
+
 ## v1.43.0
 
 - Melhoria: em /admin/colabora/relatorios, a flag Relatório Geral agora se dá buscando a pessoa do portal por nome ou e-mail e clicando em "Dar acesso" (o e-mail do portal é o mesmo do Zammad). Colar vários e-mails ficou recolhido, a conta de leitura virou uma linha de status com "Trocar a conta" recolhido, e o aviso só aparece quando há problema.
