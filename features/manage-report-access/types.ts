@@ -17,6 +17,9 @@ export type ReportAccessData = { viewers: ReportViewerView[]; reader: Integratio
 
 export type AddViewersOutcome = { added: string[]; alreadyHave: string[]; notFound: string[]; invalid: string[]; truncated: boolean };
 
+export type ReportCandidate = { id: string; name: string | null; email: string; alreadyHas: boolean };
+export type SearchCandidatesResult = OperationResult<ReportCandidate[]>;
+export type AddViewerResult = OperationResult<{ email: string }>;
 export type ReportAccessResult = OperationResult<ReportAccessData>;
 export type AddViewersResult = OperationResult<AddViewersOutcome>;
 export type RemoveViewerResult = OperationResult<undefined>;

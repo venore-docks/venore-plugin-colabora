@@ -21,8 +21,8 @@ import {
   updateTvScreenHandler,
 } from "../../features/manage-tv-screens/handler";
 import type { TvPinResult } from "../../features/manage-tv-screens/types";
-import { addReportViewersHandler, removeReportViewerHandler, saveReportReaderHandler } from "../../features/manage-report-access/handler";
-import type { AddViewersOutcome } from "../../features/manage-report-access/types";
+import { addReportViewerHandler, addReportViewersHandler, removeReportViewerHandler, saveReportReaderHandler, searchReportCandidatesHandler } from "../../features/manage-report-access/handler";
+import type { AddViewersOutcome, ReportCandidate } from "../../features/manage-report-access/types";
 import type { AddByEmailOutcome, Candidate, PeopleGroupSummary } from "../../features/manage-people-groups/types";
 import { reloadSchemaHandler, saveAppNameHandler, saveGroupConfigHandler, saveIntroHandler, savePushConfigHandler, saveTestRulesHandler } from "../../features/manage-config/handler";
 
@@ -153,4 +153,12 @@ export async function removeReportViewerAction(viewerId: string): Promise<AdminA
 
 export async function saveReportReaderAction(email: string): Promise<AdminActionResult<string>> {
   return run(() => saveReportReaderHandler(email), (saved) => saved);
+}
+
+export async function searchReportCandidatesAction(query: string): Promise<AdminActionResult<ReportCandidate[]>> {
+  return run(() => searchReportCandidatesHandler(query), (data) => data, () => undefined);
+}
+
+export async function addReportViewerAction(userId: string): Promise<AdminActionResult<string>> {
+  return run(() => addReportViewerHandler(userId), (added) => added.email);
 }

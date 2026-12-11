@@ -1,4 +1,4 @@
-import { findUserByEmail } from "@venore/plugin-sdk/auth";
+import { findUserByEmail, searchUsers } from "@venore/plugin-sdk/auth";
 import { beginOperation, endOperation } from "@venore/plugin-sdk/observability";
 import type { OperationResult } from "@venore/plugin-sdk";
 import { loadDirRoles, loadDirUsers } from "../../shared/directory";
@@ -9,7 +9,7 @@ import { deleteReportViewer, insertReportViewer, isReportViewer, listReportViewe
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
 import { effectiveAccess } from "../../shared/team-rules";
-import type { AddViewersResult, IntegrationReaderView, RemoveViewerResult, ReportAccessResult, SaveReaderResult } from "./types";
+import type { AddViewerResult, SearchCandidatesResult, AddViewersResult, IntegrationReaderView, RemoveViewerResult, ReportAccessResult, SaveReaderResult } from "./types";
 
 // Quem tem a flag "Relatório Geral" (v1.42.0). Só quem administra o Colabora mexe aqui (o handler confere). A flag NÃO
 // muda nada no Zammad: só decide quem abre a Visão da direção; os números vêm da conta da integração.
@@ -89,5 +89,29 @@ export async function saveReportReader(actorId: string, email: string): Promise<
       }
     }
     return saved;
+  });
+}
+
+const SEARCH_MIN_LENGTH = 2;
+const SEARCH_LIMIT = 8;
+
+// Busca de pessoas do portal (nome ou e-mail), só contas aprovadas. O e-mail do portal é o mesmo do Zammad.
+export async function searchReportCandidates(query: string): Promise<SearchCandidatesResult> {
+  const text = query.trim();
+  if (text.length < SEARCH_MIN_LENGTH) return { success: true, data: [] };
+  const found = await searchUsers({ search: text, status: "approved", limit: SEARCH_LIMIT });
+  if (!found.success) return found;
+  const have = new Set((await listReportViewers()).map((row) => row.actorId));
+  return { success: true, data: found.data.entries.map((user) => ({ id: user.id, name: user.name, email: user.email, alreadyHas: have.has(user.id) })) };
+}
+
+// Dá a flag a uma pessoa escolhida na busca (o id vem do navegador: confere que a conta existe e está aprovada).
+export async function addReportViewerById(actorId: string, userId: string): Promise<AddViewerResult> {
+  return audit(actorId, "add-report-viewer", async () => {
+    const found = await searchUsers({ id: userId, limit: 1 });
+    const user = found.success ? found.data.entries[0] : undefined;
+    if (!user || user.id !== userId) return failure("user_not_found", "Pessoa não encontrada no portal.");
+    await insertReportViewer({ actorId: user.id, email: user.email, name: user.name, addedBy: actorId });
+    return { success: true, data: { email: user.email } };
   });
 }
