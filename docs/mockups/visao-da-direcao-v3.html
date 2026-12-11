@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Visão da direção v3 (painel)</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.88 0.008 275);
+    --primary: oklch(0.52 0.099 210.2); --primary-foreground: oklch(0.973 0.01 219.6); --ring: oklch(0.52 0.099 210.2);
+    --destructive: oklch(0.55 0.2 25);
+    --bar: var(--primary); --bar-soft: color-mix(in oklab, var(--primary) 32%, var(--card)); --neutral: color-mix(in oklab, var(--muted-foreground) 38%, var(--card));
+  }
+  .dark {
+    --background: oklch(0.17 0.005 275); --foreground: oklch(0.92 0.004 275);
+    --card: oklch(0.21 0.006 275); --muted: oklch(0.26 0.008 275); --muted-foreground: oklch(0.68 0.012 275);
+    --border: oklch(0.3 0.008 275);
+    --primary: oklch(0.752 0.096 205.7); --primary-foreground: oklch(0.215 0.027 225.7); --ring: oklch(0.752 0.096 205.7);
+    --destructive: oklch(0.72 0.18 25);
+    --neutral: color-mix(in oklab, var(--muted-foreground) 70%, var(--card));
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted-foreground); }
+  .red { color: var(--destructive); }
+
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: oklch(0.2 0.01 260); color: #fff; font-size: 13px; }
+  .seg { display: inline-flex; background: oklch(1 0 0 / .1); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 12px; border-radius: 6px; color: oklch(1 0 0 / .75); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 500; }
+  .mk-label { color: oklch(1 0 0 / .6); font-size: 12px; }
+
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .app { container-type: inline-size; width: 100%; max-width: 1180px; background: var(--background); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .app.mobile { max-width: 390px; }
+  .page { padding: 24px 28px 36px; display: grid; gap: 16px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  h2 { font-size: 14px; font-weight: 600; }
+  .sub { font-size: 12.5px; color: var(--muted-foreground); }
+  .titlerow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-size: 13.5px; }
+  .chip[aria-pressed="true"] { background: var(--muted); border-color: color-mix(in oklab, var(--foreground) 30%, var(--border)); color: var(--foreground); font-weight: 500; }
+  .sep { width: 1px; background: var(--border); margin: 4px 4px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .cardhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 12px; }
+
+  /* 1. números */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .kpi .lbl { font-size: 12.5px; color: var(--muted-foreground); }
+  .kpi .val { font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin-top: 2px; }
+  .kpi .val small { font-size: 15px; font-weight: 500; }
+  .kpi .note { font-size: 12.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .kpi .note b { color: var(--foreground); font-weight: 600; }
+  .kpi svg { display: block; margin-top: 8px; width: 100%; height: 34px; }
+
+  /* 2. gráficos */
+  .two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted-foreground); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .chart { width: 100%; display: block; }
+  .chart text { fill: var(--muted-foreground); font-size: 11px; }
+  .turn { display: grid; gap: 14px; }
+  .turn .row { display: grid; gap: 5px; }
+  .turn .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+  .turn .top b { font-weight: 600; }
+  .track { height: 10px; border-radius: 5px; background: var(--muted); overflow: hidden; }
+  .track span { display: block; height: 100%; border-radius: 5px; background: var(--bar); }
+  .turn .hint { font-size: 12px; color: var(--muted-foreground); }
+
+  /* 3. setores */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding: 0 10px 8px; white-space: nowrap; }
+  th.n, td.n { text-align: right; }
+  th button { color: inherit; font-weight: inherit; }
+  th button[aria-sort] { color: var(--foreground); font-weight: 600; }
+  td { padding: 10px; border-top: 1px solid var(--border); vertical-align: middle; font-size: 13.5px; }
+  tr.kid td { background: color-mix(in oklab, var(--muted) 45%, var(--card)); font-size: 13px; padding-block: 7px; }
+  tr.kid td:first-child { padding-left: 38px; }
+  .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .name b { font-weight: 600; }
+  .mgr { display: block; font-size: 12px; color: var(--muted-foreground); }
+  .tog { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--muted-foreground); flex: none; }
+  .tog:hover { background: var(--muted); }
+  .tog svg { transition: transform .15s; }
+  .tog[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .openbar { display: flex; align-items: center; gap: 10px; }
+  .openbar .b { flex: 1; height: 10px; display: flex; gap: 2px; min-width: 60px; }
+  .openbar .b i { display: block; height: 100%; border-radius: 3px; background: var(--bar); }
+  .openbar .b i.un { background: var(--bar-soft); }
+  .openbar .v { width: 28px; text-align: right; font-weight: 600; }
+  .zero { color: var(--muted-foreground); }
+  .tablenote { font-size: 12px; color: var(--muted-foreground); margin-top: 10px; }
+
+  /* 4. etapas */
+  .stages { display: grid; gap: 9px; }
+  .st { display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 13px; }
+  .st .track span.req { background: var(--neutral); }
+  .st .t { text-align: right; font-weight: 600; }
+  .pauses { display: grid; gap: 8px; font-size: 13px; }
+  .pauses div { display: flex; justify-content: space-between; gap: 8px; }
+
+  details.how { font-size: 13px; color: var(--muted-foreground); }
+  details.how summary { cursor: pointer; color: var(--primary); font-weight: 500; width: fit-content; list-style: none; }
+  details.how ul { margin: 8px 0 0 18px; display: grid; gap: 4px; }
+
+  #tip { position: fixed; z-index: 60; pointer-events: none; background: var(--foreground); color: var(--background); font-size: 12px; padding: 6px 9px; border-radius: 7px; opacity: 0; transition: opacity .1s; white-space: nowrap; }
+
+  @container (max-width: 760px) {
+    .page { padding: 18px 14px 28px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi .val { font-size: 26px; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    tr { border-top: 1px solid var(--border); padding: 10px 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 10px; }
+    td { border: 0; padding: 0; }
+    td.n { text-align: left; }
+    td:nth-child(1), td:nth-child(2) { grid-column: 1 / -1; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--muted-foreground); }
+    td.hide-m { display: none; }
+    tr.kid { padding-left: 28px; background: color-mix(in oklab, var(--muted) 45%, var(--card)); }
+    tr.kid td, tr.kid td:first-child { background: none; padding-left: 0; }
+    .st { grid-template-columns: 110px minmax(0, 1fr) 56px; }
+  }
+</style>
+</head>
+<body>
+<div class="mk-bar">
+  <b>Mockup · Visão da direção v3</b>
+  <span class="mk-label">Tema</span>
+  <span class="seg" id="theme"><button aria-pressed="true" data-v="light">Claro</button><button aria-pressed="false" data-v="dark">Escuro</button></span>
+  <span class="mk-label">Tamanho</span>
+  <span class="seg" id="size"><button aria-pressed="true" data-v="desktop">Desktop</button><button aria-pressed="false" data-v="mobile">Celular</button></span>
+</div>
+
+<div class="stage"><div class="app" id="app"><div class="page">
+
+  <div class="titlerow">
+    <div>
+      <h1>Visão da direção</h1>
+      <p class="sub">Números de todos os setores. Atualizado às 14:32.</p>
+    </div>
+    <div class="chips">
+      <button class="chip" aria-pressed="false">7 dias</button>
+      <button class="chip" aria-pressed="true">30 dias</button>
+      <button class="chip" aria-pressed="false">90 dias</button>
+      <span class="sep"></span>
+      <button class="chip" aria-pressed="true">Horas úteis</button>
+      <button class="chip" aria-pressed="false">Tempo corrido</button>
+    </div>
+  </div>
+
+  <!-- 1. Quatro números: o estado de agora e a velocidade do período -->
+  <section class="kpis" aria-label="Indicadores">
+    <div class="card kpi">
+      <p class="lbl">Em aberto agora</p>
+      <p class="val tnum">187</p>
+      <p class="note"><b>12 a menos</b> que há 30 dias</p>
+      <svg id="spark" viewBox="0 0 200 34" preserveAspectRatio="none" role="img" aria-label="Em aberto nos últimos 30 dias: de 199 para 187"></svg>
+    </div>
+    <div class="card kpi">
+      <p class="lbl">Sem responsável agora</p>
+      <p class="val tnum">21</p>
+      <p class="note">O mais antigo espera há <b>4 dias</b></p>
+    </div>
+    <div class="card kpi">
+      <p class="lbl">Prazo vencido agora</p>
+      <p class="val tnum red">6</p>
+      <p class="note"><b class="red">Fora do prazo.</b> Outros 9 vencem em breve</p>
+    </div>
+    <div class="card kpi">
+      <p class="lbl">Tempo até finalizar · 30 dias</p>
+      <p class="val tnum">2,3 <small>dias úteis</small></p>
+      <p class="note"><b>0,4 d mais rápido</b> que nos 30 dias antes</p>
+    </div>
+  </section>
+
+  <!-- 2. Movimento do período e de quem é a vez -->
+  <section class="two">
+    <div class="card">
+      <div class="cardhead">
+        <div><h2>Entraram e finalizados</h2><p class="sub">Por semana, nos últimos 30 dias. Entraram 212, finalizados 224.</p></div>
+        <div class="legend"><span><i style="background:var(--bar-soft)"></i>Entraram</span><span><i style="background:var(--bar)"></i>Finalizados</span></div>
+      </div>
+      <svg class="chart" id="flow" viewBox="0 0 640 210" role="img" aria-label="Chamados que entraram e foram finalizados por semana"></svg>
+    </div>
+    <div class="card">
+      <div class="cardhead"><div><h2>De quem é a vez</h2><p class="sub">Os 187 em aberto, agora.</p></div></div>
+      <div class="turn" id="turn"></div>
+    </div>
+  </section>
+
+  <!-- 3. Setores: a tabela é a peça principal -->
+  <section class="card">
+    <div class="cardhead">
+      <div><h2>Por setor</h2><p class="sub">Todos os setores. Clique no cabeçalho para ordenar e na seta para ver os subsetores.</p></div>
+      <div class="legend"><span><i style="background:var(--bar)"></i>Com responsável</span><span><i style="background:var(--bar-soft)"></i>Sem responsável</span></div>
+    </div>
+    <table>
+      <thead><tr>
+        <th><button data-s="label">Setor</button></th>
+        <th style="width:26%"><button data-s="open" aria-sort="descending">Em aberto ↓</button></th>
+        <th class="n"><button data-s="un">Sem responsável</button></th>
+        <th class="n"><button data-s="ov">Prazo vencido</button></th>
+        <th class="n"><button data-s="ent">Entraram</button></th>
+        <th class="n"><button data-s="fin">Finalizados</button></th>
+        <th class="n"><button data-s="lead">Tempo até finalizar</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="tablenote">Em aberto, sem responsável e prazo vencido são de agora. Entraram, finalizados e tempo são dos últimos 30 dias.</p>
+  </section>
+
+  <!-- 4. Etapas -->
+  <section class="two">
+    <div class="card">
+      <div class="cardhead">
+        <div><h2>Tempo médio em cada etapa</h2><p class="sub">Horas úteis, nos últimos 30 dias.</p></div>
+        <div class="legend"><span><i style="background:var(--bar)"></i>Equipe</span><span><i style="background:var(--neutral)"></i>Espera do solicitante</span></div>
+      </div>
+      <div class="stages" id="stages"></div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><div><h2>Em pausa agora</h2><p class="sub">14 chamados, por motivo.</p></div></div>
+      <div class="pauses">
+        <div><span>Aguardando material</span><b class="tnum">6</b></div>
+        <div><span>Aguardando outro setor</span><b class="tnum">4</b></div>
+        <div><span>Urgência em outro chamado</span><b class="tnum">3</b></div>
+        <div><span>Sem motivo informado</span><b class="tnum">1</b></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="how">
+    <summary>Como calculamos</summary>
+    <ul>
+      <li>Prazo vencido: chamado em atendimento, com responsável, cuja data de entrega já passou.</li>
+      <li>Tempo até finalizar: o valor do meio (mediana) entre os finalizados no período, da abertura até Finalizado.</li>
+      <li>Ficam fora: chamados de teste e os resolvidos na própria abertura.</li>
+    </ul>
+  </details>
+
+</div></div></div>
+<div id="tip"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const tip = $("#tip");
+function hover(el, text) {
+  el.addEventListener("mousemove", (e) => { tip.textContent = text; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px"; tip.style.opacity = 1; });
+  el.addEventListener("mouseleave", () => (tip.style.opacity = 0));
+}
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.appendChild(n); return n; };
+
+// sparkline do saldo em aberto
+(() => {
+  const pts = [199, 201, 204, 200, 197, 198, 195, 196, 192, 190, 193, 191, 189, 190, 187];
+  const min = Math.min(...pts) - 3, max = Math.max(...pts) + 3;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 200, 32 - ((v - min) / (max - min)) * 30]);
+  const line = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  el("path", { d: line + " L200 34 L0 34 Z", fill: "var(--bar)", "fill-opacity": .1 }, $("#spark"));
+  el("path", { d: line, fill: "none", stroke: "var(--bar)", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }, $("#spark"));
+})();
+
+// entraram x finalizados
+(() => {
+  const data = [["3–9 nov", 48, 44], ["10–16 nov", 55, 51], ["17–23 nov", 41, 52], ["24–30 nov", 38, 47], ["1–7 dez", 30, 30]];
+  const svg = $("#flow"), W = 640, H = 210, L = 30, B = 26, T = 8, max = 60;
+  const y = (v) => T + (H - T - B) * (1 - v / max);
+  for (const g of [0, 20, 40, 60]) {
+    el("line", { x1: L, x2: W, y1: y(g), y2: y(g), stroke: "var(--border)", "stroke-width": 1 }, svg);
+    el("text", { x: L - 8, y: y(g) + 4, "text-anchor": "end" }, svg).textContent = g;
+  }
+  const slot = (W - L) / data.length, bw = 26;
+  data.forEach(([label, ent, fin], i) => {
+    const cx = L + slot * i + slot / 2;
+    const a = el("rect", { x: cx - bw - 1, y: y(ent), width: bw, height: y(0) - y(ent), rx: 4, fill: "var(--bar-soft)" }, svg);
+    const b = el("rect", { x: cx + 1, y: y(fin), width: bw, height: y(0) - y(fin), rx: 4, fill: "var(--bar)" }, svg);
+    hover(a, `${label}: entraram ${ent}`); hover(b, `${label}: finalizados ${fin}`);
+    el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg).textContent = label;
+  });
+})();
+
+// de quem é a vez
+(() => {
+  const rows = [["Gestor decide", 46, "Novo, Em análise, Autorizado, Reavaliação"], ["Equipe atende", 103, "Atribuído, Em andamento, Em pausa"], ["Solicitante responde", 38, "Aguardando solicitante, Concluído, Não autorizado"]];
+  $("#turn").innerHTML = rows.map(([n, v, h]) => `<div class="row"><div class="top"><span>${n}</span><span class="tnum"><b>${v}</b> <span class="muted">· ${Math.round((v / 187) * 100)}%</span></span></div><div class="track"><span style="width:${(v / 103) * 100}%"></span></div><p class="hint">${h}</p></div>`).join("");
+})();
+
+// setores
+const SECTORS = [
+  { label: "Manutenção", mgr: "Carlos Mota", open: 48, un: 13, ov: 3, ent: 61, fin: 52, lead: 3.1, kids: [{ label: "Predial", open: 29, un: 9, ov: 2, ent: 38, fin: 31, lead: 3.4 }, { label: "Elétrica", open: 19, un: 4, ov: 1, ent: 23, fin: 21, lead: 2.6 }] },
+  { label: "Tecnologia", mgr: "Ana Lima e mais 1", open: 41, un: 4, ov: 2, ent: 58, fin: 63, lead: 1.4, kids: [{ label: "Suporte", open: 22, un: 3, ov: 1, ent: 39, fin: 44, lead: 0.8 }, { label: "Sistemas", open: 14, un: 1, ov: 1, ent: 14, fin: 13, lead: 4.9 }, { label: "Infraestrutura", open: 5, un: 0, ov: 0, ent: 5, fin: 6, lead: 2.2 }] },
+  { label: "Compras", mgr: "Bruno Dias", open: 27, un: 2, ov: 1, ent: 22, fin: 25, lead: 4.2 },
+  { label: "Recursos Humanos", mgr: "Paula Reis", open: 19, un: 0, ov: 0, ent: 31, fin: 33, lead: 1.1 },
+  { label: "Financeiro", mgr: "Marta Nunes", open: 16, un: 1, ov: 0, ent: 18, fin: 17, lead: 2.0 },
+  { label: "Comunicação", mgr: null, open: 14, un: 1, ov: 0, ent: 12, fin: 15, lead: 1.8 },
+  { label: "Secretaria", mgr: "Luís Prado", open: 12, un: 0, ov: 0, ent: 10, fin: 19, lead: 0.9 },
+  { label: "Biblioteca", mgr: "Rita Alves", open: 10, un: 0, ov: 0, ent: 0, fin: 0, lead: null },
+];
+let sortKey = "open", openSet = new Set();
+const fmt = (v) => (v === null ? "—" : v.toFixed(1).replace(".", ",") + " d");
+const num = (v, red) => (v === 0 ? `<span class="zero">0</span>` : red ? `<b class="red">${v}</b>` : v);
+function row(r, kid, max) {
+  const assigned = r.open - r.un;
+  const tog = r.kids ? `<button class="tog" aria-expanded="${openSet.has(r.label)}" aria-label="Subsetores de ${r.label}" data-t="${r.label}"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : kid ? "" : `<span class="tog"></span>`;
+  const mgr = kid ? "" : `<span class="mgr">${r.mgr ?? "Sem gestor definido"}</span>`;
+  return `<tr class="${kid ? "kid" : ""}">
+    <td><div class="name">${tog}<span>${kid ? r.label : `<b>${r.label}</b>`}${mgr}</span></div></td>
+    <td><div class="openbar" data-h="${r.label}: ${assigned} com responsável, ${r.un} sem responsável"><span class="b"><i style="width:${(assigned / max) * 100}%"></i>${r.un ? `<i class="un" style="width:${(r.un / max) * 100}%"></i>` : ""}</span><span class="v tnum">${r.open}</span></div></td>
+    <td class="n tnum" data-l="Sem responsável">${num(r.un)}</td>
+    <td class="n tnum" data-l="Prazo vencido">${num(r.ov, true)}</td>
+    <td class="n tnum hide-m" data-l="Entraram">${num(r.ent)}</td>
+    <td class="n tnum hide-m" data-l="Finalizados">${num(r.fin)}</td>
+    <td class="n tnum" data-l="Tempo até finalizar">${fmt(r.lead)}</td></tr>`;
+}
+function render() {
+  const list = [...SECTORS].sort((a, b) => (sortKey === "label" ? a.label.localeCompare(b.label) : (b[sortKey] ?? -1) - (a[sortKey] ?? -1)));
+  const max = Math.max(...SECTORS.map((s) => s.open));
+  $("#rows").innerHTML = list.map((s) => row(s, false, max) + (s.kids && openSet.has(s.label) ? s.kids.map((k) => row(k, true, max)).join("") : "")).join("");
+  document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { openSet.has(b.dataset.t) ? openSet.delete(b.dataset.t) : openSet.add(b.dataset.t); render(); }));
+  document.querySelectorAll("[data-h]").forEach((n) => hover(n, n.dataset.h));
+}
+document.querySelectorAll("th button").forEach((b) => (b.onclick = () => {
+  sortKey = b.dataset.s;
+  document.querySelectorAll("th button").forEach((x) => { x.removeAttribute("aria-sort"); x.textContent = x.textContent.replace(" ↓", ""); });
+  b.setAttribute("aria-sort", "descending"); b.textContent += " ↓"; render();
+}));
+openSet.add("Manutenção"); render();
+
+// etapas
+(() => {
+  const st = [["Novo", 3.1], ["Em análise", 5.4], ["Autorizado", 2.2], ["Atribuído", 4.0], ["Em andamento", 9.3], ["Em pausa", 6.8], ["Aguardando solicitante", 11.5, true], ["Concluído", 7.9, true]];
+  const max = Math.max(...st.map((s) => s[1]));
+  $("#stages").innerHTML = st.map(([n, h, req]) => `<div class="st"><span>${n}</span><div class="track"><span class="${req ? "req" : ""}" style="width:${(h / max) * 100}%"></span></div><span class="t tnum">${String(h).replace(".", ",")} h</span></div>`).join("");
+})();
+
+function seg(id, fn) { const box = $(id); box.querySelectorAll("button").forEach((b) => (b.onclick = () => { box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); fn(b.dataset.v); })); }
+seg("#theme", (v) => document.documentElement.classList.toggle("dark", v === "dark"));
+seg("#size", (v) => $("#app").classList.toggle("mobile", v === "mobile"));
+</script>
+</body>
+</html>

@@ -1,6 +1,5 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { FlowSeries, Period, StageBar } from "../../shared/manager-insights";
-import type { DirectorThresholds } from "../../shared/director-thresholds";
 import type { BalancePoint, PauseReasonCount, SectorReportRow } from "../../shared/sector-report";
 import type { TimeBasis } from "../../shared/sector-timers";
 
@@ -29,8 +28,6 @@ export type DirectorReportData = {
   managers: Record<string, string[]>;
   // Chamados em aberto ao longo do período.
   balance: BalancePoint[];
-  // Limites de Crítico/Atenção em vigor (setting `colabora.director-thresholds`; o padrão é uma proposta).
-  thresholds: DirectorThresholds;
   // Quantos segundos tem "1 dia" na unidade escolhida (jornada do calendário ou 24 h).
   daySeconds: number;
   measuredAt: string;

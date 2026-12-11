@@ -14,7 +14,8 @@ const hoursLabel = (value: unknown) => `${Number(value).toLocaleString("pt-BR", 
 
 // Tempo médio por etapa, barras horizontais (cabem no celular). Vermelho só no gargalo da equipe; a vez do solicitante
 // fica mais clara. Clicar leva aos Tempos do setor.
-export function StageChart({ data, href, unit }: { data: StageChartDatum[]; href?: string; unit: string }) {
+// `team`: cor das barras da equipe (padrão neutro; a Visão da direção usa a cor do tema e não destaca gargalo).
+export function StageChart({ data, href, unit, highlightBottleneck = true, team = "var(--color-hours)" }: { data: StageChartDatum[]; href?: string; unit: string; highlightBottleneck?: boolean; team?: string }) {
   const router = useRouter();
   return (
     <ChartContainer config={config} className="aspect-auto w-full" style={{ height: data.length * 30 + 24 }} aria-label={`Tempo médio em cada etapa, em horas ${unit}`}>
@@ -42,8 +43,8 @@ export function StageChart({ data, href, unit }: { data: StageChartDatum[]; href
           {data.map((datum) => (
             <Cell
               key={datum.label}
-              fill={datum.bottleneck ? "var(--destructive)" : "var(--color-hours)"}
-              fillOpacity={datum.bottleneck ? 1 : datum.turn === "solicitante" ? 0.3 : 0.7}
+              fill={highlightBottleneck && datum.bottleneck ? "var(--destructive)" : datum.turn === "solicitante" ? "var(--color-hours)" : team}
+              fillOpacity={highlightBottleneck && datum.bottleneck ? 1 : datum.turn === "solicitante" ? 0.3 : team === "var(--color-hours)" ? 0.7 : 1}
             />
           ))}
           <LabelList dataKey="hours" position="right" className="fill-foreground" fontSize={11} formatter={hoursLabel} />

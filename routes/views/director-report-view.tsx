@@ -2,15 +2,16 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getDirectorReport } from "../../index";
-import { durationLabel, elapsedLabel, hoursWithDays } from "../../shared/format";
+import { durationLabel, elapsedLabel } from "../../shared/format";
 import { hrefWith } from "../../shared/manager-stats";
 import { PERIODS, parseBasis, parsePeriod } from "../../shared/manager-insights";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
-import { SITUATION_LABELS, countNoun, headlineOf, rankByAttention, situationOf, variation, type Headline, type SectorReportRow, type Situation } from "../../shared/sector-report";
+import { variation } from "../../shared/sector-report";
 import type { DirectorReportData } from "../../features/get-director-report/types";
-import { BlockedNotice, LIST_CLASS } from "../public/shared";
+import { BlockedNotice } from "../public/shared";
 import { LinkPending } from "../public/link-pending";
 import { enterSurface } from "./context";
+import { DirectorSectorTable } from "./director-sector-table";
 import { ColaboraFrame } from "./frame";
 import type { ViewQuery } from "./query";
 import { BalanceChart } from "./dashboards/manager/charts/balance-chart";
@@ -38,276 +39,90 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
-// "Agora" = como está neste instante; "No período" = o que aconteceu nos últimos N dias. Toda faixa diz qual é.
-function Scope({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs font-normal text-muted-foreground">{children}</span>;
-}
-
-// Variação sobre o período anterior. null = sem comparação (nunca um zero inventado). Pior = seta para cima.
-function Change({ value, days, unit = "" }: { value: number | null; days: number; unit?: string }) {
-  if (value === null) return <span className="text-muted-foreground">sem comparação</span>;
-  if (value === 0) return <span className="text-muted-foreground">igual a {days} dias antes</span>;
+// Um bloco do painel: título, uma linha que diz de quando é o dado, e o conteúdo. Um nível de caixa só.
+function Panel({ title, hint, aside, className, children }: { title: string; hint?: React.ReactNode; aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <span className="text-muted-foreground">
-      <strong className="font-semibold text-foreground">
-        {value > 0 ? "▲ +" : "▼ −"}
-        {Math.abs(value)}
-        {unit}
-      </strong>{" "}
-      {value > 0 ? "piorou" : "melhorou"} vs. {days} dias antes
-    </span>
-  );
-}
-
-function Kpi({ label, value, alert, children }: { label: string; value: number; alert?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 bg-card px-4 py-3">
-      <dt className="text-xs text-muted-foreground">
-        {label} <Scope>· agora</Scope>
-      </dt>
-      <dd className={cn("text-3xl font-semibold tracking-tight tabular-nums", alert ? "text-destructive" : "text-foreground")}>{value}</dd>
-      <dd className="text-xs">
-        {alert && <strong className="font-semibold text-destructive">fora do prazo · </strong>}
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function Lead({ headline, days }: { headline: Headline; days: number }) {
-  const mgr = (names: string[]) => (names.length > 0 ? `Gestor: ${names.join(" e ")}.` : "Sem gestor definido para esse setor.");
-  if (headline.kind === "em_dia") {
-    return (
-      <>
-        <p className="text-xl font-semibold tracking-tight text-foreground">Tudo em dia. Nenhum prazo vencido e nenhum chamado sem responsável.</p>
-        <p className="text-muted-foreground">{headline.open} chamados em aberto, todos com responsável e dentro do prazo.</p>
-      </>
-    );
-  }
-  if (headline.kind === "unico_vencido") {
-    return (
-      <>
-        <p className="text-xl font-semibold tracking-tight text-foreground">
-          O único prazo vencido está em <span className="text-destructive">{headline.sector}</span>.
-        </p>
-        <p className="text-muted-foreground">{mgr(headline.managers)} O resto da instituição está em dia.</p>
-      </>
-    );
-  }
-  return (
-    <>
-      <p className="text-xl leading-snug font-semibold tracking-tight text-foreground">
-        O maior problema está em {headline.sector}:{" "}
-        {headline.overdue > 0 && <span className="text-destructive">{countNoun(headline.overdue, "prazo vencido", "prazos vencidos")}</span>}
-        {headline.overdue > 0 && headline.unassigned > 0 && " e "}
-        {headline.unassigned > 0 && <span>{countNoun(headline.unassigned, "chamado sem responsável", "chamados sem responsável")}</span>}
-        {headline.oldestUnassignedDays !== null && headline.unassigned > 0 && <span className="font-normal text-muted-foreground"> (o mais antigo há {headline.oldestUnassignedDays === 0 ? "menos de 1 dia" : countNoun(headline.oldestUnassignedDays, "dia", "dias")})</span>}.
-      </p>
-      <p className="text-muted-foreground">
-        {mgr(headline.managers)}
-        {headline.others.length > 0 && ` Também pedem atenção: ${headline.others.join(", ")}${headline.moreOthers > 0 ? ` e mais ${headline.moreOthers}` : ""}.`}
-      </p>
-      <span className="sr-only">Comparado com {days} dias antes nos números abaixo.</span>
-    </>
-  );
-}
-
-// Situação sempre com TEXTO além da cor: vermelho só no crítico (e no que está fora do prazo); atenção em tom de aviso.
-function SituationBadge({ situation }: { situation: Situation }) {
-  const tone = situation === "critico" ? "text-destructive" : situation === "atencao" ? "text-warning" : "text-success";
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", tone)}>
-      <span className="size-2 rounded-full bg-current" aria-hidden="true" />
-      {SITUATION_LABELS[situation]}
-    </span>
-  );
-}
-
-function Cell({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("min-w-0", className)}>
-      <span className="block text-xs text-muted-foreground md:hidden">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-const ROW_GRID = "grid grid-cols-2 gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1.3fr)_6.5rem_4.5rem_4.5rem_7.5rem_8rem_minmax(0,1fr)_5.5rem] md:items-center";
-
-function Num({ value, alert }: { value: number; alert?: boolean }) {
-  return <span className={cn("text-sm font-medium tabular-nums md:block md:text-end", alert ? "text-destructive" : value === 0 ? "font-normal text-muted-foreground" : "text-foreground")}>{value}</span>;
-}
-
-function openChange(row: SectorReportRow, days: number): string {
-  const delta = variation(row.open, row.previousOpen);
-  if (delta === null || delta === 0) return delta === 0 ? "em aberto igual" : "sem comparação";
-  return `${delta > 0 ? "▲ +" : "▼ −"}${Math.abs(delta)} em aberto vs. ${days} d`;
-}
-
-function RowBody({ row, data, managers, children }: { row: SectorReportRow; data: DirectorReportData; managers: string[]; children?: React.ReactNode }) {
-  const situation = situationOf(row, data.thresholds);
-  return (
-    <div className={cn(ROW_GRID, "px-4 py-3")}>
-      <div className="col-span-2 min-w-0 md:col-span-1">
-        <p className="text-sm font-semibold text-foreground">{row.label}</p>
-        <p className="text-xs text-muted-foreground">{row.open} em aberto</p>
-      </div>
-      <Cell label="Situação">
-        <SituationBadge situation={situation} />
-      </Cell>
-      <Cell label="Sem resp.">
-        <Num value={row.unassigned} />
-      </Cell>
-      <Cell label="Vencidos">
-        <Num value={row.overdue} alert={row.overdue > 0} />
-      </Cell>
-      <Cell label="Mais antigo sem resp.">
-        <span className="text-sm tabular-nums text-foreground md:block md:text-end">{row.unassigned > 0 && row.oldestUnassignedS !== null ? elapsedLabel(row.oldestUnassignedS * 1000) : "—"}</span>
-      </Cell>
-      <Cell label="Tendência">
-        <span className="text-xs text-foreground">{openChange(row, data.days)}</span>
-      </Cell>
-      <Cell label="Gestor">
-        {managers.length === 0 ? (
-          <span className="text-sm text-muted-foreground italic">Sem gestor definido</span>
-        ) : (
-          <span className="text-sm text-foreground" title={managers.join(", ")}>
-            {managers[0]}
-            {managers.length > 1 && <span className="text-muted-foreground"> +{managers.length - 1}</span>}
-          </span>
-        )}
-      </Cell>
-      {children}
-    </div>
-  );
-}
-
-// Um setor com problema. Detalhar abre os subsetores aqui mesmo (sem trocar de página): fechar é o mesmo botão.
-function SectorItem({ row, data }: { row: SectorReportRow; data: DirectorReportData }) {
-  const kids = rankByAttention(data.children[row.key] ?? [], data.thresholds).filter((kid) => kid.open > 0 || kid.unassigned > 0 || kid.overdue > 0);
-  const managers = data.managers[row.key] ?? [];
-  const toggle = (
-    <span className="col-span-2 inline-flex h-8 items-center justify-center rounded-md border bg-card px-3 text-sm font-medium text-foreground group-hover:bg-muted md:col-span-1">
-      <span className="[details[open]_&]:hidden">Detalhar</span>
-      <span className="hidden [details[open]_&]:inline">Fechar</span>
-    </span>
-  );
-  return (
-    <li>
-      <details className="group">
-        <summary className="cursor-pointer list-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-          <RowBody row={row} data={data} managers={managers}>
-            {toggle}
-          </RowBody>
-        </summary>
-        <div className="space-y-1 border-t border-dashed bg-muted/40 px-4 py-3">
-          {kids.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {row.label} não tem subsetores. Aqui: {countNoun(row.unassigned, "chamado sem responsável", "chamados sem responsável")} e {countNoun(row.overdue, "prazo vencido", "prazos vencidos")}. A decisão pendente é do gestor ({managers[0] ?? "sem gestor definido"}).
-            </p>
-          ) : (
-            <>
-              <h3 className="text-xs font-semibold text-foreground">Subsetores de {row.label}</h3>
-              <ul className="divide-y">
-                {kids.map((kid) => (
-                  <li key={kid.key} className="-mx-4">
-                    <RowBody row={kid} data={data} managers={data.managers[kid.key] ?? managers} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+    <section className={cn("min-w-0 rounded-lg border bg-card p-4", className)}>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
-      </details>
-    </li>
+        {aside}
+      </div>
+      {children}
+    </section>
   );
 }
 
-// Bloco recolhido (nativo, acessível): título + o que tem dentro.
-function Fold({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Kpi({ label, value, unit, alert, note, children }: { label: string; value: string; unit?: string; alert?: boolean; note: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <details className="group rounded-lg border bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-        <span>
-          {title} {hint && <span className="font-normal text-muted-foreground">· {hint}</span>}
-        </span>
-        <span className="text-sm font-medium text-primary">
-          <span className="[details[open]_&]:hidden">Mostrar</span>
-          <span className="hidden [details[open]_&]:inline">Recolher</span>
-        </span>
-      </summary>
-      <div className="space-y-6 border-t p-4">{children}</div>
-    </details>
-  );
-}
-
-function Mini({ label, scope, value, hint }: { label: string; scope: string; value: string; hint: React.ReactNode }) {
-  return (
-    <div className="min-w-0 bg-card px-3 py-3">
-      <dt className="text-xs text-muted-foreground">
-        {label} <Scope>· {scope}</Scope>
-      </dt>
-      <dd className="text-xl font-semibold tabular-nums text-foreground">{value}</dd>
-      <dd className="text-xs text-muted-foreground">{hint}</dd>
+    <div className="min-w-0 rounded-lg border bg-card p-4">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-0.5 text-3xl leading-tight font-semibold tracking-tight tabular-nums", alert ? "text-destructive" : "text-foreground")}>
+        {value}
+        {unit && <span className="ms-1.5 text-sm font-medium">{unit}</span>}
+      </dd>
+      <dd className="mt-0.5 text-xs text-muted-foreground">{note}</dd>
+      {children && <dd className="mt-2">{children}</dd>}
     </div>
   );
 }
+
+function Legend({ items }: { items: { label: string; className: string }[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {items.map((item) => (
+        <li key={item.label} className="inline-flex items-center gap-1.5">
+          <span className={cn("size-2.5 rounded-sm", item.className)} aria-hidden="true" />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const strong = "font-semibold text-foreground";
 
 function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
-  const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds, thresholds } = data;
+  const { total, rows, flow, stages, pauseReasons, days, basis, daySeconds } = data;
   const unit = basis === "uteis" ? "úteis" : "corridos";
-  const ranked = rankByAttention(rows, thresholds);
-  const withProblem = ranked.filter((row) => situationOf(row, thresholds) !== "em_dia");
-  const calm = ranked.filter((row) => situationOf(row, thresholds) === "em_dia");
-  const headline = headlineOf(ranked, total, data.managers, thresholds);
+  const openDelta = variation(total.open, total.previousOpen);
+  const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
+  const lead = total.leadTimeS === null ? null : durationLabel(total.leadTimeS, daySeconds).split(" ");
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
   const stageData = (stages ?? []).map((bar) => ({ label: bar.label, hours: Math.round((bar.averageS / 3600) * 10) / 10, tickets: bar.tickets, turn: bar.turn, bottleneck: bar.bottleneck }));
-  const bottleneck = (stages ?? []).find((bar) => bar.bottleneck);
-  const requesterStages = (stages ?? []).filter((bar) => bar.turn === "solicitante").map((bar) => bar.label);
   const pausedTotal = pauseReasons.reduce((acc, entry) => acc + entry.count, 0);
-  const topReason = pauseReasons[0];
-  const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
+  const turns = [
+    { label: "Gestor decide", value: total.inDecision, hint: "Novo, Em análise, Autorizado, Reavaliação" },
+    { label: "Equipe atende", value: total.inService, hint: "Atribuído, Em andamento, Em pausa" },
+    { label: "Solicitante responde", value: total.withRequester, hint: "Aguardando solicitante, Concluído, Não autorizado" },
+  ];
+  const turnMax = Math.max(1, ...turns.map((turn) => turn.value));
+  const updatedAt = new Date(data.measuredAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <nav aria-label="Período das comparações" className="flex flex-wrap gap-2">
-          {PERIODS.map((option) => (
-            <Chip key={option} href={link({ periodo: option })} active={option === days}>
-              {option} dias
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <p className="text-xs text-muted-foreground">Atualizado às {updatedAt}.</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <nav aria-label="Período" className="flex flex-wrap gap-2">
+            {PERIODS.map((option) => (
+              <Chip key={option} href={link({ periodo: option })} active={option === days}>
+                {option} dias
+              </Chip>
+            ))}
+          </nav>
+          <nav aria-label="Tipo de tempo" className="flex flex-wrap gap-2">
+            <Chip href={link({ tempo: "uteis" })} active={basis === "uteis"}>
+              Horas úteis
             </Chip>
-          ))}
-        </nav>
-        <nav aria-label="Tipo de tempo" className="flex flex-wrap gap-2">
-          <Chip href={link({ tempo: "uteis" })} active={basis === "uteis"}>
-            Horas úteis
-          </Chip>
-          <Chip href={link({ tempo: "corrido" })} active={basis === "corrido"}>
-            Tempo corrido
-          </Chip>
-        </nav>
+            <Chip href={link({ tempo: "corrido" })} active={basis === "corrido"}>
+              Tempo corrido
+            </Chip>
+          </nav>
+        </div>
       </div>
-
-      <section aria-labelledby="lead-title" className="space-y-1.5 rounded-lg border bg-card p-5">
-        <h2 id="lead-title" className="text-xs font-medium text-muted-foreground">
-          Agora · o que pede a sua atenção
-        </h2>
-        <Lead headline={headline} days={days} />
-      </section>
-
-      <section aria-label="Indicadores de agora" className="overflow-hidden rounded-lg border">
-        <dl className="grid gap-px bg-border sm:grid-cols-3">
-          <Kpi label="Sem responsável" value={total.unassigned}>
-            <Change value={null} days={days} />
-          </Kpi>
-          <Kpi label="Prazo vencido" value={total.overdue} alert={total.overdue > 0}>
-            <Change value={null} days={days} />
-          </Kpi>
-          <Kpi label="Em aberto" value={total.open}>
-            <Change value={variation(total.open, total.previousOpen)} days={days} />
-          </Kpi>
-        </dl>
-      </section>
 
       {data.truncatedSectors.length > 0 && (
         <p className="text-sm text-muted-foreground" role="note">
@@ -315,164 +130,138 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         </p>
       )}
 
-      {rows.length === 0 ? (
-        <EmptyState icon={<BarChart3 className="size-6" />} title="Nenhum setor para mostrar" description="O papel Diretor Geral precisa de acesso de leitura aos setores no Zammad." />
-      ) : (
-        <section aria-labelledby="sectors-title" className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h2 id="sectors-title" className="text-sm font-semibold text-foreground">
-              Setores que pedem atenção
-            </h2>
-            <Scope>Agora · do mais crítico ao menos</Scope>
-          </div>
-          <div className={LIST_CLASS}>
-            {withProblem.length > 0 ? (
+      {/* 1. Quatro números: o estado de agora e a velocidade do período. */}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi
+          label="Em aberto agora"
+          value={String(total.open)}
+          note={openDelta === null ? "Sem comparação" : openDelta === 0 ? `Igual a ${days} dias atrás` : <><span className={strong}>{Math.abs(openDelta)} {openDelta < 0 ? "a menos" : "a mais"}</span> que há {days} dias</>}
+        >
+          {data.balance.length > 1 && <BalanceChart data={data.balance} compact />}
+        </Kpi>
+        <Kpi
+          label="Sem responsável agora"
+          value={String(total.unassigned)}
+          note={total.unassigned > 0 && total.oldestUnassignedS !== null ? <>O mais antigo espera <span className={strong}>{elapsedLabel(total.oldestUnassignedS * 1000)}</span></> : "Todos os chamados têm responsável"}
+        />
+        <Kpi
+          label="Prazo vencido agora"
+          value={String(total.overdue)}
+          alert={total.overdue > 0}
+          note={
+            <>
+              {total.overdue > 0 && <span className="font-semibold text-destructive">Fora do prazo. </span>}
+              {total.dueSoon > 0 ? `${total.overdue > 0 ? "Outros " : ""}${total.dueSoon} ${total.dueSoon === 1 ? "vence" : "vencem"} em breve` : total.overdue > 0 ? "Nenhum outro vence em breve" : "Nenhum vence em breve"}
+            </>
+          }
+        />
+        <Kpi
+          label={`Tempo até finalizar · ${days} dias`}
+          value={lead ? lead[0] : "—"}
+          unit={lead ? (lead[1] === "d" ? `dias ${unit}` : `horas ${basis === "uteis" ? "úteis" : "corridas"}`) : undefined}
+          note={
+            total.leadTimeS === null ? "Nenhum chamado finalizado no período" : leadDelta === null ? "Sem comparação" : leadDelta === 0 ? `Igual aos ${days} dias antes` : (
               <>
-                <div className={cn(ROW_GRID, "hidden border-b px-4 py-2 text-xs text-muted-foreground md:grid")} aria-hidden="true">
-                  <span>Setor</span>
-                  <span>Situação</span>
-                  <span className="text-end">Sem resp.</span>
-                  <span className="text-end">Vencidos</span>
-                  <span className="text-end">Mais antigo sem resp.</span>
-                  <span>Tendência</span>
-                  <span>Gestor</span>
-                  <span />
-                </div>
-                <ul className="divide-y">
-                  {withProblem.map((row) => (
-                    <SectorItem key={row.key} row={row} data={data} />
-                  ))}
-                </ul>
+                <span className={strong}>{durationLabel(Math.abs(leadDelta), daySeconds)} {leadDelta < 0 ? "mais rápido" : "mais lento"}</span> que nos {days} dias antes
               </>
-            ) : (
-              <p className="px-4 py-3 text-sm text-muted-foreground">Nenhum setor com problema agora.</p>
-            )}
-            <p className="border-t px-4 py-3 text-sm text-foreground">
-              <strong className="font-semibold">Em dia:</strong>{" "}
-              <span className="text-muted-foreground">{calm.length > 0 ? calm.map((row) => `${row.label}${row.open > 0 ? ` (${row.open} em aberto)` : " (sem chamados)"}`).join(" · ") : "nenhum setor."}</span>
-            </p>
-          </div>
-        </section>
+            )
+          }
+        />
+      </dl>
+
+      {/* 2. Movimento do período e de quem é a vez. */}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Panel title="Entraram e finalizados" hint={`Por ${flow.granularity}, nos últimos ${days} dias. Entraram ${flow.entered}, finalizados ${flow.finished}.`}>
+          {flowChart ? (
+            <FlowChart data={flow.buckets.map((bucket) => ({ label: bucket.label, entered: bucket.entered, finished: bucket.finished }))} granularity={flow.granularity} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Pouco volume para um gráfico: ele aparece a partir de {MIN_FLOW_FOR_CHART} chamados no período.</p>
+          )}
+        </Panel>
+        <Panel title="De quem é a vez" hint={`Os ${total.open} em aberto, agora.`}>
+          <ul className="space-y-4">
+            {turns.map((turn) => (
+              <li key={turn.label} className="space-y-1.5">
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="text-foreground">{turn.label}</span>
+                  <span className="tabular-nums">
+                    <span className={strong}>{turn.value}</span>
+                    <span className="text-muted-foreground"> · {total.open > 0 ? Math.round((turn.value / total.open) * 100) : 0}%</span>
+                  </span>
+                </div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${(turn.value / turnMax) * 100}%` }} />
+                </div>
+                <p className="text-xs text-muted-foreground">{turn.hint}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+
+      {/* 3. Setores: a peça principal. */}
+      {rows.length === 0 ? (
+        <EmptyState icon={<BarChart3 className="size-6" />} title="Nenhum setor para mostrar" description="A conta que lê o relatório precisa de acesso de leitura aos setores no Zammad." />
+      ) : (
+        <Panel
+          title="Por setor"
+          hint="Todos os setores. Clique no cabeçalho para ordenar e na seta para ver os subsetores."
+          aside={<Legend items={[{ label: "Com responsável", className: "bg-primary" }, { label: "Sem responsável", className: "bg-primary/30" }]} />}
+          className="px-0"
+        >
+          <DirectorSectorTable rows={rows} childrenOf={data.children} managers={data.managers} daySeconds={daySeconds} />
+          <p className="mt-3 px-4 text-xs text-muted-foreground">Em aberto, sem responsável e prazo vencido são de agora. Entraram, finalizados e tempo são dos últimos {days} dias.</p>
+        </Panel>
       )}
 
-      <Fold title="Ver detalhes" hint="fila, fluxo e etapas">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-foreground">
-              Saldo em aberto ao longo do tempo <Scope>· no período</Scope>
-            </h3>
-            <BalanceChart data={data.balance} />
-            <p className="text-xs text-muted-foreground">
-              {(() => {
-                const first = data.balance[0]?.open ?? 0;
-                return first > total.open ? `Em aberto caiu de ${first} para ${total.open}: saiu mais do que entrou.` : first < total.open ? `Em aberto subiu de ${first} para ${total.open}: entrou mais do que saiu.` : "Em aberto igual ao começo do período.";
-              })()}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-foreground">
-              Entraram × finalizados <Scope>· no período, por {flow.granularity}</Scope>
-            </h3>
-            {flowChart ? (
-              <FlowChart data={flow.buckets.map((bucket) => ({ label: bucket.label, entered: bucket.entered, finished: bucket.finished }))} granularity={flow.granularity} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Pouco volume para mostrar tendência: o gráfico aparece a partir de {MIN_FLOW_FOR_CHART} chamados no período.</p>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            Onde o fluxo demora <Scope>· no período, horas {unit}</Scope>
-          </h3>
+      {/* 4. Etapas e pausas. */}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Panel
+          title="Tempo médio em cada etapa"
+          hint={`Horas ${unit}, nos últimos ${days} dias.`}
+          aside={<Legend items={[{ label: "Equipe", className: "bg-primary" }, { label: "Espera do solicitante", className: "bg-muted-foreground/30" }]} />}
+        >
           {stages === null ? (
-            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Os registros de tempo estão indisponíveis agora. Os outros blocos seguem atualizados.</p>
+            <p className="text-sm text-muted-foreground">Os registros de tempo estão indisponíveis agora. Os outros blocos seguem atualizados.</p>
           ) : stageData.length === 0 ? (
-            <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Nenhum tempo registrado no período ainda. Os registros completam sozinhos conforme o Colabora é usado.</p>
+            <p className="text-sm text-muted-foreground">Nenhum tempo registrado no período ainda. Os registros completam sozinhos conforme o Colabora é usado.</p>
           ) : (
-            <StageChart data={stageData} unit={unit} />
+            <StageChart data={stageData} unit={unit} highlightBottleneck={false} team="var(--primary)" />
           )}
-          {stages !== null && (
-            <div className="space-y-1 text-xs text-muted-foreground">
-              {bottleneck && (
-                <p>
-                  Etapa mais lenta da equipe: <strong className="font-medium text-foreground">{bottleneck.label}</strong>, {hoursWithDays(bottleneck.averageS, daySeconds, basis)} em média.
-                </p>
-              )}
-              {requesterStages.length > 0 && <p>A vez do solicitante (não é demora da equipe): {requesterStages.join(", ")}.</p>}
-              {topReason && pausedTotal > 0 && (
-                <p>
-                  Em pausa agora: {pausedTotal}. Motivo mais comum: <strong className="font-medium text-foreground">{topReason.label}</strong> ({topReason.count}).
-                </p>
-              )}
-            </div>
+        </Panel>
+        <Panel title="Em pausa agora" hint={pausedTotal === 0 ? undefined : `${pausedTotal} ${pausedTotal === 1 ? "chamado" : "chamados"}, por motivo.`}>
+          {pausedTotal === 0 ? (
+            <p className="text-sm text-muted-foreground">{stages === null ? "Indisponível agora." : "Nenhum chamado em pausa."}</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {pauseReasons.map((entry) => (
+                <li key={entry.reason} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-foreground">{entry.label}</span>
+                  <span className="font-semibold tabular-nums text-foreground">{entry.count}</span>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </Panel>
+      </div>
 
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            De quem é a vez <Scope>· agora, nos {total.open} em aberto</Scope>
-          </h3>
-          <dl className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
-            <Mini label="Esperam decisão do gestor" scope="agora" value={String(total.inDecision)} hint="Novo, Em análise, Autorizado e Reavaliação" />
-            <Mini label="Com a equipe" scope="agora" value={String(total.inService)} hint="Atribuído, Em andamento e Em pausa" />
-            <Mini label="Esperam o solicitante" scope="agora" value={String(total.withRequester)} hint="Aguardando solicitante, Concluído e Não autorizado" />
-          </dl>
-        </div>
-      </Fold>
-
-      <Fold title="Indicadores secundários e como calculamos">
-        <dl className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
-          <Mini label="Entraram" scope="no período" value={String(total.entered)} hint={`últimos ${days} dias`} />
-          <Mini label="Finalizados" scope="no período" value={String(total.finished)} hint={`últimos ${days} dias`} />
-          <Mini
-            label="Tempo típico até finalizar"
-            scope="no período"
-            value={total.leadTimeS === null ? "—" : durationLabel(total.leadTimeS, daySeconds)}
-            hint={
-              leadDelta === null ? (
-                "sem comparação"
-              ) : leadDelta === 0 ? (
-                `igual a ${days} dias antes`
-              ) : (
-                <>
-                  {leadDelta > 0 ? "▲ +" : "▼ −"}
-                  {durationLabel(Math.abs(leadDelta), daySeconds)} vs. {days} dias antes. Sem meta definida, sem julgamento.
-                </>
-              )
-            }
-          />
-        </dl>
-        <ul className="list-disc space-y-1.5 ps-5 text-sm text-muted-foreground">
-          <li>
-            <strong className="font-medium text-foreground">Prazo vencido:</strong> chamado em atendimento cuja data de entrega já passou. Só conta chamado com responsável.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Sem responsável:</strong> chamado aberto que ninguém assumiu. A idade conta desde a abertura.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Tempo típico até finalizar:</strong> o valor do meio entre os chamados finalizados no período (a mediana), da abertura até Finalizado, em horas {unit}.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Variação:</strong> só aparece onde há histórico. Para vencidos e sem responsável ainda não há registro do período anterior: mostra “sem comparação”.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Situação:</strong> Crítico com {thresholds.critOverdue} ou mais vencidos ou chamado sem responsável há mais de {thresholds.critUnassignedDays} dias; Atenção com pelo menos 1 vencido ou 1 sem responsável; Em dia sem nenhum dos dois.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Gestor:</strong> quem é gestor do setor no Zammad. Sem ninguém, aparece “Sem gestor definido”.
-          </li>
-          <li>
-            <strong className="font-medium text-foreground">Fora das contas:</strong> chamados de teste e os resolvidos na própria abertura.
-          </li>
+      <details className="text-sm text-muted-foreground">
+        <summary className="w-fit cursor-pointer list-none font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">Como calculamos</summary>
+        <ul className="mt-2 list-disc space-y-1 ps-5">
+          <li>Prazo vencido: chamado em atendimento, com responsável, cuja data de entrega já passou.</li>
+          <li>Sem responsável: chamado aberto que ninguém assumiu. A idade conta desde a abertura.</li>
+          <li>Tempo até finalizar: o valor do meio (mediana) entre os finalizados no período, da abertura até Finalizado.</li>
+          <li>Gestor: quem é gestor do setor no Zammad.</li>
+          <li>Ficam fora: chamados de teste e os resolvidos na própria abertura.</li>
         </ul>
-      </Fold>
+      </details>
     </div>
   );
 }
 
-// Visão da direção (só o Diretor Geral): em 10 segundos, se está tudo bem, onde não está, quem resolve e se melhorou.
-// Só números agregados: nenhum chamado individual nem solicitante. Filtros na URL: ?periodo=7|30|90&tempo=uteis|corrido.
+// Visão da direção (Diretor Geral e quem tem a flag Relatório Geral): um painel com o estado de agora, o movimento do
+// período, a tabela por setor e os tempos por etapa. Só números agregados: nenhum chamado individual nem solicitante.
+// A tela mostra os números e não dá veredito. Filtros na URL: ?periodo=7|30|90&tempo=uteis|corrido.
 export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: SurfaceKey; query?: ViewQuery }) {
   const surface = surfaceFor(surfaceKey);
   const entered = await enterSurface(surface.report);
@@ -498,7 +287,7 @@ export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: Su
   const link: LinkFn = (params) => hrefWith(surface.report, { periodo: params.periodo ?? days, tempo: params.tempo ?? basis });
 
   return (
-    <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Como a instituição está. Só números, nenhum chamado individual.">
+    <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Números de todos os setores. Nenhum chamado individual.">
       {!result.success ? <BlockedNotice title="Visão da direção" message={result.error.message} /> : <Report data={result.data} link={link} />}
     </ColaboraFrame>
   );

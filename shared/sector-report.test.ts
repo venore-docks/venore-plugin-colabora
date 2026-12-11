@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { buildSectorReport, countNoun, headlineOf, isDirectorRoleName, openBalanceSeries, rankByAttention, situationOf, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -134,8 +134,7 @@ describe("linha do setor pai nos subsetores", () => {
   });
 });
 
-describe("situação, ordem e frase principal", () => {
-  const T = { critOverdue: 5, critUnassignedDays: 3 };
+describe("idade, variação, ordenação e saldo", () => {
   const overdueTicket = (group: number) => ticket(group, "Em andamento", { prazo_entrega: "2026-11-29T12:00:00Z" });
   const rowsOf = (tickets: ReportTicket[]) => buildSectorReport(groups, tickets, options).areas;
 
@@ -143,20 +142,6 @@ describe("situação, ordem e frase principal", () => {
     expect(countNoun(1, "vencido", "vencidos")).toBe("1 vencido");
     expect(countNoun(0, "vencido", "vencidos")).toBe("0 vencidos");
     expect(countNoun(2, "vencido", "vencidos")).toBe("2 vencidos");
-  });
-
-  it("situação: nenhum problema, um vencido, vários vencidos", () => {
-    expect(situationOf({ overdue: 0, unassigned: 0, oldestUnassignedS: null }, T)).toBe("em_dia");
-    expect(situationOf({ overdue: 1, unassigned: 0, oldestUnassignedS: null }, T)).toBe("atencao");
-    expect(situationOf({ overdue: 4, unassigned: 0, oldestUnassignedS: null }, T)).toBe("atencao");
-    expect(situationOf({ overdue: 5, unassigned: 0, oldestUnassignedS: null }, T)).toBe("critico");
-  });
-
-  it("situação: sem responsável vira crítico só depois do limite de dias", () => {
-    const day = 24 * 3600;
-    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 2 * day }, T)).toBe("atencao");
-    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 3 * day }, T)).toBe("atencao");
-    expect(situationOf({ overdue: 0, unassigned: 2, oldestUnassignedS: 3 * day + 1 }, T)).toBe("critico");
   });
 
   it("calcula a idade do mais antigo sem responsável e o em aberto no começo da janela", () => {
@@ -180,51 +165,18 @@ describe("situação, ordem e frase principal", () => {
     expect(variation(3, null)).toBeNull();
   });
 
-  it("ordena do mais crítico ao menos, e vencidos antes de sem responsável", () => {
-    const tickets = [
-      ...Array.from({ length: 5 }, () => overdueTicket(3)), // RH: crítico
-      overdueTicket(1), // TI: atenção, 1 vencido
-      ticket(2, "Novo", { owner_id: 1 }), // TI::Suporte conta no TI
-    ];
-    const ranked = rankByAttention(rowsOf(tickets), T);
-    expect(ranked.map((row) => row.key)).toEqual(["RH", "TI"]);
-  });
-
-  describe("frase principal", () => {
-    const managers = { RH: ["Ana Lima", "Bruno Dias"], TI: [] as string[] };
-
-    it("nenhum problema", () => {
-      const rows = rowsOf([ticket(1, "Em andamento"), ticket(3, "Em andamento")]);
-      const total = buildSectorReport(groups, [ticket(1, "Em andamento")], options).total;
-      expect(headlineOf(rankByAttention(rows, T), total, managers, T)).toEqual({ kind: "em_dia", open: total.open });
-    });
-
-    it("um só vencido", () => {
-      const tickets = [overdueTicket(3), ticket(1, "Em andamento")];
-      const report = buildSectorReport(groups, tickets, options);
-      expect(headlineOf(rankByAttention(report.areas, T), report.total, managers, T)).toEqual({ kind: "unico_vencido", sector: "RH", managers: ["Ana Lima", "Bruno Dias"] });
-    });
-
-    it("vários setores com problema: o maior, o gestor, os outros e a idade", () => {
-      const tickets = [...Array.from({ length: 5 }, () => overdueTicket(3)), overdueTicket(1), ticket(1, "Novo", { owner_id: 1, created_at: "2026-11-22T15:00:00Z" })];
-      const report = buildSectorReport(groups, tickets, options);
-      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
-      expect(headline).toMatchObject({ kind: "maior_problema", sector: "RH", overdue: 5, unassigned: 0, managers: ["Ana Lima", "Bruno Dias"], others: ["TI"], moreOthers: 0 });
-    });
-
-    it("setor sem gestor: a lista de gestores vem vazia (a tela diz 'sem gestor definido')", () => {
-      const tickets = [...Array.from({ length: 5 }, () => overdueTicket(1))];
-      const report = buildSectorReport(groups, tickets, options);
-      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
-      expect(headline).toMatchObject({ kind: "maior_problema", sector: "TI", managers: [] });
-    });
-
-    it("considera sem responsável, não só vencidos", () => {
-      const tickets = [ticket(3, "Novo", { owner_id: 1, created_at: "2026-11-20T15:00:00Z" })];
-      const report = buildSectorReport(groups, tickets, options);
-      const headline = headlineOf(rankByAttention(report.areas, T), report.total, managers, T);
-      expect(headline).toMatchObject({ kind: "maior_problema", sector: "RH", overdue: 0, unassigned: 1, oldestUnassignedDays: 10 });
-    });
+  it("ordena a tabela pela coluna: números do maior para o menor, nome em ordem alfabética, tempo nulo no fim", () => {
+    const rows = rowsOf([
+      ...Array.from({ length: 3 }, () => overdueTicket(3)),
+      overdueTicket(1),
+      ticket(1, "Novo", { owner_id: 1 }),
+      ticket(1, "Novo", { owner_id: 1 }),
+      ticket(1, "Finalizado", { created_at: "2026-11-20T12:00:00Z", close_at: "2026-11-25T12:00:00Z", updated_at: "2026-11-25T12:00:00Z" }),
+    ]);
+    expect(sortSectorRows(rows, "overdue").map((row) => row.key)).toEqual(["RH", "TI"]);
+    expect(sortSectorRows(rows, "unassigned").map((row) => row.key)).toEqual(["TI", "RH"]);
+    expect(sortSectorRows(rows, "label").map((row) => row.key)).toEqual(["RH", "TI"]);
+    expect(sortSectorRows(rows, "leadTimeS").map((row) => row.key)).toEqual(["TI", "RH"]);
   });
 
   it("saldo em aberto: termina no número de hoje e reflete entradas e saídas", () => {

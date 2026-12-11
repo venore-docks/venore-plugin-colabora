@@ -1,5 +1,4 @@
 import { localDate, type BusinessCalendar } from "./business-hours";
-import type { DirectorThresholds } from "./director-thresholds";
 import { DEADLINE_FIELD } from "./deadline";
 import { flowStepOf, type FlowStep } from "./flow";
 import { isUnassigned } from "./access-rules";
@@ -124,60 +123,16 @@ export function summarizeTickets(key: string, label: string, groupIds: number[],
   return row;
 }
 
-// ── Situação, ordem e frase principal (Visão da direção, fase 2) ──────────────────────────────────────────────────────
+// ── Tabela por setor (Visão da direção, v1.44.0) ──────────────────────────────────────────────────────────────────────
 
-export type Situation = "critico" | "atencao" | "em_dia";
+export type SectorSortKey = "label" | "open" | "unassigned" | "overdue" | "entered" | "finished" | "leadTimeS";
 
-export const SITUATION_LABELS: Record<Situation, string> = { critico: "Crítico", atencao: "Atenção", em_dia: "Em dia" };
-
-const DAY_S = 24 * 60 * 60;
-
-// A situação vem dos limites configurados (shared/director-thresholds.ts), nunca de números fixos aqui.
-export function situationOf(row: Pick<SectorReportRow, "overdue" | "unassigned" | "oldestUnassignedS">, thresholds: DirectorThresholds): Situation {
-  const unassignedTooLong = row.unassigned > 0 && row.oldestUnassignedS !== null && row.oldestUnassignedS > thresholds.critUnassignedDays * DAY_S;
-  if (row.overdue >= thresholds.critOverdue || unassignedTooLong) return "critico";
-  return row.overdue > 0 || row.unassigned > 0 ? "atencao" : "em_dia";
-}
-
-const SITUATION_ORDER: Record<Situation, number> = { critico: 0, atencao: 1, em_dia: 2 };
-
-// Do mais crítico ao menos: situação, depois vencidos, sem responsável e em aberto.
-export function rankByAttention<Row extends SectorReportRow>(rows: readonly Row[], thresholds: DirectorThresholds): Row[] {
-  return [...rows].sort(
-    (a, b) =>
-      SITUATION_ORDER[situationOf(a, thresholds)] - SITUATION_ORDER[situationOf(b, thresholds)] ||
-      b.overdue - a.overdue ||
-      b.unassigned - a.unassigned ||
-      b.open - a.open ||
-      a.label.localeCompare(b.label, "pt-BR"),
-  );
-}
-
-export type Headline =
-  | { kind: "em_dia"; open: number }
-  | { kind: "unico_vencido"; sector: string; managers: string[] }
-  | { kind: "maior_problema"; sector: string; overdue: number; unassigned: number; oldestUnassignedDays: number | null; managers: string[]; others: string[]; moreOthers: number };
-
-const MAX_OTHERS = 3;
-
-// O maior problema da instituição, considerando vencidos E sem responsável. `ranked` vem de `rankByAttention`;
-// `managers` = nomes do gestor de cada linha (chave da linha).
-export function headlineOf(ranked: readonly SectorReportRow[], total: Pick<SectorReportRow, "open" | "overdue" | "unassigned">, managers: Readonly<Record<string, readonly string[]>>, thresholds: DirectorThresholds): Headline {
-  const withProblem = ranked.filter((row) => situationOf(row, thresholds) !== "em_dia");
-  const worst = withProblem[0];
-  if (!worst) return { kind: "em_dia", open: total.open };
-  if (total.overdue === 1 && total.unassigned === 0) return { kind: "unico_vencido", sector: worst.label, managers: [...(managers[worst.key] ?? [])] };
-  const others = withProblem.slice(1);
-  return {
-    kind: "maior_problema",
-    sector: worst.label,
-    overdue: worst.overdue,
-    unassigned: worst.unassigned,
-    oldestUnassignedDays: worst.oldestUnassignedS === null ? null : Math.floor(worst.oldestUnassignedS / DAY_S),
-    managers: [...(managers[worst.key] ?? [])],
-    others: others.slice(0, MAX_OTHERS).map((row) => row.label),
-    moreOthers: Math.max(0, others.length - MAX_OTHERS),
-  };
+// Ordena as linhas da tabela pela coluna escolhida: nome em ordem alfabética, números do maior para o menor. Sem
+// finalizados (tempo nulo) vai para o fim. Empate: mais em aberto primeiro, depois o nome.
+export function sortSectorRows<Row extends SectorReportRow>(rows: readonly Row[], key: SectorSortKey): Row[] {
+  const byName = (a: Row, b: Row) => a.label.localeCompare(b.label, "pt-BR");
+  if (key === "label") return [...rows].sort(byName);
+  return [...rows].sort((a, b) => (b[key] ?? -1) - (a[key] ?? -1) || b.open - a.open || byName(a, b));
 }
 
 // Variação sobre o período anterior. null = sem comparação (nunca inventar um zero).

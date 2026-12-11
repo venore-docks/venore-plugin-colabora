@@ -1,5 +1,4 @@
 import { loadDirUsers, managersOfGroup } from "../../shared/directory";
-import { readDirectorThresholds } from "../../shared/director-settings";
 import { loadBusinessCalendar } from "../../shared/calendar";
 import { buildSectorReport, openBalanceSeries, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
@@ -40,7 +39,7 @@ async function managerNamesFor(rows: readonly { key: string; groupIds: number[] 
 // que o papel dele enxerga) e entrega NÚMEROS por setor, sem nenhum chamado individual. Chamados de teste e resolvidos
 // na abertura ficam fora, como em toda estatística do plugin.
 export async function getDirectorReport(requester: Requester, input: DirectorReportInput): Promise<GetDirectorReportResult> {
-  const [schema, calendar, rules, thresholds] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules(), readDirectorThresholds()]);
+  const [schema, calendar, rules] = await Promise.all([loadSchema(), loadBusinessCalendar(), readTestRules()]);
   if (!schema.success) return failure("report_unavailable", "Não foi possível ler os setores agora. Tente de novo em instantes.");
   // Setores de teste (regra do setting `colabora.test-rules`) não viram linha nem entram nos totais.
   const groups = withoutTestGroups(schema.data.groups.filter((group) => group.active !== false), rules).map((group) => ({ id: group.id, name: group.name }));
@@ -89,7 +88,6 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
       children: report.children,
       managers,
       balance,
-      thresholds,
       days: input.days,
       basis: input.basis,
       area: node ? { key: node.area, label: node.label } : null,
