@@ -304,3 +304,63 @@ export function openPauseByTicket(intervals: readonly { ticketId: number; stateN
   }
   return result;
 }
+
+// ── Chamados abertos no período, por situação atual (v1.46.0) ──────────────────────────────────────────────────────────
+
+export type StateBreakdown = {
+  // Chamados ABERTOS (criados) dentro do período.
+  total: number;
+  // Onde estão AGORA: com o gestor decidir, em atendimento, esperando o solicitante, concluídos (o solicitante ainda
+  // aprova ou contesta) e finalizados. `other` = estado fora do fluxo conhecido (a soma das partes sempre fecha o total).
+  withManager: number;
+  inService: number;
+  awaitingRequester: number;
+  concluded: number;
+  finalized: number;
+  other: number;
+};
+
+export function stateBreakdown(tickets: readonly ReportTicket[], window: { from: Date; to: Date }): StateBreakdown {
+  const result: StateBreakdown = { total: 0, withManager: 0, inService: 0, awaitingRequester: 0, concluded: 0, finalized: 0, other: 0 };
+  for (const ticket of tickets) {
+    const created = new Date(ticket.created_at).getTime();
+    if (Number.isNaN(created) || created < window.from.getTime() || created > window.to.getTime()) continue;
+    result.total += 1;
+    if (!isOpenTicket(ticket)) {
+      result.finalized += 1;
+      continue;
+    }
+    const step = describeState(ticket.state ?? "").step ?? flowStepOf(ticket.state);
+    if (isAwaitingDecision(ticket)) result.withManager += 1;
+    else if (step !== null && SERVICE_STEPS.includes(step)) result.inService += 1;
+    else if (step === "concluido") result.concluded += 1;
+    else if (step === "aguardando_solicitante" || step === "nao_autorizado") result.awaitingRequester += 1;
+    else result.other += 1;
+  }
+  return result;
+}
+
+export type ListWindowInput = { lista?: string; de?: string; ate?: string };
+export type ListWindow = { kind: "7" | "30" | "custom"; from: Date; to: Date; de: string | null; ate: string | null; invalid: boolean };
+
+const MAX_CUSTOM_DAYS = 366;
+const LOCAL_OFFSET = "-03:00";
+
+function validDate(value: string | undefined): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00${LOCAL_OFFSET}`).getTime());
+}
+
+// O período da lista: "7" e "30" contam para trás a partir de agora; com `de` e `ate` (AAAA-MM-DD, fuso de Brasília) vale o
+// intervalo informado, do começo do primeiro dia ao fim do último. Intervalo inválido (fora de ordem, maior que um ano ou
+// data que não existe) volta aos últimos 30 dias, com `invalid` para a tela avisar.
+export function resolveListWindow(input: ListWindowInput, now: Date): ListWindow {
+  const back = (days: number, kind: "7" | "30", invalid: boolean): ListWindow => ({ kind, from: new Date(now.getTime() - days * DAY_MS), to: now, de: null, ate: null, invalid });
+  if (input.de !== undefined || input.ate !== undefined) {
+    if (!validDate(input.de) || !validDate(input.ate)) return back(30, "30", true);
+    const from = new Date(`${input.de}T00:00:00${LOCAL_OFFSET}`);
+    const to = new Date(`${input.ate}T23:59:59.999${LOCAL_OFFSET}`);
+    if (from.getTime() > to.getTime() || to.getTime() - from.getTime() > MAX_CUSTOM_DAYS * DAY_MS) return back(30, "30", true);
+    return { kind: "custom", from, to, de: input.de, ate: input.ate, invalid: false };
+  }
+  return input.lista === "7" ? back(7, "7", false) : back(30, "30", false);
+}

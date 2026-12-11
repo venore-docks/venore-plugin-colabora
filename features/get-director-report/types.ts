@@ -1,6 +1,6 @@
 import type { OperationResult } from "@venore/plugin-sdk";
 import type { FlowSeries, Period, StageBar } from "../../shared/manager-insights";
-import type { BalancePoint, PausedTicketLine, SectorReportRow, SectorTicketLine } from "../../shared/sector-report";
+import type { BalancePoint, ListWindowInput, PausedTicketLine, SectorReportRow, SectorTicketLine, StateBreakdown } from "../../shared/sector-report";
 import type { TimeBasis } from "../../shared/sector-timers";
 
 // Chamados em pausa de um setor principal, com o motivo de cada um (rótulo já resolvido pelo Zammad).
@@ -14,9 +14,11 @@ export type PausedSector = {
 };
 
 // ?area=<setor principal>, ?periodo=7|30|90, ?tempo=uteis|corrido.
-export type DirectorReportInput = { area?: string; days: Period; basis: TimeBasis };
+export type DirectorReportInput = { area?: string; days: Period; basis: TimeBasis; listWindow?: ListWindowInput };
 
 export type DirectorReportData = {
+  // Chamados abertos no período da lista (`kind`, ou de `de` a `ate`) e onde estão agora. `invalid`: o intervalo informado não valeu.
+  breakdown: StateBreakdown & { kind: "7" | "30" | "custom"; de: string | null; ate: string | null; invalid: boolean };
   days: Period;
   basis: TimeBasis;
   // Setor principal aberto (null = resumo de todos).

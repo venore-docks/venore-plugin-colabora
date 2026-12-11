@@ -1,6 +1,6 @@
 import { loadDirUsers, managersOfGroup } from "../../shared/directory";
 import { loadBusinessCalendar } from "../../shared/calendar";
-import { buildSectorReport, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
+import { buildSectorReport, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, resolveListWindow, stateBreakdown, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { PAUSE_REASON_FIELD } from "../../shared/flow";
 import { stageBars, type StageBar } from "../../shared/manager-insights";
@@ -93,6 +93,8 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
 
   // Gestor de cada linha: quem tem o setor como dono e é gestor no Zammad (shared/directory.ts). Falha de leitura = sem gestor.
   const managers = await managerNamesFor([...report.areas, ...Object.values(report.children).flat()]);
+  const listWindow = resolveListWindow(input.listWindow ?? {}, now);
+  const breakdown = { ...stateBreakdown(countable as ReportTicket[], listWindow), kind: listWindow.kind, de: listWindow.de, ate: listWindow.ate, invalid: listWindow.invalid };
   const balance = openBalanceSeries(scoped, { now, days: input.days, timezone: calendar.timezone });
 
   // Chamados em aberto e em pausa de cada setor principal. Aqui a tela mostra chamados individuais (número, título,
@@ -115,6 +117,7 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   return {
     success: true,
     data: {
+      breakdown,
       children: report.children,
       managers,
       balance,

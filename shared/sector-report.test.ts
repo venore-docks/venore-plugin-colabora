@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FALLBACK_CALENDAR } from "./business-hours";
-import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
+import { buildSectorReport, countNoun, isDirectorRoleName, openBalanceSeries, openPauseByTicket, openTicketLines, pausedTicketLines, resolveListWindow, stateBreakdown, sortSectorRows, variation, pauseReasonCounts, rankReportRows, reportFlow, type ReportTicket } from "./sector-report";
 
 // Segunda-feira, 30/11/2026, 12h em Brasília.
 const NOW = new Date("2026-11-30T15:00:00Z");
@@ -231,5 +231,36 @@ describe("chamados do setor e pausas", () => {
     expect([...pauses.keys()]).toEqual([1]);
     const lines = pausedTicketLines([mk(1, { state: "Em pausa" }), mk(2, { state: "Em pausa" }), mk(3, { state: "Em andamento" })], pauses, { now, ownerNames: names });
     expect(lines.map((line) => [line.id, line.reason, line.sinceS])).toEqual([[1, "aguardando_peca", 86_400], [2, "", null]]);
+  });
+});
+
+describe("chamados abertos no período, por situação atual", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const mk = (id: number, state: string, created: string, owner: number | null = 7) => ({ id, group_id: 1, state, owner_id: owner, created_at: created, updated_at: created }) as unknown as ReportTicket;
+
+  it("conta só os criados na janela e separa pela situação de hoje; a soma fecha o total", () => {
+    const tickets = [
+      mk(1, "Novo", "2026-12-09T12:00:00Z", 1),
+      mk(2, "Em análise", "2026-12-08T12:00:00Z", 1),
+      mk(3, "Em andamento", "2026-12-05T12:00:00Z"),
+      mk(4, "Em pausa", "2026-12-05T12:00:00Z"),
+      mk(5, "Aguardando solicitante", "2026-12-04T12:00:00Z"),
+      mk(6, "Concluído", "2026-12-04T12:00:00Z"),
+      mk(7, "Finalizado", "2026-12-04T12:00:00Z"),
+      mk(8, "Finalizado", "2026-10-01T12:00:00Z"),
+    ];
+    const result = stateBreakdown(tickets, resolveListWindow({}, now));
+    expect(result).toEqual({ total: 7, withManager: 2, inService: 2, awaitingRequester: 1, concluded: 1, finalized: 1, other: 0 });
+    expect(stateBreakdown(tickets, resolveListWindow({ lista: "7" }, now)).total).toBe(7);
+    expect(stateBreakdown(tickets, resolveListWindow({ de: "2026-12-04", ate: "2026-12-05" }, now)).total).toBe(5);
+  });
+
+  it("período informado: dia inteiro no fuso de Brasília; inválido volta aos 30 dias", () => {
+    const window = resolveListWindow({ de: "2026-12-04", ate: "2026-12-05" }, now);
+    expect([window.kind, window.invalid, window.from.toISOString(), window.to.toISOString()]).toEqual(["custom", false, "2026-12-04T03:00:00.000Z", "2026-12-06T02:59:59.999Z"]);
+    for (const bad of [{ de: "2026-12-06", ate: "2026-12-05" }, { de: "2026-02-31", ate: "2026-03-01" }, { de: "2025-01-01", ate: "2026-12-01" }, { de: "2026-12-01" }, { de: "x", ate: "y" }]) {
+      const result = resolveListWindow(bad, now);
+      expect([result.kind, result.invalid]).toEqual(["30", true]);
+    }
   });
 });

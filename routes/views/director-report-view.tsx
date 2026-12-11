@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { EmptyState, cn } from "@venore/plugin-sdk/ui";
 import { getDirectorReport } from "../../index";
-import { decimalLabel, durationLabel, elapsedLabel } from "../../shared/format";
+import { elapsedLabel } from "../../shared/format";
 import { hrefWith } from "../../shared/manager-stats";
 import { PERIODS, parseBasis, parsePeriod } from "../../shared/manager-insights";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
@@ -12,6 +12,7 @@ import { BlockedNotice } from "../public/shared";
 import { LinkPending } from "../public/link-pending";
 import { enterSurface } from "./context";
 import { DirectorSectorTable } from "./director-sector-table";
+import { DirectorStateList } from "./director-state-list";
 import { ColaboraFrame } from "./frame";
 import type { ViewQuery } from "./query";
 import { BalanceChart } from "./dashboards/manager/charts/balance-chart";
@@ -23,7 +24,8 @@ import { DirectorStages } from "./director-stages";
 // Abaixo disso (entraram + finalizados no período), o gráfico é ruído: vai uma frase no lugar (mesma regra do Início do gestor).
 const MIN_FLOW_FOR_CHART = 5;
 
-type LinkFn = (params: { periodo?: number; tempo?: string }) => string;
+// `null` apaga o parâmetro; sem informar, ele continua como está na tela.
+type LinkFn = (params: { periodo?: number; tempo?: string; lista?: string | null; de?: string | null; ate?: string | null }) => string;
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
@@ -58,31 +60,11 @@ function Kpi({ label, value, unit, alert, note, help, children }: { label: strin
 
 const strong = "font-semibold text-foreground";
 
-function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
+function Report({ data, link, reportPath }: { data: DirectorReportData; link: LinkFn; reportPath: string }) {
   const { total, rows, flow, days, basis, daySeconds } = data;
   const unit = basis === "uteis" ? "úteis" : "corridos";
   const openDelta = variation(total.open, total.previousOpen);
-  const leadDelta = total.leadTimeS !== null && total.previousLeadTimeS !== null ? total.leadTimeS - total.previousLeadTimeS : null;
-  // "1 dia útil", "2,5 dias úteis", "5,3 horas corridas": número e unidade no singular ou plural certo.
-  const lead = (() => {
-    if (total.leadTimeS === null) return null;
-    const inDays = total.leadTimeS >= daySeconds;
-    const raw = total.leadTimeS / (inDays ? daySeconds : 3600);
-    const amount = Math.round(raw * 10) / 10;
-    const text = decimalLabel(amount).replace(/,0$/, "");
-    const one = amount === 1;
-    const noun = inDays ? (one ? "dia" : "dias") : one ? "hora" : "horas";
-    // "dia" é masculino (útil, corrido) e "hora" é feminino (útil, corrida).
-    const kind = basis === "uteis" ? (one ? "útil" : "úteis") : inDays ? (one ? "corrido" : "corridos") : one ? "corrida" : "corridas";
-    return { text, unit: `${noun} ${kind}` };
-  })();
   const flowChart = flow.entered + flow.finished >= MIN_FLOW_FOR_CHART;
-  const turns = [
-    { label: "Gestor decide", value: total.inDecision, hint: "Novo, Em análise, Autorizado, Reavaliação" },
-    { label: "Equipe atende", value: total.inService, hint: "Atribuído, Em andamento, Em pausa" },
-    { label: "Solicitante responde", value: total.withRequester, hint: "Aguardando solicitante, Concluído, Não autorizado" },
-  ];
-  const turnMax = Math.max(1, ...turns.map((turn) => turn.value));
   const updatedAt = new Date(data.measuredAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
   return (
@@ -117,8 +99,8 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         </p>
       )}
 
-      {/* 1. Quatro números: o estado de agora e a velocidade do período. */}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* 1. Três números: o estado de agora. */}
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Kpi
           label="Em aberto agora"
           value={String(total.open)}
@@ -142,22 +124,9 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
             </>
           }
         />
-        <Kpi
-          label={`Tempo para finalizar um chamado · ${days} dias`}
-          help={`Metade dos chamados finalizados nos últimos ${days} dias levou esse tempo ou menos, da abertura até Finalizado.`}
-          value={lead ? lead.text : "—"}
-          unit={lead?.unit}
-          note={
-            total.leadTimeS === null ? "Nenhum chamado finalizado no período" : leadDelta === null ? `Sem comparação: nenhum chamado foi finalizado nos ${days} dias anteriores` : leadDelta === 0 ? `Igual aos ${days} dias antes` : (
-              <>
-                <span className={strong}>{durationLabel(Math.abs(leadDelta), daySeconds)} {leadDelta < 0 ? "mais rápido" : "mais lento"}</span> que nos {days} dias antes
-              </>
-            )
-          }
-        />
       </dl>
 
-      {/* 2. Movimento do período e de quem é a vez. */}
+      {/* 2. Movimento do período e onde estão os chamados abertos nele. */}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel title="Entraram e finalizados" hint={`Por ${flow.granularity}, nos últimos ${days} dias. Entraram ${flow.entered}, finalizados ${flow.finished}.`}>
           {flowChart ? (
@@ -166,25 +135,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
             <p className="text-sm text-muted-foreground">Pouco volume para um gráfico: ele aparece a partir de {MIN_FLOW_FOR_CHART} chamados no período.</p>
           )}
         </Panel>
-        <Panel title="De quem é a vez" hint={`Os ${total.open} em aberto, agora.`}>
-          <ul className="space-y-4">
-            {turns.map((turn) => (
-              <li key={turn.label} className="space-y-1.5">
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="text-foreground">{turn.label}</span>
-                  <span className="tabular-nums">
-                    <span className={strong}>{turn.value}</span>
-                    <span className="text-muted-foreground"> · {total.open > 0 ? Math.round((turn.value / total.open) * 100) : 0}%</span>
-                  </span>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${(turn.value / turnMax) * 100}%` }} />
-                </div>
-                <p className="text-xs text-muted-foreground">{turn.hint}</p>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <DirectorStateList breakdown={data.breakdown} hrefs={{ week: link({ lista: "7", de: null, ate: null }), month: link({ lista: "30", de: null, ate: null }) }} action={reportPath} hidden={{ periodo: String(days), tempo: basis }} />
       </div>
 
       {/* 3. Setores: a peça principal. */}
@@ -213,7 +164,7 @@ function Report({ data, link }: { data: DirectorReportData; link: LinkFn }) {
         <ul className="mt-2 list-disc space-y-1 ps-5">
           <li>Prazo vencido: chamado em atendimento, com responsável, cuja data de entrega já passou.</li>
           <li>Sem responsável: chamado aberto que ninguém assumiu. A idade conta desde a abertura.</li>
-          <li>Tempo para finalizar: da abertura até Finalizado. Mostramos o valor do meio (mediana) dos finalizados no período: metade levou isso ou menos, e poucos casos muito demorados não distorcem o número.</li>
+          <li>Chamados abertos no período: os criados no período escolhido na própria lista, separados pela situação de hoje.</li>
           <li>Gestor: quem é gestor do setor no Zammad.</li>
           <li>Ficam fora: chamados de teste e os resolvidos na própria abertura.</li>
         </ul>
@@ -247,12 +198,15 @@ export async function DirectorReportView({ surfaceKey, query }: { surfaceKey: Su
 
   const days = parsePeriod(query?.periodo);
   const basis = parseBasis(query?.tempo);
-  const result = await getDirectorReport({ days, basis });
-  const link: LinkFn = (params) => hrefWith(surface.report, { periodo: params.periodo ?? days, tempo: params.tempo ?? basis });
+  // Período só da lista "Chamados abertos no período": a semana, os 30 dias (padrão) ou de/até informados.
+  const listQuery = { lista: query?.lista, de: query?.de, ate: query?.ate };
+  const result = await getDirectorReport({ days, basis, listWindow: listQuery });
+  const pick = (value: string | null | undefined, current: string | undefined) => (value === undefined ? current : (value ?? undefined));
+  const link: LinkFn = (params) => hrefWith(surface.report, { periodo: params.periodo ?? days, tempo: params.tempo ?? basis, lista: pick(params.lista, listQuery.lista), de: pick(params.de, listQuery.de), ate: pick(params.ate, listQuery.ate) });
 
   return (
     <ColaboraFrame surfaceKey={surfaceKey} viewer={viewer} active="report" title="Visão da direção" subtitle="Números de todos os setores e os chamados de cada um. Sem dados dos solicitantes.">
-      {!result.success ? <BlockedNotice title="Visão da direção" message={result.error.message} /> : <Report data={result.data} link={link} />}
+      {!result.success ? <BlockedNotice title="Visão da direção" message={result.error.message} /> : <Report data={result.data} link={link} reportPath={surface.report} />}
     </ColaboraFrame>
   );
 }
