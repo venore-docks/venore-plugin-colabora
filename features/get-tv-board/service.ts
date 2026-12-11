@@ -15,25 +15,13 @@ import { bucketOf } from "../../shared/queue-buckets";
 import type { Requester } from "../../shared/requester";
 import { articleAuthorId } from "../../shared/requester-choice";
 import { failure } from "../../shared/results";
-import { loadSchema, findZammadUserByEmail } from "../../shared/schema";
-import { staffRoleFor } from "../../shared/directory";
+import { loadSchema } from "../../shared/schema";
+import { readersForGroups } from "../../shared/tv-reading";
 import { loadTicketBudgets } from "../../shared/ticket-budgets";
 import { describeState, isOpenTicket } from "../../shared/ticket-state";
 import type { TvCard } from "../../shared/tv-board";
 import type { TvScreenRow } from "../../shared/tv-store";
 import type { TvBoardData, TvTicketSummary } from "./types";
-
-// O plugin lê o Zammad em nome do DONO da tela (o Zammad só devolve o que a pessoa enxerga). Se ele perdeu o papel de
-// gestor/admin, a TV para de mostrar chamados (falha segura) em vez de seguir com um acesso que ele não tem mais.
-async function requesterForScreen(screen: TvScreenRow): Promise<OperationResult<Requester>> {
-  const found = await findZammadUserByEmail(screen.ownerEmail);
-  if (!found.success) return found;
-  if (!found.data || !found.data.active) return failure("tv_owner_inactive", "A conta que criou esta tela não está ativa no Zammad. Crie a tela de novo, com outra conta.");
-  const requester: Requester = { actorId: screen.ownerActorId, email: screen.ownerEmail, name: null, avatarMediaId: null, image: null, zammadUser: found.data, viewAs: null };
-  const role = await staffRoleFor(requester);
-  if (role !== "manager" && role !== "admin") return failure("tv_owner_not_manager", "Quem criou esta tela não é mais gestor. Crie a tela de novo, com uma conta de gestor.");
-  return { success: true, data: requester };
-}
 
 async function loadEstimateOptions(): Promise<EstimateOption[]> {
   const schema = await loadSchema();
@@ -57,20 +45,30 @@ function deadlineOf(ticket: ZammadExpandedTicket): string | null {
 // Só os chamados abertos dos setores da tela, fora os de teste e os resolvidos na abertura (mesmo recorte das estatísticas).
 // Nada de leitura por chamado: sem solicitante nem tags no cartão.
 export async function getTvBoard(screen: TvScreenRow, brand: TvBoardData["brand"]): Promise<OperationResult<TvBoardData>> {
-  const requester = await requesterForScreen(screen);
-  if (!requester.success) return requester;
-
-  const [raw, strict, calendar, estimates] = await Promise.all([loadManagerSnapshot(requester.data), hasFlow(), loadBusinessCalendar(), loadEstimateOptions()]);
-  if (!raw.success) return raw;
-
-  const scope = statsScope(raw.data);
+  const { requesters } = await readersForGroups(screen.groupIds);
+  if (requesters.length === 0) return failure("tv_no_reader", "Nenhum gestor ativo no Zammad atende os setores desta tela.");
+  const [snapshots, strict, calendar, estimates] = await Promise.all([
+    Promise.all(requesters.map((entry) => loadManagerSnapshot(entry.requester))),
+    hasFlow(),
+    loadBusinessCalendar(),
+    loadEstimateOptions(),
+  ]);
   const groups = new Set(screen.groupIds);
   const byId = new Map<number, ZammadExpandedTicket>();
-  for (const ticket of [...raw.data.unassigned, ...raw.data.perMember.flat()]) {
-    if (isOpenTicket(ticket) && scope.isCountable(ticket) && groups.has(ticket.group_id)) byId.set(ticket.id, ticket);
+  const ownerNames = new Map<number, string>();
+  let read = 0;
+  for (const snapshot of snapshots) {
+    if (!snapshot.success) continue;
+    read += 1;
+    const scope = statsScope(snapshot.data);
+    for (const member of snapshot.data.members) ownerNames.set(member.id, member.name);
+    for (const ticket of [...snapshot.data.unassigned, ...snapshot.data.perMember.flat()]) {
+      if (isOpenTicket(ticket) && scope.isCountable(ticket) && groups.has(ticket.group_id)) byId.set(ticket.id, ticket);
+    }
   }
+  // Nenhuma leitura deu certo: erro (a TV mantém o último quadro e avisa), não um quadro vazio que pareceria "tudo em dia".
+  if (read === 0) return failure("tv_read_failed", "Não foi possível ler os chamados no Zammad agora.");
   const tickets = [...byId.values()];
-  const ownerNames = new Map(raw.data.members.map((member) => [member.id, member.name]));
   const now = new Date();
   const budgets = await loadTicketBudgets(tickets, { calendar, estimates, now });
 
@@ -111,13 +109,20 @@ function clip(text: string, max: number): string {
 // Resumo de um chamado ao clicar no cartão. O chamado precisa ser de um setor desta tela (senão, "não encontrado": a TV
 // não vira uma forma de ler chamado de outro setor pelo número). Só mensagens PÚBLICAS: a TV é vista por quem passa.
 export async function getTvTicketSummary(screen: TvScreenRow, ticketId: number): Promise<OperationResult<TvTicketSummary>> {
-  const requester = await requesterForScreen(screen);
-  if (!requester.success) return requester;
-  const viewed = await loadTicketForViewer(requester.data, ticketId, true);
-  if (!viewed.success || !screen.groupIds.includes(viewed.data.ticket.group_id)) return failure("ticket_not_found", "Chamado não encontrado.");
-  const { ticket } = viewed.data;
+  const { requesters } = await readersForGroups(screen.groupIds);
+  let found: { requester: Requester; ticket: ZammadExpandedTicket } | null = null;
+  for (const entry of requesters) {
+    const viewed = await loadTicketForViewer(entry.requester, ticketId, true);
+    if (viewed.success && screen.groupIds.includes(viewed.data.ticket.group_id)) {
+      found = { requester: entry.requester, ticket: viewed.data.ticket };
+      break;
+    }
+  }
+  if (!found) return failure("ticket_not_found", "Chamado não encontrado.");
+  const { ticket } = found;
+  const reader = found.requester;
 
-  const [articles, calendar, estimates, strict] = await Promise.all([loadArticles(requester.data, ticketId, { includeInternal: false }), loadBusinessCalendar(), loadEstimateOptions(), hasFlow()]);
+  const [articles, calendar, estimates, strict] = await Promise.all([loadArticles(reader, ticketId, { includeInternal: false }), loadBusinessCalendar(), loadEstimateOptions(), hasFlow()]);
   const publicArticles = articles.success ? articles.data.filter((article) => article.sender !== "System") : [];
   const people = await getPeople([ticket.customer_id, ...(isUnassigned(ticket.owner_id) ? [] : [ticket.owner_id as number]), ...publicArticles.map((article) => articleAuthorId(article))]);
   const budgets = await loadTicketBudgets([ticket], { calendar, estimates, now: new Date() });

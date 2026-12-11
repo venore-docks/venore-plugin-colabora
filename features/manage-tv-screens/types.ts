@@ -11,13 +11,15 @@ export type TvScreenView = {
   lastSeenAt: string | null;
   createdAt: string;
   pinChangedAt: string;
+  // Setores da tela sem gestor ativo no Zammad (a TV não mostra os chamados deles).
+  uncovered: number[];
 };
 
 export type TvScreensOverview = {
   screens: TvScreenView[];
-  // Setores que a pessoa que está criando atende (o quadro é lido em nome dela).
+  // Todos os setores ativos do Zammad.
   groupOptions: TvGroupOption[];
-  // Sem isto não dá para criar tela (ex.: a conta não é gestor no Zammad); texto para a página.
+  // Sem isto não dá para criar tela; texto para a página.
   blocked: string | null;
 };
 

@@ -1,58 +1,42 @@
-import type { OperationResult } from "@venore/plugin-sdk";
-import { staffRoleFor, teamFor } from "../../shared/directory";
 import { formatGroupName } from "../../shared/format";
-import { resolveRequester, type Requester } from "../../shared/requester";
+import { resolveRequester } from "../../shared/requester";
 import { failure } from "../../shared/results";
 import { loadSchema } from "../../shared/schema";
+import { readersForGroups } from "../../shared/tv-reading";
 import { generateUniquePin, makePinRecord } from "../../shared/tv-auth";
 import { deleteTvScreen, deleteTvSessions, getTvScreen, insertTvScreen, listTvScreens, replaceTvScreenPin, updateTvScreen } from "../../shared/tv-store";
 import type { TvDoneResult, TvGroupOption, TvPinOutcome, TvScreenInput, TvScreensResult } from "./types";
 
-// Telas de TV (v1.39.0): criadas por quem administra o Colabora. O quadro é lido em nome de QUEM CRIA a tela (o Zammad só
-// devolve o que a pessoa enxerga), por isso ela precisa ser gestor/admin no Zammad e só escolhe setores que atende.
+// Telas de TV: criadas só por quem administra o Colabora (settings.manage), para QUALQUER setor. Os chamados são lidos em
+// nome de gestores dos setores da tela (features/get-tv-board: readersForGroups); aqui o admin só escolhe os setores e
+// repassa o link e o PIN aos administradores de setor. `ownerEmail` é só registro de quem criou.
 
-async function groupOptionsFor(requester: Requester): Promise<TvGroupOption[]> {
-  const [team, schema] = await Promise.all([teamFor(requester), loadSchema()]);
+async function allGroupOptions(): Promise<TvGroupOption[]> {
+  const schema = await loadSchema();
   if (!schema.success) return [];
-  const mine = new Set(team.groupIds);
   return schema.data.groups
-    .filter((group) => group.active && mine.has(group.id))
+    .filter((group) => group.active)
     .map((group) => ({ id: group.id, name: formatGroupName(group.name) }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
-async function creator(): Promise<{ requester: Requester; options: TvGroupOption[]; blocked: string | null } | { error: OperationResult<never> }> {
-  const resolved = await resolveRequester();
-  if (!resolved.success) return { error: resolved };
-  const requester = resolved.data;
-  if (requester.viewAs) return { requester, options: [], blocked: "Saia do modo Ver como para criar telas de TV." };
-  const role = await staffRoleFor(requester);
-  if (role !== "manager" && role !== "admin") return { requester, options: [], blocked: "Sua conta não é de gestor no Zammad, então a TV não teria o que ler. Use uma conta de gestor." };
-  const options = await groupOptionsFor(requester);
-  return { requester, options, blocked: options.length === 0 ? "Sua conta não atende nenhum setor no Zammad." : null };
-}
-
 export async function listScreens(): Promise<TvScreensResult> {
-  const who = await creator();
-  if ("error" in who) return who.error;
-  const screens = await listTvScreens();
-  return {
-    success: true,
-    data: {
-      screens: screens.map((screen) => ({
-        id: screen.id,
-        name: screen.name,
-        groupIds: screen.groupIds,
-        ownerEmail: screen.ownerEmail,
-        devices: screen.devices,
-        lastSeenAt: screen.lastSeenAt?.toISOString() ?? null,
-        createdAt: screen.createdAt.toISOString(),
-        pinChangedAt: screen.pinChangedAt.toISOString(),
-      })),
-      groupOptions: who.options,
-      blocked: who.blocked,
-    },
-  };
+  const [screens, options] = await Promise.all([listTvScreens(), allGroupOptions()]);
+  const views = await Promise.all(
+    screens.map(async (screen) => ({
+      id: screen.id,
+      name: screen.name,
+      groupIds: screen.groupIds,
+      ownerEmail: screen.ownerEmail,
+      devices: screen.devices,
+      lastSeenAt: screen.lastSeenAt?.toISOString() ?? null,
+      createdAt: screen.createdAt.toISOString(),
+      pinChangedAt: screen.pinChangedAt.toISOString(),
+      // Setores sem gestor ativo no Zammad: a TV não mostra os chamados deles.
+      uncovered: (await readersForGroups(screen.groupIds)).uncovered,
+    })),
+  );
+  return { success: true, data: { screens: views, groupOptions: options, blocked: options.length === 0 ? "Não foi possível ler os setores do Zammad agora." : null } };
 }
 
 function cleanInput(input: TvScreenInput, allowed: Set<number>): { name: string; groupIds: number[] } | string {
@@ -63,25 +47,22 @@ function cleanInput(input: TvScreenInput, allowed: Set<number>): { name: string;
   return { name, groupIds };
 }
 
-export async function createScreen(input: TvScreenInput): Promise<TvPinOutcome> {
-  const who = await creator();
-  if ("error" in who) return who.error;
-  if (who.blocked) return failure("tv_blocked", who.blocked);
-  const clean = cleanInput(input, new Set(who.options.map((option) => option.id)));
+export async function createScreen(actorId: string, input: TvScreenInput): Promise<TvPinOutcome> {
+  const options = await allGroupOptions();
+  if (options.length === 0) return failure("tv_blocked", "Não foi possível ler os setores do Zammad agora.");
+  const clean = cleanInput(input, new Set(options.map((option) => option.id)));
   if (typeof clean === "string") return failure("invalid_input", clean);
+  const resolved = await resolveRequester();
   const pin = await generateUniquePin();
-  const screen = await insertTvScreen({ ...clean, ownerEmail: who.requester.email, ownerActorId: who.requester.actorId, ...makePinRecord(pin) });
+  const screen = await insertTvScreen({ ...clean, ownerEmail: resolved.success ? resolved.data.email : "", ownerActorId: actorId, ...makePinRecord(pin) });
   return { success: true, data: { id: screen.id, pin } };
 }
 
 export async function updateScreen(id: string, input: TvScreenInput): Promise<TvDoneResult> {
-  const who = await creator();
-  if ("error" in who) return who.error;
   const screen = await getTvScreen(id);
   if (!screen) return failure("tv_not_found", "Tela não encontrada.");
-  // Quem edita pode manter setores que a tela já tinha mesmo sem atendê-los; só não acrescenta os que não atende.
-  const allowed = new Set([...who.options.map((option) => option.id), ...screen.groupIds]);
-  const clean = cleanInput(input, allowed);
+  const options = await allGroupOptions();
+  const clean = cleanInput(input, new Set([...options.map((option) => option.id), ...screen.groupIds]));
   if (typeof clean === "string") return failure("invalid_input", clean);
   await updateTvScreen(id, clean);
   return { success: true, data: undefined };

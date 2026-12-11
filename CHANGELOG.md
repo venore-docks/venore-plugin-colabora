@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.41.0
+
+- Melhoria: as telas de TV são criadas só por quem administra o Colabora, para qualquer setor, e o administrador repassa o link e o PIN aos administradores de setor (que não acessam Administração, TVs). A TV lê os chamados em nome de gestores dos setores escolhidos; a tela mostra um aviso quando um setor não tem gestor ativo no Zammad. O link tem botão de copiar.
+
 ## v1.40.0
 
 - Melhoria: a Visão da direção agora responde, em poucos segundos, se está tudo bem, onde não está e quem resolve. Abre com uma frase do maior problema (considera prazos vencidos e chamados sem responsável), com o setor e o gestor; depois três números de agora (sem responsável, vencidos e em aberto, com a variação sobre o período anterior ou "sem comparação").

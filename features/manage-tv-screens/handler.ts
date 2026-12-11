@@ -18,7 +18,7 @@ export async function listTvScreensHandler(): Promise<TvScreensResult> {
 
 export async function createTvScreenHandler(input: TvScreenInput): Promise<TvPinOutcome> {
   const actor = await authorizeManager();
-  return actor.success ? createScreen(input) : actor;
+  return actor.success ? createScreen(actor.data, input) : actor;
 }
 
 export async function updateTvScreenHandler(id: string, input: TvScreenInput): Promise<TvDoneResult> {

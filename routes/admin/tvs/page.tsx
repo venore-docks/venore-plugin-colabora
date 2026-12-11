@@ -13,7 +13,7 @@ export default async function ColaboraAdminTvsPage() {
       <section className="space-y-4">
         <SectionHeader
           title="TVs"
-          description="Cada tela de TV mostra os chamados de um ou mais setores, só para leitura. Na TV, abra /ext/colabora/app/tv e digite o PIN da tela. O PIN aparece uma única vez, ao criar ou renovar."
+          description="Cada tela de TV mostra os chamados de um ou mais setores, só para leitura. Só quem administra o Colabora cria telas, para qualquer setor, e repassa o link e o PIN aos administradores de setor. O PIN aparece uma única vez, ao criar ou renovar."
         />
         <TvScreensManager overview={result.data} />
       </section>

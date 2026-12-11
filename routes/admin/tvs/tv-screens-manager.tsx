@@ -9,6 +9,20 @@ import { elapsedSince } from "../../../shared/format";
 import { formatPin } from "../../../shared/tv-pin";
 import { createTvScreenAction, deleteTvScreenAction, disconnectTvDevicesAction, renewTvPinAction, updateTvScreenAction } from "../actions";
 
+const TV_PATH = "/ext/colabora/app/tv";
+
+function TvLink() {
+  const url = typeof window === "undefined" ? TV_PATH : `${window.location.origin}${TV_PATH}`;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{url}</code>
+      <Button type="button" variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(url).then(() => toast.success("Link copiado."))}>
+        Copiar link
+      </Button>
+    </span>
+  );
+}
+
 type ShownPin = { screenId: string; name: string; pin: string };
 
 function SectorChecklist({ options, value, onChange, extra }: { options: TvGroupOption[]; value: number[]; onChange: (next: number[]) => void; extra?: number[] }) {
@@ -45,7 +59,8 @@ function PinNotice({ shown, onDone }: { shown: ShownPin; onDone: () => void }) {
           PIN da tela <strong className="text-foreground">{shown.name}</strong>. Anote agora: ele não aparece de novo (só dá para renovar).
         </p>
         <p className="text-4xl font-semibold tracking-widest text-foreground tabular-nums">{formatPin(shown.pin)}</p>
-        <p className="text-xs text-muted-foreground">Na TV, abra /ext/colabora/app/tv e digite os 6 números.</p>
+        <p className="text-xs text-muted-foreground">Repasse o link e o PIN a quem vai usar a tela (o administrador do setor):</p>
+        <TvLink />
         <Button type="button" variant="outline" onClick={onDone}>
           Já anotei
         </Button>
@@ -101,9 +116,14 @@ function ScreenRow({ screen, options, onPin }: { screen: TvScreenView; options: 
         <div className="min-w-0 space-y-1">
           <p className="font-medium text-foreground">{screen.name}</p>
           <p className="text-sm text-muted-foreground">{screen.groupIds.map((id) => names.get(id) ?? `Setor #${id}`).join(" · ")}</p>
+          {screen.uncovered.length > 0 && (
+            <p className="text-xs text-warning">
+              Sem gestor ativo no Zammad, a TV não mostra os chamados de: {screen.uncovered.map((id) => names.get(id) ?? `setor #${id}`).join(", ")}.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             {screen.devices === 0 ? "Nenhum aparelho conectado" : `${screen.devices} ${screen.devices === 1 ? "aparelho conectado" : "aparelhos conectados"}`}
-            {screen.lastSeenAt ? ` · visto ${elapsedSince(screen.lastSeenAt)}` : ""} · lê em nome de {screen.ownerEmail}
+            {screen.lastSeenAt ? ` · visto ${elapsedSince(screen.lastSeenAt)}` : ""} · criada por {screen.ownerEmail || "administrador"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -198,7 +218,7 @@ export function TvScreensManager({ overview }: { overview: TvScreensOverview }) 
                 <Input value={name} maxLength={80} placeholder="Sala dos professores" onChange={(event) => setName(event.target.value)} className="sm:max-w-sm" />
               </label>
               <SectorChecklist options={overview.groupOptions} value={groupIds} onChange={setGroupIds} />
-              <p className="text-xs text-muted-foreground">A TV lê os chamados em nome da sua conta e mostra só estes setores. Se a sua conta perder o acesso de gestor, a TV para de mostrar.</p>
+              <p className="text-xs text-muted-foreground">A TV lê os chamados em nome de gestores dos setores escolhidos, no Zammad. Depois de criar, repasse o link e o PIN ao administrador do setor.</p>
               <Button type="submit" disabled={pending || !name.trim() || groupIds.length === 0}>
                 Criar tela e gerar PIN
               </Button>
