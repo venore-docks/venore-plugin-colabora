@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.46.0
+
+- Mudança: na Visão da direção, o indicador de tempo para finalizar e o bloco "De quem é a vez" deram lugar à lista "Chamados abertos no período": quantos chamados estão com o gestor, em atendimento, aguardando o solicitante, concluídos e finalizados. O período da lista é a última semana, os últimos 30 dias ou um intervalo informado (de/até). O tempo para finalizar segue na tabela "Por setor".
+- Melhoria: nos chamados em aberto de cada setor, o estado aparece em selo e há quanto tempo o chamado está nele.
+
 ## v1.45.3
 
 - Melhoria: "Atribuídos a mim" agora agrupa os chamados por estado, na ordem do fluxo e com a cor de cada etapa, no mesmo padrão da Fila.
