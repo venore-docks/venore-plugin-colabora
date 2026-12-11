@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useGo } from "../../../../public/nav-link";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, cn, type ChartConfig } from "@venore/plugin-sdk/ui";
 import { LinkPending } from "../../../../public/link-pending";
@@ -17,7 +17,7 @@ const config: ChartConfig = {
 };
 
 export function DeadlineChart({ slices, total }: { slices: DeadlineSlice[]; total: number }) {
-  const router = useRouter();
+  const go = useGo();
   const data = slices.filter((slice) => slice.value > 0);
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -34,7 +34,7 @@ export function DeadlineChart({ slices, total }: { slices: DeadlineSlice[]; tota
             stroke="var(--card)"
             isAnimationActive={false}
             onClick={(entry: { payload?: DeadlineSlice }) => {
-              if (entry?.payload?.href) router.push(entry.payload.href);
+              if (entry?.payload?.href) go(entry.payload.href);
             }}
             className={data.length > 0 ? "cursor-pointer" : undefined}
           >

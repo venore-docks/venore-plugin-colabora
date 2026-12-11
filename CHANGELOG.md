@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.46.1
+
+- Correção: clicar em link ou item e a tela demorar não deixa mais a pessoa sem resposta. Todos os links do portal, do app e do admin mostram carregamento e travam cliques repetidos; os gráficos do gestor também.
+- Melhoria: aviso escrito "Carregando… aguarde, não precisa clicar de novo" quando a tela demora mais de 0,4 s.
+
 ## v1.46.0
 
 - Mudança: na Visão da direção, o indicador de tempo para finalizar e o bloco "De quem é a vez" deram lugar à lista "Chamados abertos no período": quantos chamados estão com o gestor, em atendimento, aguardando o solicitante, concluídos e finalizados. O período da lista é a última semana, os últimos 30 dias ou um intervalo informado (de/até). O tempo para finalizar segue na tabela "Por setor".

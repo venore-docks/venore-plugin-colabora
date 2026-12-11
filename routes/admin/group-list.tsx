@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "../public/nav-link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Plus, Users } from "lucide-react";
 import { toast } from "sonner";

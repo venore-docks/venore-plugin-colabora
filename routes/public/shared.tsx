@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./nav-link";
 import { cn } from "@venore/plugin-sdk/ui";
 import { Button } from "@venore/plugin-sdk/ui";
 import type { TicketStateColor, TicketStateTone } from "../../contracts/types";

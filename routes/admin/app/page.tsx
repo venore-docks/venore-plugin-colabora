@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../public/nav-link";
 import { ExternalLink, Image as ImageIcon, Smartphone } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@venore/plugin-sdk/ui";
 import { AdminShell, SectionHeader, guardAdmin } from "../admin-shell";

@@ -6,7 +6,7 @@ export const colaboraManifest: PluginManifest = {
   manifestVersion: "1.0.0",
   key: "colabora",
   name: "Colabora",
-  version: "1.46.0",
+  version: "1.46.1",
   description:
     "Colabora: central de chamados do colaborador, do agente e do gestor, sobre o Zammad (headless). O colaborador abre chamados em passos guiados e conversa com a equipe; o agente atende os chamados atribuídos a ele; o gestor acompanha a equipe e atribui chamados. Os campos de cada setor vêm do próprio Zammad (atributos e Core Workflows); aqui se ajusta a apresentação e quem pode abrir cada fluxo.",
   compatibility: { coreVersion: ">=2.0.0 <3.0.0" },

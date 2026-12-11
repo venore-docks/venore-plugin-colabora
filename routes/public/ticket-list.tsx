@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./nav-link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import type { TicketSummary } from "../../index";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useGo } from "../../../../public/nav-link";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@venore/plugin-sdk/ui";
 
@@ -33,7 +33,7 @@ const SEGMENTS = [
 ] as const;
 
 export function LoadChart({ data, average }: { data: LoadChartDatum[]; average: number }) {
-  const router = useRouter();
+  const go = useGo();
   const used = SEGMENTS.filter((segment) => data.some((row) => row[segment.key] > 0));
   return (
     <ChartContainer config={config} className="aspect-auto w-full" style={{ height: data.length * 34 + 56 }} aria-label="Chamados abertos de cada agente, por estado">
@@ -55,7 +55,7 @@ export function LoadChart({ data, average }: { data: LoadChartDatum[]; average: 
             isAnimationActive={false}
             className="cursor-pointer"
             onClick={(entry: { payload?: LoadChartDatum }) => {
-              if (entry?.payload?.href) router.push(entry.payload.href);
+              if (entry?.payload?.href) go(entry.payload.href);
             }}
           />
         ))}

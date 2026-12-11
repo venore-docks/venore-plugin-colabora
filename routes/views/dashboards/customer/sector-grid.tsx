@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../public/nav-link";
 import { ChevronRight } from "lucide-react";
 import type { SectorForm } from "../../../../contracts/types";
 import { sectorIcon } from "../../../public/palette";

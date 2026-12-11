@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../public/nav-link";
 import { BellRing, CircleCheck, Plus } from "lucide-react";
 import { Button } from "@venore/plugin-sdk/ui";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";

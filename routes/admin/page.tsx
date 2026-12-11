@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../public/nav-link";
 import { ChevronDown, CircleAlert, CircleCheck } from "lucide-react";
 import { Button, Card, CardContent } from "@venore/plugin-sdk/ui";
 import { getAdminOverviewHandler } from "../../features/admin-overview/handler";

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import { isNavigating, navigatingSince, subscribeNavigation } from "../../shared/navigation-store";
 
@@ -38,6 +39,28 @@ export function NavigationStyle() {
   );
 }
 
+// Aviso escrito ("Carregando…" com giro) no alto da tela: só aparece se a espera passar de SLOW_MS, para não piscar em
+// navegação rápida. É o sinal que a pessoa LÊ; a barra fina e o esmaecimento sozinhos passavam despercebidos.
+const SLOW_MS = 400;
+
+function SlowNavigationNotice() {
+  // Monta só enquanto navega: o estado nasce falso a cada navegação, sem precisar zerar em efeito.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4" aria-hidden>
+      <div className="flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-medium text-card-foreground shadow-lg">
+        <Loader2 className="size-4 animate-spin text-primary" />
+        Carregando… aguarde, não precisa clicar de novo
+      </div>
+    </div>
+  );
+}
+
 // Barra no topo da página + trava de cliques e teclas (Enter/Espaço) dentro da moldura do Colabora.
 export function NavigationProgress() {
   const navigating = useNavigating();
@@ -68,6 +91,7 @@ export function NavigationProgress() {
           <div className="colabora-nav-top h-full bg-primary shadow-[0_0_8px_var(--color-primary)]" />
         </div>
       )}
+      {navigating && <SlowNavigationNotice />}
       <span role="status" aria-live="polite" className="sr-only">
         {navigating ? "Carregando…" : ""}
       </span>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../public/nav-link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@venore/plugin-sdk/ui";
 import { getAdminOverviewHandler } from "../../../features/admin-overview/handler";

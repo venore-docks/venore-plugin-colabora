@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../public/nav-link";
 import { Flag } from "lucide-react";
 import { cn } from "@venore/plugin-sdk/ui";
 import type { AssigneeOption, QueueRow as QueueRowData } from "../../../../features/get-manager-dashboard/types";

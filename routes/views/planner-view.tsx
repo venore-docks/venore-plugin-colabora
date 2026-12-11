@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../public/nav-link";
 import { notFound } from "next/navigation";
 import { Button } from "@venore/plugin-sdk/ui";
 import { loadPlanner, plannerLinksFor } from "../../shared/planner-bridge";

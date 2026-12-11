@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../../../public/nav-link";
 import { cn } from "@venore/plugin-sdk/ui";
 import type { NowMember } from "../../../../features/get-manager-dashboard/types";
 import { businessDaySeconds, type SerializedCalendar } from "../../../../shared/business-hours";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../public/nav-link";
 import { ArrowRight, BellRing, Plus } from "lucide-react";
 import { Button } from "@venore/plugin-sdk/ui";
 import { getCustomerDashboardHandler } from "../../../features/get-customer-dashboard/handler";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useGo } from "../../../../public/nav-link";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@venore/plugin-sdk/ui";
 
@@ -16,10 +16,10 @@ const hoursLabel = (value: unknown) => `${Number(value).toLocaleString("pt-BR", 
 // fica mais clara. Clicar leva aos Tempos do setor.
 // `team`: cor das barras da equipe (padrão neutro; a Visão da direção usa a cor do tema e não destaca gargalo).
 export function StageChart({ data, href, unit, highlightBottleneck = true, team = "var(--color-hours)" }: { data: StageChartDatum[]; href?: string; unit: string; highlightBottleneck?: boolean; team?: string }) {
-  const router = useRouter();
+  const go = useGo();
   return (
     <ChartContainer config={config} className="aspect-auto w-full" style={{ height: data.length * 30 + 24 }} aria-label={`Tempo médio em cada etapa, em horas ${unit}`}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 44, left: 0, bottom: 0 }} onClick={href ? () => router.push(href) : undefined} className={href ? "cursor-pointer" : undefined}>
+      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 44, left: 0, bottom: 0 }} onClick={href ? () => go(href) : undefined} className={href ? "cursor-pointer" : undefined}>
         <CartesianGrid horizontal={false} />
         <XAxis type="number" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} tickFormatter={(value) => `${value} h`} />
         <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={132} tick={{ fontSize: 12 }} interval={0} />

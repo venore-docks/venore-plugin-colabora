@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../public/nav-link";
 import type { LinkedTicket, TicketDetail } from "../../contracts/types";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { StateBadge } from "../public/shared";

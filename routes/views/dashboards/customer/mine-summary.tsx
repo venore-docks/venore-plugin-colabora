@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../../../public/nav-link";
 import { ChevronRight, ClipboardList, MessagesSquare, Search } from "lucide-react";
 import type { CustomerDashboardData } from "../../../../features/get-customer-dashboard/types";
 import type { CustomerStats } from "../../../../shared/customer-stats";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./nav-link";
 import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft,
