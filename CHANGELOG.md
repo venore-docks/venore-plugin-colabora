@@ -2,6 +2,10 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.43.0
+
+- Melhoria: em /admin/colabora/relatorios, a flag Relatório Geral agora se dá buscando a pessoa do portal por nome ou e-mail e clicando em "Dar acesso" (o e-mail do portal é o mesmo do Zammad). Colar vários e-mails ficou recolhido, a conta de leitura virou uma linha de status com "Trocar a conta" recolhido, e o aviso só aparece quando há problema.
+
 ## v1.42.0
 
 - Novo: flag "Relatório Geral". Quem a tem abre a Visão da direção (só números por setor, nenhum chamado individual) sem ter o papel Diretor Geral no Zammad e até sem conta no Zammad; nesse caso vê só a aba Relatório. Quem tem conta soma o relatório ao que o papel já dá.
