@@ -240,8 +240,14 @@ describe("chamados do setor e pausas", () => {
       { ticketId: 4, stateName: "Em andamento", startedAt: new Date("2026-12-01T12:00:00Z"), endedAt: null, motivoPausa: null },
     ]);
     expect([...pauses.keys()]).toEqual([1]);
-    const lines = pausedTicketLines([mk(1, { state: "Em pausa" }), mk(2, { state: "Em pausa" }), mk(3, { state: "Em andamento" })], pauses, { now, ownerNames: names });
-    expect(lines.map((line) => [line.id, line.reason, line.sinceS])).toEqual([[1, "aguardando_peca", 86_400], [2, "", null]]);
+    const lines = pausedTicketLines([mk(1, { state: "Em pausa" }), mk(2, { state: "Em pausa" }), mk(3, { state: "Em andamento" }), mk(5, { state: "Em pausa", motivo_pausa: "outro" })], pauses, { now, ownerNames: names });
+    expect(lines.map((line) => [line.id, line.reason, line.sinceS])).toEqual([[1, "aguardando_peca", 86_400], [2, "", null], [5, "outro", null]]);
+  });
+
+  it("pausas: o motivo do próprio chamado vale mais que o registro do banco", () => {
+    const pauses = openPauseByTicket([{ ticketId: 1, stateName: "Em pausa", startedAt: new Date("2026-12-09T12:00:00Z"), endedAt: null, motivoPausa: null }]);
+    const lines = pausedTicketLines([mk(1, { state: "Em pausa", motivo_pausa: "urgencia" })], pauses, { now, ownerNames: names });
+    expect([lines[0].reason, lines[0].sinceS]).toEqual(["urgencia", 86_400]);
   });
 });
 

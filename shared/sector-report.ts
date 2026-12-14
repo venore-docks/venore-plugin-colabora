@@ -1,6 +1,6 @@
 import { localDate, type BusinessCalendar } from "./business-hours";
 import { DEADLINE_FIELD } from "./deadline";
-import { flowStepOf, type FlowStep } from "./flow";
+import { flowStepOf, PAUSE_REASON_FIELD, type FlowStep } from "./flow";
 import { isUnassigned } from "./access-rules";
 import { deadlineBucketOf, flowSeries, leadTimeSeconds, type FlowSeries, type LeadItem } from "./manager-insights";
 import { buildSectorTree, type GroupRef, type SectorNode } from "./sector-tree";
@@ -280,19 +280,21 @@ export function openTicketLines(tickets: readonly ReportTicketInfo[], options: {
 
 export type PausedTicketLine = { id: number; number: string; title: string; ownerName: string | null; reason: string; sinceS: number | null };
 
-// Os chamados em pausa AGORA de um conjunto de setores. O motivo e o início vêm do intervalo aberto em Em pausa
-// (retrato do banco, por chamado); sem registro, o motivo fica vazio e o início é desconhecido (null). Mais tempo em pausa primeiro.
+// Os chamados em pausa AGORA de um conjunto de setores. O motivo é o campo `motivo_pausa` do próprio chamado (o Zammad o
+// devolve na busca); o intervalo aberto do banco dá o início da pausa e serve de reserva para o motivo. Sem registro, o
+// início é desconhecido (null). Mais tempo em pausa primeiro.
 export function pausedTicketLines(tickets: readonly ReportTicketInfo[], openPauses: ReadonlyMap<number, { reason: string; since: Date }>, options: { now: Date; ownerNames: ReadonlyMap<number, string> }): PausedTicketLine[] {
   return tickets
     .filter((ticket) => isOpenTicket(ticket) && flowStepOf(ticket.state) === "em_pausa")
     .map((ticket) => {
       const pause = openPauses.get(ticket.id);
+      const current = (ticket as unknown as Record<string, unknown>)[PAUSE_REASON_FIELD];
       return {
         id: ticket.id,
         number: ticket.number ?? String(ticket.id),
         title: ticket.title ?? "",
         ownerName: isUnassigned(ticket.owner_id) ? null : (options.ownerNames.get(ticket.owner_id as number) ?? "Responsável"),
-        reason: pause?.reason ?? "",
+        reason: (typeof current === "string" && current.trim()) || pause?.reason || "",
         sinceS: pause ? Math.max(0, Math.floor((options.now.getTime() - pause.since.getTime()) / 1000)) : null,
       };
     })

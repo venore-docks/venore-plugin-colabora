@@ -16,6 +16,8 @@ export type AgentUpdateInput = {
   pendingTime?: string | null;
   reason?: string | null;
   pauseReason?: string | null;
+  // Razão escrita quando o motivo é "Outro" (obrigatória nele; ignorada nos outros). Vai como nota INTERNA.
+  pauseDetail?: string | null;
   // Tempo previsto (chave de uma opção do campo `tempo_previsto`); "" ou null limpa. Só gestor/admin do setor.
   estimate?: string | null;
   // Prazo de entrega, "YYYY-MM-DDTHH:mm" em UTC-3; "" ou null limpa. Só gestor/admin do setor.

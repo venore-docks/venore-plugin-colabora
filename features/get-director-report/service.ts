@@ -3,6 +3,8 @@ import { loadBusinessCalendar } from "../../shared/calendar";
 import { buildSectorReport, openBalanceSeries, openPauseByTicket, openStateByTicket, openTicketLines, pausedTicketLines, rankReportRows, reportFlow, resolveListWindow, stateBreakdown, type ReportTicket, type ReportTicketInfo } from "../../shared/sector-report";
 import { businessDaySeconds } from "../../shared/business-hours";
 import { PAUSE_REASON_FIELD } from "../../shared/flow";
+import { OTHER_PAUSE_REASON, PAUSE_DETAIL_NOTE_KIND, pauseReasonText } from "../../shared/pause-reason";
+import { latestPluginNotes } from "../../shared/ticket-store";
 import { stageBars, type StageBar } from "../../shared/manager-insights";
 import { aggregateSectorTimers } from "../../shared/sector-timers";
 import { listIntervalsByGroups } from "../../shared/ticket-store";
@@ -70,16 +72,14 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   const flow = reportFlow(scoped, { now, days: input.days, timezone: calendar.timezone });
   let stages: StageBar[] | null = null;
   const stagesByArea: Record<string, StageBar[]> = {};
-  const pauseLabels = new Map<string, string>();
+  // Rótulos das opções do motivo da pausa: do esquema do Zammad (não dependem do banco).
+  const pauseLabels = new Map(flattenOptions(schema.data.attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => [option.value, option.label]));
   let openPauses = new Map<number, { reason: string; since: Date }>();
   let stateSince = new Map<number, { state: string; since: Date }>();
-  let pauseReasonsKnown = true;
   try {
     const visible = new Set(countable.map((ticket) => ticket.id));
     const intervals = countableRows(await listIntervalsByGroups(total.groupIds, new Date(now.getTime() - input.days * DAY_MS)), visible, new Set<number>());
     stages = stageBars(aggregateSectorTimers(intervals, { now, calendar, basis: input.basis, since: new Date(now.getTime() - input.days * DAY_MS) }).steps);
-    const labels = new Map(flattenOptions(schema.data.attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).map((option) => [option.value, option.label]));
-    for (const [value, label] of labels) pauseLabels.set(value, label);
     openPauses = openPauseByTicket(intervals);
     stateSince = openStateByTicket(intervals);
     const since = new Date(now.getTime() - input.days * DAY_MS);
@@ -89,7 +89,6 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
       if (own.length > 0) stagesByArea[area.key] = stageBars(aggregateSectorTimers(own, { now, calendar, basis: input.basis, since }).steps);
     }
   } catch {
-    pauseReasonsKnown = false;
     console.warn("[colabora] banco dos cronometros indisponivel (relatorio do diretor)");
   }
 
@@ -104,14 +103,26 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
   const userNames = new Map(((await loadDirUsers()) ?? []).map((user) => [user.id, user.name]));
   const tickets: DirectorReportData["tickets"] = {};
   const pauses: PausedSector[] = [];
+  // Razão escrita do "Outro" (anotação do plugin). Banco fora do ar: fica só "Outro".
+  const otherIds = (countable as ReportTicketInfo[]).filter((ticket) => (ticket as unknown as Record<string, unknown>)[PAUSE_REASON_FIELD] === OTHER_PAUSE_REASON).map((ticket) => ticket.id);
+  let details = new Map<number, string>();
+  try {
+    details = new Map([...(await latestPluginNotes(otherIds, PAUSE_DETAIL_NOTE_KIND))].map(([id, note]) => [id, note.note]));
+  } catch {
+    console.warn("[colabora] razoes do motivo Outro indisponiveis (relatorio do diretor)");
+  }
   for (const area of report.areas) {
     const ids = new Set(area.groupIds);
     const own = (countable as ReportTicketInfo[]).filter((ticket) => ids.has(ticket.group_id));
     if (area.open > 0) tickets[area.key] = openTicketLines(own, { now, calendar, ownerNames: userNames, stateSince, limit: TICKET_LIST_LIMIT });
-    const paused = pausedTicketLines(own, openPauses, { now, ownerNames: userNames }).map((line) => ({ ...line, reasonLabel: line.reason === "" ? "Sem motivo informado" : (pauseLabels.get(line.reason) ?? line.reason) }));
+    const paused = pausedTicketLines(own, openPauses, { now, ownerNames: userNames }).map((line) => ({ ...line, reasonLabel: pauseReasonText(line.reason, pauseLabels, details.get(line.id)) ?? "Sem motivo informado" }));
     if (paused.length === 0) continue;
+    // A contagem do setor agrupa pela opção ("Outro"), não pelo texto de cada um.
     const counts = new Map<string, number>();
-    for (const line of paused) counts.set(line.reasonLabel, (counts.get(line.reasonLabel) ?? 0) + 1);
+    for (const line of paused) {
+      const group = pauseReasonText(line.reason, pauseLabels) ?? "Sem motivo informado";
+      counts.set(group, (counts.get(group) ?? 0) + 1);
+    }
     pauses.push({ key: area.key, label: area.label, count: paused.length, reasons: [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR")), tickets: paused });
   }
   pauses.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR"));
@@ -133,7 +144,6 @@ export async function getDirectorReport(requester: Requester, input: DirectorRep
       stages,
       stagesByArea,
       pauses,
-      pauseReasonsKnown,
       tickets,
       daySeconds: input.basis === "uteis" ? businessDaySeconds(calendar) : 86_400,
       measuredAt: now.toISOString(),

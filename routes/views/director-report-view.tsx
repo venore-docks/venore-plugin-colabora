@@ -156,7 +156,7 @@ function Report({ data, link, reportPath }: { data: DirectorReportData; link: Li
       {/* 4. Etapas e pausas. */}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DirectorStages general={data.stages} byArea={data.stagesByArea} areas={rows.map((row) => ({ key: row.key, label: row.label }))} days={days} unit={unit} />
-        <DirectorPauses pauses={data.pauses} reasonsKnown={data.pauseReasonsKnown} />
+        <DirectorPauses pauses={data.pauses} />
       </div>
 
       <details className="text-sm text-muted-foreground">
