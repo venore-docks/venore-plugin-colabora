@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Hierarquia da tela do chamado (pedido, divisão do trabalho, conversa)</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.86 0.008 275);
+    --primary: oklch(0.52 0.099 210.2); --primary-foreground: oklch(0.973 0.01 219.6);
+    --warning: oklch(0.52 0.15 65); --warning-soft: color-mix(in oklab, var(--warning) 12%, var(--card)); --warning-border: color-mix(in oklab, var(--warning) 28%, var(--border));
+    --success: oklch(0.55 0.14 155); --info: oklch(0.6 0.14 235);
+  }
+  .dark {
+    --background: oklch(0.17 0.005 275); --foreground: oklch(0.92 0.004 275);
+    --card: oklch(0.21 0.006 275); --muted: oklch(0.26 0.008 275); --muted-foreground: oklch(0.66 0.012 275);
+    --border: oklch(0.3 0.008 275);
+    --primary: oklch(0.752 0.096 205.7); --primary-foreground: oklch(0.215 0.027 225.7);
+    --warning: oklch(0.75 0.15 70); --success: oklch(0.68 0.15 155); --info: oklch(0.7 0.13 235);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* barra do mockup (não é do produto) */
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: oklch(0.2 0.01 260); color: #fff; font-size: 13px; }
+  .mk-bar b { font-weight: 600; margin-right: 4px; }
+  .seg { display: inline-flex; background: oklch(1 0 0 / .1); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 12px; border-radius: 6px; color: oklch(1 0 0 / .75); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 500; }
+  .mk-bar .sp { flex: 1; }
+  .mk-note { max-width: 1180px; margin: 20px auto 0; padding: 0 20px; color: var(--muted-foreground); font-size: 13px; }
+  .mk-note strong { color: var(--foreground); }
+  .shot .mk-bar, .shot .mk-note { display: none; }
+
+  .stage { padding: 20px; display: flex; justify-content: center; gap: 40px; }
+  .shot .stage { align-items: flex-start; padding: 40px; width: max-content; }
+  .app { width: 100%; max-width: 1180px; background: var(--background); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .shot .app { width: 1180px; flex: none; }
+  .app.mobile { max-width: 390px; border-radius: 28px; }
+  .shot .app.mobile { width: 390px; }
+
+  /* portal */
+  .portal { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+  .main { padding: 24px 32px 48px; min-width: 0; }
+  .side { padding: 24px 20px 48px; display: grid; gap: 20px; align-content: start; }
+  .pills { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+  .pills .brand { font-weight: 700; margin-inline-end: 12px; }
+  .pill { padding: 6px 8px; border-radius: 8px; color: var(--muted-foreground); font-size: 13.5px; white-space: nowrap; }
+  .search { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); font-size: 13px; white-space: nowrap; }
+  .search kbd { margin-inline-start: auto; font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
+  .back { display: inline-flex; align-items: center; gap: 6px; margin-top: 28px; font-size: 13px; color: var(--muted-foreground); }
+  .titlerow { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 16px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+  .sub { color: var(--muted-foreground); font-size: 13px; margin-top: 4px; }
+  .col { max-width: 768px; margin-top: 28px; display: grid; gap: 32px; }
+  .col.flat { gap: 16px; }
+
+  /* app */
+  .app-top { display: flex; align-items: center; gap: 10px; padding: 20px 16px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .app-top .t { font-weight: 600; font-size: 15px; } .app-top .s { font-size: 12px; color: var(--muted-foreground); }
+  .app-body { padding: 16px 16px 24px; display: grid; gap: 24px; }
+  .app-body.flat { gap: 16px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); background: var(--card); padding: 10px 8px 22px; font-size: 11px; color: var(--muted-foreground); text-align: center; }
+  .tabs span[aria-current] { color: var(--primary); font-weight: 600; }
+  .tabs i { display: block; width: 20px; height: 20px; margin: 0 auto 2px; border-radius: 6px; background: currentColor; opacity: .25; }
+  .tabs span[aria-current] i { opacity: .9; }
+
+  /* peças */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+  .btn.ghost { border-color: transparent; background: none; color: var(--muted-foreground); }
+  .btn.block { width: 100%; height: 38px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .c-info { --c: var(--info); } .c-neutral { --c: var(--muted-foreground); } .c-success { --c: var(--success); }
+  .muted { color: var(--muted-foreground); }
+  .xs { font-size: 12px; } .sm { font-size: 13px; }
+  .panel { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 16px; display: grid; gap: 12px; }
+  .panel.tight { padding: 12px; gap: 8px; }
+  .panel h3 { font-size: 14px; font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; } .kv b { font-weight: 600; }
+  .flow { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+  .flow ol { display: flex; gap: 4px; flex: 1; list-style: none; padding: 0; }
+  .flow li { height: 4px; flex: 1; border-radius: 99px; background: var(--muted); }
+  .flow li.on { background: color-mix(in oklab, var(--foreground) 60%, transparent); }
+  .lnk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
+  .hint { font-size: 13px; padding: 10px 12px; border-radius: 8px; background: var(--warning-soft); border: 1px solid var(--warning-border); }
+  .hint a { color: var(--primary); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+  .collapsed { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: 13.5px; font-weight: 600; }
+  .collapsed span { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
+
+  /* seções da coluna (o que muda) */
+  .sec { display: grid; gap: 12px; }
+  .sec-h { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+  .sec-h .n { font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .sec-h::after { content: ""; flex: 1; height: 1px; background: var(--border); align-self: center; }
+
+  /* pedido */
+  .request { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 16px 18px; display: grid; gap: 12px; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .who b { font-weight: 600; }
+  .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--muted-foreground); flex: none; }
+  .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 20px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .answers dt { font-size: 12px; color: var(--muted-foreground); }
+  .answers dd { margin: 0; font-size: 13.5px; }
+
+  /* divisão do trabalho: um cartão, duas partes */
+  .work { border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .work > section + section { border-top: 1px solid var(--border); }
+  .work-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 16px; }
+  .work-h .ttl { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .work-h .ttl .icon { color: var(--muted-foreground); }
+  .work-h .st { font-size: 12px; color: var(--muted-foreground); }
+  .work-h .act { margin-inline-start: auto; display: flex; gap: 6px; }
+  .rows { list-style: none; padding: 0; border-top: 1px solid var(--border); }
+  .rows > li + li { border-top: 1px solid var(--border); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+  .row .body { min-width: 0; flex: 1; display: grid; gap: 2px; }
+  .row .t { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .m { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .num { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .more { display: flex; align-items: center; gap: 6px; width: 100%; padding: 9px 16px; font-size: 12.5px; color: var(--muted-foreground); }
+  .prog { display: flex; align-items: center; gap: 8px; }
+  .prog .bar { width: 80px; height: 6px; border-radius: 99px; background: var(--muted); overflow: hidden; }
+  .prog .bar i { display: block; height: 100%; background: var(--primary); }
+  .check { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border); flex: none; }
+  .check.done { background: var(--success); border-color: var(--success); }
+  .work-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; }
+  .mobile .row, .mobile .work-h, .mobile .more, .mobile .work-empty { padding-inline: 12px; }
+  .mobile .row .badge { display: none; }
+  .mobile .work-empty > span { flex-basis: 100%; }
+
+  /* conversa */
+  .conv { display: grid; gap: 16px; }
+  .msg { display: grid; gap: 4px; max-width: 85%; }
+  .msg.me { justify-self: end; }
+  .msg .meta { font-size: 12px; color: var(--muted-foreground); }
+  .msg .meta b { color: var(--foreground); font-weight: 600; }
+  .msg.me .meta { text-align: end; }
+  .bubble { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); font-size: 13.5px; }
+  .msg.me .bubble { background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
+  .reply { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 12px; display: grid; gap: 12px; }
+  .reply .tabsr { display: flex; gap: 16px; font-size: 13.5px; } .reply .tabsr b { font-weight: 600; } .reply .tabsr span { color: var(--muted-foreground); }
+  .reply .ta { min-height: 72px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--muted-foreground); font-size: 13.5px; }
+  .reply .btns { display: flex; justify-content: flex-end; }
+  .first .answers { margin-top: 4px; }
+
+  /* "Ir para a conversa": destaque suave (não compete com o botão cheio do Próximo passo) */
+  .jump { display: flex; align-items: center; gap: 12px; margin-top: 20px; max-width: 768px; padding: 10px 12px 10px 14px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border)); background: color-mix(in oklab, var(--primary) 10%, var(--card)); text-align: start; width: 100%; }
+  .jump:hover { background: color-mix(in oklab, var(--primary) 16%, var(--card)); }
+  .jump .ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in oklab, var(--primary) 18%, transparent); color: var(--primary); flex: none; }
+  .jump .txt { flex: 1; min-width: 0; display: grid; }
+  .jump .txt b { font-size: 14px; font-weight: 600; }
+  .jump .txt span { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jump .go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap; }
+  .jump.new { border-color: var(--warning-border); background: var(--warning-soft); }
+  .jump.new .ico { background: color-mix(in oklab, var(--warning) 18%, transparent); color: var(--warning); }
+  .dotnew { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); margin-inline-end: 6px; }
+  .mobile .jump { margin-top: 0; }
+  .tag-new { font-size: 11px; font-weight: 600; color: var(--warning); margin-inline-start: 6px; }
+  #conversa { scroll-margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<div class="mk-bar">
+  <b>Mockup</b>
+  <span class="seg" role="group" aria-label="Tela" data-k="tela"><button data-v="desktop">Desktop</button><button data-v="mobile">Celular (app)</button></span>
+  <span class="seg" role="group" aria-label="Dados" data-k="dados"><button data-v="cheio">Com filhos e planner</button><button data-v="vazio">Sem filhos nem planner</button></span>
+  <span class="seg" role="group" aria-label="Nova resposta" data-k="nova"><button data-v="nao">Sem resposta nova</button><button data-v="sim">Solicitante respondeu</button></span>
+  <span class="seg" role="group" aria-label="Tema" data-k="tema"><button data-v="dark">Escuro</button><button data-v="light">Claro</button></span>
+  <span class="sp"></span>
+  <span class="seg" role="group" aria-label="Antes e depois" data-k="versao"><button data-v="antes">Antes (hoje)</button><button data-v="depois">Depois</button></span>
+</div>
+<p class="mk-note" id="nota"></p>
+<div class="stage" id="stage"></div>
+
+<script>
+const state = { tela: "desktop", dados: "cheio", tema: "dark", versao: "depois", nova: "nao", foto: false, fin: false, planAberto: false };
+const params = new URLSearchParams(location.search);
+for (const k of ["tela", "dados", "tema", "versao", "nova"]) if (params.has(k)) state[k] = params.get(k);
+state.foto = params.get("foto") === "1";
+const $ = (id) => document.getElementById(id);
+const ic = {
+  back: '<svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+  chev: '<svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  plus: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  down: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  branch: '<svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 12h4a4 4 0 0 0 4-4V8M16 12h-2"/></svg>',
+  list: '<svg class="icon" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
+  chat: '<svg class="icon" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  arrowDown: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>',
+  search: '<svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>',
+  pen: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  swap: '<svg class="icon" viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>',
+  lock: '<svg class="icon" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+};
+const T = { num: "37218", title: "Projetor da sala 12 não liga", group: "Tecnologia › Suporte", requester: "Maria Souza" };
+const FILHOS = [
+  { num: "37231", title: "Trocar cabo HDMI da sala 12", meta: "Manutenção · com Ana Prado", st: ["Em andamento", "c-info"] },
+  { num: "37240", title: "Liberar acesso ao painel do projetor", meta: "Tecnologia › Redes · sem responsável", st: ["Novo", "c-neutral"] },
+];
+const TAREFAS = [
+  { t: "Testar com cabo reserva", who: "João", due: "hoje", done: false },
+  { t: "Atualizar firmware do projetor", who: "João", due: "15/12", done: false },
+  { t: "Diagnóstico inicial", who: "João", due: "10/12", done: true },
+];
+const cheio = () => state.dados === "cheio";
+const badge = ([l, c]) => `<span class="badge ${c}"><i></i>${l}</span>`;
+
+const request = (cls = "request") => `
+  <article class="${cls}">
+    <div class="who"><span class="av">MS</span><span><b>${T.requester}</b> <span class="muted">· 09/12/2026, 23:10</span></span></div>
+    <p class="sm">O projetor da sala 12 não liga desde ontem. Já troquei a tomada e nada. Tenho aula às 14 h, preciso dele funcionando.</p>
+    <dl class="answers">
+      <div><dt>Tipo de demanda</dt><dd>Equipamento com defeito</dd></div>
+      <div><dt>Local</dt><dd>Bloco A · Sala 12</dd></div>
+      <div><dt>Equipamento</dt><dd>Projetor Epson</dd></div>
+    </dl>
+  </article>`;
+
+function work() {
+  if (!cheio()) {
+    return `<div class="work"><div class="work-empty"><span class="sm muted" style="flex:1;min-width:180px">Precisa de outro setor ou de várias etapas? Divida o atendimento.</span><button class="btn sm">${ic.branch}Chamado filho</button><button class="btn sm">${ic.list}Planner</button></div></div>`;
+  }
+  const kids = FILHOS.map((f) => `<li class="row"><span class="body"><span class="t">${f.title}</span><span class="m"><span class="num">#${f.num}</span> · ${f.meta}</span></span>${badge(f.st)}</li>`).join("");
+  const tasks = TAREFAS.map((x) => `<li class="row"><span class="check ${x.done ? "done" : ""}"></span><span class="body"><span class="t" style="${x.done ? "text-decoration:line-through;color:var(--muted-foreground)" : ""}">${x.t}</span><span class="m">${x.who} · entrega ${x.due}</span></span></li>`).join("");
+  return `<div class="work">
+    <section>
+      <div class="work-h"><span class="ttl">${ic.branch}Chamados filhos</span><span class="st">2 de 3 em aberto</span><span class="act"><button class="btn sm">${ic.plus}Criar</button></span></div>
+      <ul class="rows">${kids}<li><button class="more">${ic.down}1 finalizado</button></li></ul>
+    </section>
+    <section>
+      <div class="work-h"><span class="ttl">${ic.list}Planner</span><span class="prog"><span class="bar"><i style="width:60%"></i></span><span class="st tnum">3 de 5 tarefas · entrega 16/12</span></span><span class="act"><button class="btn sm ghost" data-act="plan">${ic.down}${state.planAberto ? "Recolher" : "Ver tarefas"}</button></span></div>
+      ${state.planAberto ? `<ul class="rows">${tasks}<li><button class="more">Editar planner</button></li></ul>` : ""}
+    </section>
+  </div>`;
+}
+
+function conversation(withFirst) {
+  const first = withFirst ? `<div class="msg first" style="max-width:85%"><p class="meta"><b>${T.requester}</b> · 09/12/2026, 23:10</p><div class="bubble">O projetor da sala 12 não liga desde ontem. Já troquei a tomada e nada. Tenho aula às 14 h, preciso dele funcionando.<dl class="answers" style="margin-top:12px">
+      <div><dt>Tipo de demanda</dt><dd>Equipamento com defeito</dd></div><div><dt>Local</dt><dd>Bloco A · Sala 12</dd></div><div><dt>Equipamento</dt><dd>Projetor Epson</dd></div></dl></div></div>` : "";
+  return `<div class="conv">${first}
+    <div class="msg me"><p class="meta"><b>Você</b> · 10/12/2026, 08:05</p><div class="bubble">Verifiquei: o cabo está rompido. Pedi a troca à Manutenção e o acesso ao painel à equipe de Redes.</div></div>
+    <div class="msg"><p class="meta"><b>${T.requester}</b> · ${state.nova === "sim" ? `há 5 min<span class="tag-new">Nova</span>` : "10/12/2026, 08:20"}</p><div class="bubble">Obrigada, fico no aguardo.</div></div>
+  </div>
+  <div class="reply"><div class="tabsr"><b>Responder</b><span>Nota interna</span></div><div class="ta">Escreva uma resposta…</div><div class="btns"><button class="btn primary">Enviar</button></div></div>`;
+}
+
+// Atalho para a conversa, logo abaixo do título. Com resposta nova do solicitante vira o aviso "respondeu" (no
+// lugar do banner amarelo de hoje).
+function jump() {
+  const nova = state.nova === "sim";
+  return `<button class="jump ${nova ? "new" : ""}" data-act="jump">
+    <span class="ico">${ic.chat}</span>
+    <span class="txt">${nova
+      ? `<b><span class="dotnew"></span>${T.requester} respondeu há 5 min</b><span>“Obrigada, fico no aguardo.”</span>`
+      : `<b>Conversa</b><span>2 mensagens · última de ${T.requester}, há 3 h</span>`}</span>
+    <span class="go">${nova ? "Ver resposta" : "Ir para a conversa"}${ic.arrowDown}</span>
+  </button>`;
+}
+
+const sec = (title, n, body, id) => `<section class="sec"${id ? ` id="${id}"` : ""}><h2 class="sec-h">${title}${n ? `<span class="n">${n}</span>` : ""}</h2>${body}</section>`;
+
+// Antes: o Planner no topo, o pedido como 1ª mensagem, os filhos na barra.
+function plannerToday() {
+  if (!cheio()) return `<div class="panel tight" style="display:flex;align-items:center;gap:10px;padding:10px 16px"><b class="sm">Planner</b><span class="xs muted" style="flex:1">Divida o atendimento em tarefas, com responsável e entrega.</span><button class="btn sm">${ic.plus}Criar planner</button></div>`;
+  return `<div class="work"><section><div class="work-h"><span class="ttl">Planner</span><span class="st">2 de 5 em aberto · 3 de 5 tarefas concluídas</span><span class="act"><button class="btn sm">Editar planner</button></span></div></section></div>`;
+}
+function kidsToday() {
+  const head = `<div style="display:flex;justify-content:space-between;align-items:center"><b class="sm">Chamados filhos</b><button class="btn sm">${ic.branch}Criar chamado filho</button></div>`;
+  if (!cheio()) return head;
+  const rows = FILHOS.map((f) => `<li class="row" style="padding:10px 12px"><span class="body"><span class="t">${f.title}</span><span class="m">#${f.num} · ${f.meta}</span></span></li>`).join("");
+  return `<div style="display:grid;gap:8px">${head}<ul class="rows" style="border:1px solid var(--border);border-radius:10px;background:var(--card)">${rows}</ul></div>`;
+}
+
+function props({ withKids }) {
+  const blocked = cheio();
+  const next = blocked
+    ? `<div class="panel"><h3>Próximo passo</h3><div class="hint">Concluir fica liberado quando os 2 chamados filhos forem finalizados.${state.versao === "depois" ? ` <a>Ver filhos</a>` : ""}</div><button class="btn block">Pausar…</button></div>`
+    : `<div class="panel"><h3>Próximo passo</h3><button class="btn primary block">Concluir</button><button class="btn block">Pausar…</button></div>`;
+  return `
+    <div style="display:grid;gap:10px">
+      <div>${badge(["Em andamento", "c-info"])}</div>
+      <p class="sm muted">${T.requester} · com Você · aberto em 09/12/2026, 23:10</p>
+      <div class="flow"><ol>${[1, 1, 1, 1, 1, 0, 0].map((o) => `<li class="${o ? "on" : ""}"></li>`).join("")}</ol>${ic.lock}<span>Etapa 5 de 7 · em aberto</span></div>
+      <span class="lnk">${ic.pen}Alterar solicitante</span>
+      <span class="lnk">${ic.swap}Transferir para outro setor</span>
+    </div>
+    <div class="panel tight"><h3>Tempo e prazo</h3><div class="kv"><span class="muted">Tempo previsto</span><b>8 h</b></div><div class="kv"><span class="muted">Prazo de entrega</span><b>16/12, 18:00</b></div></div>
+    ${next}
+    ${withKids ? kidsToday() : ""}
+    <div class="collapsed">Cronômetros <span>Em andamento · 11 min</span></div>
+    <div class="collapsed">Histórico <span>4 mudanças</span></div>`;
+}
+
+function desktop() {
+  const antes = state.versao === "antes";
+  const column = antes
+    ? `<div class="col flat">${plannerToday()}${conversation(true)}</div>`
+    : `${jump()}<div class="col">${sec("Pedido", "", request())}${sec("Divisão do trabalho", cheio() ? "2 filhos em aberto · 3 de 5 tarefas" : "", work())}${sec("Conversa", "2 mensagens", conversation(false), "conversa")}</div>`;
+  return `<div class="portal">
+    <div class="main">
+      <div class="pills"><span class="brand">Colabora</span><span class="pill">Relatório</span><span class="pill">Início</span><span class="pill">Atribuídos a mim</span><span class="pill">Planner</span><span class="pill">Meus chamados</span><span class="search">${ic.search}Buscar chamado ou pessoa<kbd>Ctrl K</kbd></span></div>
+      <span class="back">${ic.back}Voltar</span>
+      <div class="titlerow"><div><h1>${T.title}</h1><p class="sub">#${T.num} · ${T.group} · aberto em 09/12/2026, 23:10</p></div><button class="btn sm">${ic.plus}Novo chamado</button></div>
+      ${column}
+    </div>
+    <aside class="side">${props({ withKids: antes })}</aside>
+  </div>`;
+}
+
+function mobile() {
+  const antes = state.versao === "antes";
+  const top = `<div class="app-top"><span>${ic.chev}</span><div><p class="t">#${T.num}</p><p class="s">${T.group}</p></div></div>`;
+  const tabs = `<div class="tabs"><span><i></i>Início</span><span aria-current="page"><i></i>Atribuídos</span><span><i></i>Fila</span><span><i></i>Mais</span></div>`;
+  const title = `<h2 style="font-size:18px;font-weight:600;line-height:1.3">${T.title}</h2>`;
+  const body = antes
+    ? `<div class="app-body flat">${title}${plannerToday()}${props({ withKids: true })}${conversation(true)}</div>`
+    : `<div class="app-body"><div style="display:grid;gap:12px">${title}${jump()}</div>${props({ withKids: false })}${sec("Pedido", "", request())}${sec("Divisão do trabalho", "", work())}${sec("Conversa", "2 mensagens", conversation(false), "conversa")}</div>`;
+  return top + body + tabs;
+}
+
+function render() {
+  document.documentElement.classList.toggle("dark", state.tema === "dark");
+  document.body.classList.toggle("shot", state.foto);
+  document.querySelectorAll(".seg").forEach((s) => s.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(state[s.dataset.k] === b.dataset.v))));
+  const one = (tela) => `<div class="app ${tela === "mobile" ? "mobile" : ""}">${tela === "mobile" ? mobile() : desktop()}</div>`;
+  $("stage").innerHTML = state.foto ? one("desktop") + one("mobile") : one(state.tela);
+  $("nota").innerHTML = state.versao === "antes"
+    ? "<strong>Antes (hoje).</strong> O Planner fica acima de tudo e o pedido é só a primeira mensagem da conversa. Os filhos ficam na barra lateral. Não dá para ver de cara se o chamado foi dividido."
+    : "<strong>Depois.</strong> A coluna tem três partes com título: <strong>Pedido</strong> (o que foi pedido, com as respostas do formulário), <strong>Divisão do trabalho</strong> (filhos e Planner num só cartão) e <strong>Conversa</strong> (só a troca de mensagens). Logo abaixo do título, o atalho <strong>Ir para a conversa</strong> leva direto à conversa; quando o solicitante responde, ele vira o aviso “respondeu” (troque em “Solicitante respondeu”). Clique em “Ver tarefas” no Planner.";
+}
+
+document.querySelector(".mk-bar").addEventListener("click", (e) => {
+  const b = e.target.closest(".seg button"); if (!b) return;
+  state[b.parentElement.dataset.k] = b.dataset.v; render();
+});
+$("stage").addEventListener("click", (e) => {
+  if (e.target.closest("[data-act=jump]")) { $("conversa").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const a = e.target.closest("[data-act=plan]"); if (!a) return;
+  state.planAberto = !state.planAberto; render();
+});
+render();
+</script>
+</body>
+</html>

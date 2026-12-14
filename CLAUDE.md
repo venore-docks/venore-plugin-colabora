@@ -181,6 +181,13 @@ O Colabora é a referência dessa regra.
   e `aguardando_desde` no mesmo PUT; gatilhos e agendador do Zammad fazem a volta, o lembrete diário e o Finalizado em 7
   dias (tag `sem-respostas-do-solicitante`). Sem os campos no Zammad, Em análise não aguarda. Não há mais botão
   "Aguardar solicitante" no Próximo passo; "Retomar sem resposta" volta à origem. Plano: `docs/plano-responder-e-aguardar.md`.
+- **Hierarquia da tela do chamado (v1.48.0)**: a coluna tem três seções com título (`SectionHeading` em `ticket-view.tsx`):
+  **Pedido** (a 1ª mensagem, fora da conversa: `splitOpening` + `OpeningRequest`, respostas do formulário abertas),
+  **Divisão do trabalho** (só equipe: pai, `ChildTickets` com `id="filhos"` e o Planner; os filhos SAÍRAM da barra de
+  propriedades) e **Conversa** (`#conversa`: o resto das mensagens e a caixa de resposta). No topo, o atalho "Ir para a
+  conversa" (`conversationJump`, `shared/conversation-jump.ts`, puro): com resposta nova (`customerWaiting` na equipe,
+  `awaitingYou` no solicitante) vira o aviso âmbar, no lugar dos antigos banners "respondeu". "Ver filhos" no Próximo
+  passo rola até `#filhos`. Mockup: `docs/mockups/chamado-hierarquia.html`.
 - **Em pausa (v1.12.0)**: só sai para Em andamento; responsável e gestor pausam/retomam. Um Em andamento por agente
   (`inProgressToPause`): iniciar/retomar pausa os outros do responsável (motivo `urgencia`) ANTES do PUT e os
   devolve se ele falhar. Tempo previsto só a equipe vê; prazo de entrega, todos.
@@ -301,8 +308,8 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   declarar também aqui fecha um ciclo, e o core bloqueia os dois plugins (`resolve-dependencies.ts`). Daqui para lá: `shared/planner-bridge.ts` (contrato estrutural do
   barrel dele; mudar lá = mudar aqui), aba `planner` em `nav.ts` (só equipe e só com `viewer.hasPlanner`, preenchido em
   `context.ts`), telas `routes/views/planner-view.tsx` (moldura do Colabora + conteúdo do Planner) e a seção no chamado
-  `routes/views/ticket-planner.tsx` (v1.28.0: no TOPO da coluna da conversa em `ticket-view.tsx`, não nas propriedades
-  nem na barra contextual; o bloco recolhe e o "Editar planner" abre um diálogo, tudo do lado do Planner). De lá para cá: o barrel exporta
+  `routes/views/ticket-planner.tsx` (desde a v1.48.0 na seção "Divisão do trabalho" de `ticket-view.tsx`, não nas
+  propriedades nem na barra contextual; o bloco recolhe e o "Editar planner" abre um diálogo, tudo do lado do Planner). De lá para cá: o barrel exporta
   `getPlannerTicketContext` (`features/get-planner-context`: equipe do chamado pela mesma regra da tela, `viewerMode`
   "agent", e a equipe do setor com e-mail; "ver como" = null) e `PORTAL_TICKET_BASE`.
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em

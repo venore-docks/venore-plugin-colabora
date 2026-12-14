@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup · Chamados filhos em destaque na tela do chamado</title>
+<style>
+  :root {
+    --background: oklch(0.965 0.003 275); --foreground: oklch(0.19 0.01 275);
+    --card: oklch(1 0 0); --muted: oklch(0.94 0.006 275); --muted-foreground: oklch(0.45 0.014 275);
+    --border: oklch(0.86 0.008 275);
+    --primary: oklch(0.52 0.099 210.2); --primary-foreground: oklch(0.973 0.01 219.6);
+    --ring: oklch(0.52 0.099 210.2);
+    --warning: oklch(0.52 0.15 65); --warning-soft: color-mix(in oklab, var(--warning) 12%, var(--card)); --warning-border: color-mix(in oklab, var(--warning) 28%, var(--border));
+    --destructive: oklch(0.55 0.2 25); --success: oklch(0.55 0.14 155); --info: oklch(0.6 0.14 235);
+  }
+  .dark {
+    --background: oklch(0.17 0.005 275); --foreground: oklch(0.92 0.004 275);
+    --card: oklch(0.21 0.006 275); --muted: oklch(0.26 0.008 275); --muted-foreground: oklch(0.66 0.012 275);
+    --border: oklch(0.3 0.008 275);
+    --primary: oklch(0.752 0.096 205.7); --primary-foreground: oklch(0.215 0.027 225.7); --ring: oklch(0.752 0.096 205.7);
+    --warning: oklch(0.75 0.15 70); --destructive: oklch(0.64 0.2 25); --success: oklch(0.68 0.15 155); --info: oklch(0.7 0.13 235);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--muted); color: var(--foreground); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  /* ---------- barra do mockup (não faz parte do produto) ---------- */
+  .mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 20px; background: oklch(0.2 0.01 260); color: #fff; font-size: 13px; }
+  .mk-bar b { font-weight: 600; margin-right: 4px; }
+  .seg { display: inline-flex; background: oklch(1 0 0 / .1); border-radius: 8px; padding: 2px; }
+  .seg button { padding: 4px 12px; border-radius: 6px; color: oklch(1 0 0 / .75); }
+  .seg button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 500; }
+  .mk-bar .sp { flex: 1; }
+  .mk-note { max-width: 1180px; margin: 20px auto 0; padding: 0 20px; color: var(--muted-foreground); font-size: 13px; }
+  .mk-note strong { color: var(--foreground); }
+  .mark { outline: 2px dashed color-mix(in oklab, var(--primary) 70%, transparent); outline-offset: 8px; border-radius: 10px; }
+  .no-marks .mark { outline: 0; }
+
+  /* ---------- moldura ---------- */
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 1180px; background: var(--background); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .app.mobile { max-width: 390px; border-radius: 28px; }
+  /* modo imagem (?foto=1) */
+  .shot .mk-bar, .shot .mk-note { display: none; }
+  .shot .stage { align-items: flex-start; gap: 40px; padding: 40px; width: max-content; }
+  .shot .app { width: 1180px; flex: none; }
+  .shot .app.mobile { width: 390px; }
+
+  /* casca do Venore Docks (é do core; simplificada) */
+  .docks { display: flex; align-items: center; gap: 20px; padding: 14px 28px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 13.5px; }
+  .docks .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--primary); }
+  .docks .brand i { width: 22px; height: 22px; border-radius: 7px; background: var(--primary); display: block; }
+  .docks nav { display: flex; gap: 18px; color: var(--muted-foreground); flex: 1; }
+  .docks nav .on { color: var(--foreground); font-weight: 500; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .portal { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+  .portal-main { padding: 24px 32px 48px; min-width: 0; }
+  .portal-side { border-inline-start: 1px solid var(--border); background: var(--card); padding: 24px 20px 48px; }
+  .pills { display: flex; gap: 4px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); margin-bottom: 24px; }
+  .pill { padding: 6px 12px; border-radius: 8px; color: var(--muted-foreground); font-size: 13.5px; }
+  .pill[aria-current] { background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+  .back { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
+  .back:hover { color: var(--foreground); }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; margin-top: 8px; }
+  .sub { color: var(--muted-foreground); font-size: 13px; margin-top: 4px; }
+  .col { max-width: 768px; display: grid; gap: 24px; margin-top: 24px; }
+
+  /* app (PWA) */
+  .app-top { display: flex; align-items: center; gap: 10px; padding: 20px 16px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .app-top .t { font-weight: 600; font-size: 15px; }
+  .app-top .s { font-size: 12px; color: var(--muted-foreground); }
+  .app-body { padding: 16px 16px 24px; display: grid; gap: 20px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); background: var(--card); padding: 10px 8px 22px; font-size: 11px; color: var(--muted-foreground); text-align: center; }
+  .tabs span[aria-current] { color: var(--primary); font-weight: 600; }
+  .tabs i { display: block; width: 20px; height: 20px; margin: 0 auto 2px; border-radius: 6px; background: currentColor; opacity: .25; }
+  .tabs span[aria-current] i { opacity: .9; }
+
+  .icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- peças do produto ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .c-info { --c: var(--info); } .c-primary { --c: var(--primary); } .c-neutral { --c: var(--muted-foreground); } .c-success { --c: var(--success); } .c-warning { --c: var(--warning); }
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--muted-foreground); }
+  .status .fg { color: var(--foreground); }
+  .flow { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted-foreground); }
+  .flow ol { display: flex; gap: 4px; flex: 1; list-style: none; padding: 0; }
+  .flow li { height: 4px; flex: 1; border-radius: 99px; background: var(--muted); }
+  .flow li.on { background: color-mix(in oklab, var(--foreground) 60%, transparent); }
+  .props { display: grid; gap: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }
+  .lnk { font-size: 13px; color: var(--muted-foreground); }
+  .lnk b { color: var(--foreground); font-weight: 500; }
+  .lnk:hover b { text-decoration: underline; }
+  .panel { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 16px; display: grid; gap: 12px; }
+  .panel.tight { padding: 12px; }
+  .panel h3 { font-size: 14px; font-weight: 600; }
+  .muted { color: var(--muted-foreground); font-size: 13px; }
+  .bar { height: 6px; border-radius: 99px; background: var(--muted); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 50%; background: var(--primary); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 13px; font-weight: 500; }
+  .btn:hover { background: var(--muted); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+  .btn.ghost { border-color: transparent; background: none; color: var(--muted-foreground); }
+  .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 10px 12px; border-radius: 8px; background: var(--warning-soft); border: 1px solid var(--warning-border); }
+  .hint a { color: var(--primary); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  .collapsed { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: 13.5px; font-weight: 600; }
+  .collapsed span { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
+
+  /* lista de filhos (LIST_CLASS / linha) */
+  .kids { display: grid; gap: 10px; scroll-margin-top: 70px; border-radius: 10px; transition: box-shadow .3s; }
+  .kids.flash { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 35%, transparent); }
+  .kids-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .kids-head h3 { font-size: 14px; font-weight: 600; }
+  .kids-head h3 span { margin-inline-start: 8px; font-size: 12px; font-weight: 400; color: var(--muted-foreground); }
+  .list { list-style: none; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card); }
+  .list > li + li { border-top: 1px solid var(--border); }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; cursor: pointer; }
+  .row:hover { background: var(--muted); }
+  .row .body { min-width: 0; flex: 1; display: grid; gap: 2px; }
+  .row .t { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .m { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .more { display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 16px; font-size: 12.5px; color: var(--muted-foreground); }
+  .more:hover { background: var(--muted); color: var(--foreground); }
+  .more .icon { transition: transform .15s; }
+  .more[aria-expanded="true"] .icon { transform: rotate(180deg); }
+  .done-row { opacity: .75; }
+  .side .row { min-height: 0; padding: 10px 12px; gap: 8px; }
+  .side .row .badge { display: none; }
+  .mobile .row { padding: 12px; gap: 8px; }
+  .mobile .more { padding: 10px 12px; }
+  .mobile .kids .row .badge { padding: 2px 8px; }
+  .mobile .parent { padding: 12px; }
+
+  /* pai no chamado filho */
+  .parent { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; }
+  .parent:hover { background: var(--muted); }
+  .parent .body { min-width: 0; flex: 1; display: grid; }
+  .parent .k { font-size: 12px; color: var(--muted-foreground); }
+  .parent .t { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .parent .ico { color: var(--muted-foreground); }
+
+  /* conversa */
+  .conv { display: grid; gap: 16px; }
+  .msg { max-width: 85%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); font-size: 13.5px; }
+  .msg.me { justify-self: end; background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
+  .msg .who { font-size: 12px; color: var(--muted-foreground); margin-bottom: 4px; }
+  .msg .who b { color: var(--foreground); font-weight: 600; }
+  .reply { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 12px; display: grid; gap: 12px; }
+  .reply .ta { min-height: 72px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--muted-foreground); font-size: 13.5px; }
+  .reply .btns { justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<div class="mk-bar">
+  <b>Mockup</b>
+  <span class="seg" role="group" aria-label="Tela" data-k="tela">
+    <button aria-pressed="true" data-v="desktop">Desktop</button>
+    <button aria-pressed="false" data-v="mobile">Celular (app)</button>
+  </span>
+  <span class="seg" role="group" aria-label="Chamado" data-k="chamado">
+    <button aria-pressed="true" data-v="pai">Pai com filhos</button>
+    <button aria-pressed="false" data-v="filho">Filho</button>
+    <button aria-pressed="false" data-v="vazio">Sem filhos</button>
+  </span>
+  <span class="seg" role="group" aria-label="Tema" data-k="tema">
+    <button aria-pressed="true" data-v="light">Claro</button>
+    <button aria-pressed="false" data-v="dark">Escuro</button>
+  </span>
+  <span class="seg" role="group" aria-label="Marcar mudança" data-k="marcas">
+    <button aria-pressed="true" data-v="on">Marcar mudança</button>
+    <button aria-pressed="false" data-v="off">Sem marcas</button>
+  </span>
+  <span class="seg" role="group" aria-label="Casca" data-k="casca">
+    <button aria-pressed="true" data-v="on">Com a casca</button>
+    <button aria-pressed="false" data-v="off">Só o Colabora</button>
+  </span>
+  <span class="sp"></span>
+  <span class="seg" role="group" aria-label="Antes e depois" data-k="versao">
+    <button aria-pressed="false" data-v="antes">Antes</button>
+    <button aria-pressed="true" data-v="depois">Depois</button>
+  </span>
+</div>
+
+<p class="mk-note" id="nota"></p>
+
+<div class="stage" id="stage"><div class="app" id="app"></div></div>
+
+<script>
+const state = { tela: "desktop", chamado: "pai", tema: "light", marcas: "on", versao: "depois", casca: "on", finalizadosAbertos: false, foto: false };
+const $ = (id) => document.getElementById(id);
+// Estado inicial pela URL (?tela=mobile&tema=dark&casca=off&marcas=off&foto=1…).
+const params = new URLSearchParams(location.search);
+for (const k of ["tela", "chamado", "tema", "marcas", "versao", "casca"]) if (params.has(k)) state[k] = params.get(k);
+state.foto = params.get("foto") === "1";
+state.finalizadosAbertos = params.get("finalizados") === "1";
+document.querySelectorAll(".seg").forEach((seg) => seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(state[seg.dataset.k] === b.dataset.v))));
+const ic = {
+  back: '<svg class="icon" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  plus: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  down: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  right: '<svg class="icon" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  tree: '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/></svg>',
+  lock: '<svg class="icon" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+};
+
+const PAI = { num: "1220", title: "Projetor da sala 12 não liga", group: "Tecnologia", requester: "Maria Souza", owner: "João Lima", state: ["Em andamento", "c-info"], step: 5 };
+const FILHO = { num: "1234", title: "Trocar cabo HDMI da sala 12", group: "Manutenção", requester: "João Lima", owner: "Ana Prado", state: ["Em andamento", "c-info"], step: 5 };
+const FILHOS = [
+  { num: "1234", title: "Trocar cabo HDMI da sala 12", meta: "Manutenção · com Ana Prado", state: ["Em andamento", "c-info"] },
+  { num: "1240", title: "Liberar acesso ao painel do projetor", meta: "Tecnologia › Redes · sem responsável", state: ["Novo", "c-neutral"] },
+  { num: "1228", title: "Conferir garantia do projetor", meta: "Compras · com Rita Alves", state: ["Finalizado", "c-success"], done: true },
+];
+
+const badge = ([label, c]) => `<span class="badge ${c}"><i></i>${label}</span>`;
+
+function flow(step) {
+  const lis = Array.from({ length: 7 }, (_, i) => `<li class="${i < step ? "on" : ""}"></li>`).join("");
+  return `<div class="flow"><ol>${lis}</ol>${ic.lock}<span class="tnum">Etapa ${step} de 7 · em aberto</span></div>`;
+}
+
+function kidsBlock(where) {
+  const open = FILHOS.filter((f) => !f.done);
+  const done = FILHOS.filter((f) => f.done);
+  const rows = (list, cls = "") => list.map((f) => `<li><a class="row ${cls}"><span class="body"><span class="t">${f.title}</span><span class="m"><span class="num">#${f.num}</span> · ${f.meta}</span></span>${badge(f.state)}</a></li>`).join("");
+  const head = `<div class="kids-head"><h3>Chamados filhos<span>${open.length} de ${FILHOS.length} em aberto</span></h3><button class="btn sm">${ic.plus}Criar chamado filho</button></div>`;
+  if (where === "side") {
+    // Antes: tudo junto, finalizado na mesma lista.
+    return `<section class="kids side" id="filhos">${head}<ul class="list">${rows(FILHOS)}</ul></section>`;
+  }
+  const fold = state.finalizadosAbertos ? rows(done, "done-row") : "";
+  const toggle = `<li><button class="more" data-act="fin" aria-expanded="${state.finalizadosAbertos}">${ic.down}${done.length} finalizado${done.length > 1 ? "s" : ""}</button></li>`;
+  return `<section class="kids mark" id="filhos">${head}<ul class="list">${rows(open)}${fold}${toggle}</ul></section>`;
+}
+
+function emptyKidsSide() {
+  return `<section class="kids"><div class="kids-head"><h3>Chamados filhos</h3><button class="btn sm">${ic.plus}Criar chamado filho</button></div></section>`;
+}
+
+function parentBlock() {
+  return `<a class="parent mark"><span class="ico">${ic.tree}</span><span class="body"><span class="k">Faz parte de</span><span class="t"><span class="num">#${PAI.num}</span> · ${PAI.title}</span></span>${badge(PAI.state)}<span class="ico">${ic.right}</span></a>`;
+}
+
+function nextStep(t) {
+  const isPai = state.chamado === "pai";
+  if (isPai) {
+    const link = state.versao === "depois" ? ` <a href="#filhos" data-act="ver">Ver filhos</a>` : "";
+    return `<div class="panel"><h3>Próximo passo</h3><div class="hint"><span>Concluir fica liberado quando os 2 chamados filhos forem finalizados.${link}</span></div><div class="btns"><button class="btn">Pausar</button><button class="btn ghost">Mudar estado…</button></div></div>`;
+  }
+  return `<div class="panel"><h3>Próximo passo</h3><p class="muted">Terminou o serviço? Conclua para o solicitante conferir.</p><div class="btns"><button class="btn primary">Concluir</button><button class="btn">Pausar</button></div></div>`;
+}
+
+// Propriedades: no desktop vão para a barra contextual; no celular, empilhadas acima da conversa.
+function properties(t) {
+  const antes = state.versao === "antes";
+  const parts = [];
+  parts.push(`<p class="status">${badge(t.state)}<span>${t.requester} · com ${t.owner} · aberto em 10/12/2026 09:14 · <span class="fg">prazo: 16/12/2026 18:00</span></span></p>`);
+  parts.push(flow(t.step));
+  if (state.chamado === "filho" && antes) parts.push(`<p class="lnk">Faz parte de <b>#${PAI.num} · ${PAI.title}</b></p>`);
+  parts.push(`<div class="chips"><span class="chip">projetor</span><span class="chip">sala-12</span></div>`);
+  parts.push(`<p class="lnk"><b>Alterar solicitante</b> · <b>Transferir para outro setor</b></p>`);
+  const top = `<section class="props">${parts.join("")}</section>`;
+  const budget = `<div class="panel tight"><h3>Tempo e prazo</h3><div class="bar"><i></i></div><p class="muted tnum">4 h trabalhadas de 8 h previstas · 2 dias úteis até o prazo</p></div>`;
+  let kids = "";
+  if (state.chamado === "pai" && antes) kids = kidsBlock("side");
+  if (state.chamado === "vazio") kids = emptyKidsSide();
+  const rest = `<div class="collapsed">Cronômetros por etapa <span>Total 2 d 4 h</span></div><div class="collapsed">Histórico <span>14 eventos</span></div>`;
+  return `<div style="display:grid;gap:20px">${top}${budget}${nextStep(t)}${kids}${rest}</div>`;
+}
+
+function conversation(t) {
+  const msgs = state.chamado === "filho"
+    ? [["João Lima", "O cabo HDMI da sala 12 rompeu perto da tomada. Podem trocar até amanhã?", false], ["Ana Prado", "Tenho cabo em estoque, troco hoje à tarde.", true]]
+    : [["Maria Souza", "O projetor da sala 12 não liga desde ontem. Tenho aula às 14 h.", false], ["João Lima", "Verifiquei: o cabo está rompido. Pedi a troca à Manutenção e o acesso ao painel à equipe de Redes.", true], ["Maria Souza", "Obrigada, fico no aguardo.", false]];
+  const html = msgs.map(([who, text, me]) => `<div class="msg ${me ? "me" : ""}"><p class="who"><b>${who}</b> · 11/12 10:2${me ? 5 : 0}</p><p>${text}</p></div>`).join("");
+  return `<div class="conv">${html}</div><div class="reply"><div class="ta">Escreva uma resposta…</div><div class="btns"><button class="btn">Nota interna</button><button class="btn primary">Responder</button></div></div>`;
+}
+
+function topBlock() {
+  if (state.versao !== "depois") return "";
+  if (state.chamado === "pai") return kidsBlock("main");
+  if (state.chamado === "filho") return parentBlock();
+  return "";
+}
+
+function render() {
+  document.documentElement.classList.toggle("dark", state.tema === "dark");
+  document.body.classList.toggle("no-marks", state.marcas === "off");
+  const t = state.chamado === "filho" ? FILHO : PAI;
+  const backTo = state.chamado === "filho" ? `Voltar ao chamado pai #${PAI.num}` : "Atribuídos a mim";
+  document.body.classList.toggle("shot", state.foto);
+  if (state.foto) {
+    // Modo imagem (?foto=1): desktop e celular lado a lado, sem a barra do mockup.
+    $("stage").innerHTML = ["desktop", "mobile"].map((tela) => `<div class="app ${tela === "mobile" ? "mobile" : ""}">${frame(tela, t, backTo)}</div>`).join("");
+    return;
+  }
+  const app = $("app");
+  app.classList.toggle("mobile", state.tela === "mobile");
+  app.innerHTML = frame(state.tela, t, backTo);
+  $("nota").innerHTML = note();
+}
+
+function frame(tela, t, backTo) {
+  if (tela === "desktop") {
+    const docks = state.casca === "on" ? `<div class="docks"><span class="brand"><i></i>Venore Docks</span><nav><span>Início</span><span class="on">Colabora</span><span>Planner</span><span>Documentos</span></nav><span class="av">JL</span></div>` : "";
+    return `${docks}
+      <div class="portal">
+        <div class="portal-main">
+          <div class="pills"><span class="pill">Início</span><span class="pill">Meus chamados</span><span class="pill" aria-current="page">Atribuídos</span><span class="pill">Fila</span><span class="pill">Equipe</span></div>
+          <a class="back">${ic.back}${backTo}</a>
+          <h1>${t.title}</h1>
+          <p class="sub">#${t.num} · ${t.group} · aberto em 10/12/2026 09:14</p>
+          <div class="col">${topBlock()}${conversation(t)}</div>
+        </div>
+        <aside class="portal-side">${properties(t)}</aside>
+      </div>`;
+  }
+  return `
+      <div class="app-top"><span>${ic.back}</span><div><p class="t">#${t.num}</p><p class="s">${t.group}</p></div></div>
+      <div class="app-body">
+        <h2 style="font-size:18px;font-weight:600;line-height:1.3">${t.title}</h2>
+        ${topBlock()}
+        ${properties(t)}
+        ${conversation(t)}
+      </div>
+      <div class="tabs"><span><i></i>Início</span><span aria-current="page"><i></i>Atribuídos</span><span><i></i>Fila</span><span><i></i>Mais</span></div>`;
+}
+
+function note() {
+  const v = state.versao, c = state.chamado, m = state.tela === "mobile";
+  if (v === "antes") {
+    if (c === "pai") return m
+      ? "<strong>Antes.</strong> No celular os filhos vêm depois do status, das etapas, das tags, do Tempo e prazo e do Próximo passo: é preciso rolar bastante para achar."
+      : "<strong>Antes.</strong> Os filhos ficam na barra contextual, abaixo do Tempo e prazo e do Próximo passo. Em tela de notebook ficam abaixo da dobra. O Próximo passo diz que há filhos em aberto, mas não leva até eles.";
+    if (c === "filho") return "<strong>Antes.</strong> No filho, o pai é uma linha de texto apagada (“Faz parte de…”) no meio das propriedades.";
+    return "<strong>Antes.</strong> Sem filhos: a seção só tem o título e o botão “Criar chamado filho”.";
+  }
+  if (c === "pai") return "<strong>Depois.</strong> Os filhos sobem para o topo da coluna da conversa (o mesmo lugar no desktop e no celular), antes de tudo. Abertos primeiro; os finalizados ficam recolhidos (clique em “1 finalizado”). No Próximo passo, “Ver filhos” leva até o bloco.";
+  if (c === "filho") return "<strong>Depois.</strong> No filho, o pai ganha a mesma posição: uma linha clicável com o estado dele. O “voltar” do topo continua indo ao pai.";
+  return "<strong>Depois.</strong> Sem filhos, nada aparece no topo: “Criar chamado filho” continua na barra contextual (ou nas propriedades, no celular), como hoje.";
+}
+
+document.querySelectorAll(".seg").forEach((seg) => {
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state[seg.dataset.k] = b.dataset.v;
+    seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    render();
+  });
+});
+$("app").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act]"); if (!a) return;
+  e.preventDefault();
+  if (a.dataset.act === "fin") { state.finalizadosAbertos = !state.finalizadosAbertos; render(); }
+  if (a.dataset.act === "ver") {
+    const k = $("filhos"); k.scrollIntoView({ behavior: "smooth", block: "start" });
+    k.classList.add("flash"); setTimeout(() => k.classList.remove("flash"), 1200);
+  }
+});
+render();
+</script>
+</body>
+</html>

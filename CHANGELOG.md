@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.48.0
+
+- Novo: a tela do chamado foi reorganizada em três partes com título: **Pedido** (o que foi pedido, com as respostas do formulário abertas, fora da conversa), **Divisão do trabalho** (só a equipe: o chamado pai, os chamados filhos e o Planner) e **Conversa** (as mensagens e a caixa de resposta).
+- Novo: no topo da tela, o atalho "Ir para a conversa" mostra quantas mensagens há e quem falou por último. Quando chega resposta nova (do solicitante, para a equipe; da equipe, para o solicitante), ele vira o aviso com o trecho da mensagem, no lugar dos antigos avisos "respondeu".
+- Mudança: os chamados filhos saíram da barra lateral e ficam na Divisão do trabalho. No Próximo passo, "Ver filhos" leva até eles quando há filho em aberto.
+
 ## v1.47.0
 
 - Melhoria: as telas de chamados abrem mais rápido. As buscas no Zammad deixaram de pedir os dados expandidos (cerca de 3 vezes mais rápidas, e muito mais quando várias telas carregam juntas); os nomes de estado, setor e prioridade vêm de listas que o portal já guarda em memória. Se o Zammad responder num formato inesperado, a busca volta sozinha ao modo antigo; a variável `COLABORA_SEARCH_EXPAND=1` força esse modo.

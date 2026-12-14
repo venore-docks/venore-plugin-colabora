@@ -48,10 +48,13 @@ export function AttendanceControls({
   allocation,
   currentEstimate,
   currentDeadline,
+  openChildren = 0,
 }: {
   ticketId: number;
   controls: AgentControls;
   allocation: React.ReactNode;
+  // Filhos em aberto: a dica ganha "Ver filhos", que rola até a lista na coluna do chamado (`#filhos`).
+  openChildren?: number;
   // Valor salvo do tempo previsto ("" = não definido).
   currentEstimate: string;
   // Prazo de entrega salvo, "YYYY-MM-DDTHH:mm" em UTC-3 ("" = não definido).
@@ -146,7 +149,19 @@ export function AttendanceControls({
       {hasNextStep && (
         <div className="space-y-1">
           <h3 className="text-sm font-semibold text-foreground">Próximo passo</h3>
-          {controls.flowHint && <p className="text-sm text-muted-foreground">{controls.flowHint}</p>}
+          {controls.flowHint && (
+            <p className="text-sm text-muted-foreground">
+              {controls.flowHint}
+              {openChildren > 0 && (
+                <>
+                  {" "}
+                  <a href="#filhos" className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+                    Ver filhos
+                  </a>
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
 

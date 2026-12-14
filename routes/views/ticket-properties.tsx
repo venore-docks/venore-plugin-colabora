@@ -11,7 +11,6 @@ import { AllocationControls } from "./allocation-controls";
 import { AttendanceControls } from "./attendance-controls";
 import { RequesterChange } from "./requester-change";
 import { SectorTransfer } from "./sector-transfer";
-import { ChildTickets, ParentLink } from "./child-tickets";
 import { StageTimersPanel } from "./stage-timers";
 import { TimeBudgetPanel } from "./time-budget";
 import { elapsedSince } from "../../shared/format";
@@ -72,7 +71,6 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
           </p>
         )}
         {ticket.flowStep && <FlowProgress step={ticket.flowStep} waitOrigin={ticket.waitOrigin} />}
-        {ticket.parent && <ParentLink parent={ticket.parent} surfaceKey={surfaceKey} />}
         {agent && <TagChips tags={ticket.tags} stateLabel={ticket.stateLabel} />}
         {/* Equipe do setor troca o solicitante (inclusive quem abriu o chamado para si e o vê como solicitante). */}
         {ticket.canChangeRequester && !readOnly && <RequesterChange ticketId={ticket.id} currentName={ticket.requester.name} surfaceKey={surfaceKey} />}
@@ -104,10 +102,9 @@ export function TicketProperties({ ticket, surfaceKey, readOnly }: { ticket: Tic
           currentEstimate={ticket.estimate?.value ?? ""}
           currentDeadline={ticket.deadline?.local ?? ""}
           allocation={agent.canAllocate ? <AllocationControls ticketId={ticket.id} controls={agent} /> : null}
+          openChildren={ticket.openChildren}
         />
       )}
-
-      {agent && !readOnly && <ChildTickets ticket={ticket} surfaceKey={surfaceKey} />}
 
       {ticket.stageTimers && <StageTimersPanel timers={ticket.stageTimers} />}
 
