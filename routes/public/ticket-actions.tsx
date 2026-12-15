@@ -404,6 +404,7 @@ function ReplyOutcomeDialog({
                   ? (choice.concludeBlocked ?? "Há chamado filho em aberto.")
                   : "A mensagem vai como texto de conclusão e o chamado passa para Concluído. O solicitante aprova ou pede ajustes; sem resposta, o chamado é finalizado em 48 h."}
               </span>
+              {choice.conclude === "ok" && choice.concludeWarning && <span className="text-sm text-warning">{choice.concludeWarning}</span>}
             </button>
           )}
         </div>

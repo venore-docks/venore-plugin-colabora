@@ -1,5 +1,5 @@
 import { articleAuthorId, requesterChangeBlock } from "../../shared/requester-choice";
-import { toTicketHistory, type RawHistory } from "../../shared/ticket-history";
+import { mergeHistory, plannerHistoryEntries, toTicketHistory, type RawHistory } from "../../shared/ticket-history";
 import { formatGroupName } from "../../shared/format";
 import { zammadRequest } from "../../shared/zammad-client";
 import { replyPlan, returnOptions, waitOrigin } from "../../shared/reply-outcome";
@@ -368,7 +368,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
 
 async function loadPluginNotes(ticketId: number): Promise<{ text: string; createdAt: string }[]> {
   try {
-    const notes = await listPluginNotes(ticketId, 5);
+    const notes = await listPluginNotes(ticketId, "interrupted", 5);
     return notes.map((note) => ({ text: note.note, createdAt: note.createdAt.toISOString() }));
   } catch {
     console.warn(`[colabora] notas do plugin indisponiveis (chamado ${ticketId})`);
@@ -388,5 +388,8 @@ async function loadHistory(requester: Requester, ticket: ZammadExpandedTicket, e
     console.warn(`[colabora] nao registrou os cronometros do chamado ${ticket.id}`);
   }
   const estimateLabels = Object.fromEntries((estimateChoices ?? []).map((option) => [option.value, option.label]));
-  return toTicketHistory(result.data, { estimateField: ESTIMATE_FIELD, estimateLabels });
+  // Eventos do Planner (planner criado, tarefa ligada, concluída…): guardados pelo Colabora, entram na mesma linha do
+  // tempo. Banco fora do ar: o histórico do Zammad aparece sem eles.
+  const plannerNotes = await listPluginNotes(ticket.id, "planner", 200).catch(() => []);
+  return mergeHistory(toTicketHistory(result.data, { estimateField: ESTIMATE_FIELD, estimateLabels }), plannerHistoryEntries(plannerNotes));
 }

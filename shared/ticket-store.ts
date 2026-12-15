@@ -101,11 +101,12 @@ export async function listOpenIntervals(ticketIds: readonly number[]): Promise<T
 
 export type PluginNoteInput = {
   ticketId: number;
-  kind: "interrupted";
+  kind: "interrupted" | "planner";
   note: string;
   relatedTicketId?: number | null;
   relatedNumber?: string | null;
   actorId?: string | null;
+  actorName?: string | null;
 };
 
 export async function addPluginNote(note: PluginNoteInput): Promise<void> {
@@ -116,12 +117,18 @@ export async function addPluginNote(note: PluginNoteInput): Promise<void> {
     relatedTicketId: note.relatedTicketId ?? null,
     relatedNumber: note.relatedNumber ?? null,
     actorId: note.actorId ?? null,
+    actorName: note.actorName ?? null,
   });
 }
 
-// As mais recentes primeiro.
-export async function listPluginNotes(ticketId: number, limit = 20): Promise<PluginNoteRow[]> {
-  return db.select().from(colPluginNotes).where(eq(colPluginNotes.ticketId, ticketId)).orderBy(desc(colPluginNotes.createdAt)).limit(limit);
+// As mais recentes primeiro, de um tipo só (cada tipo aparece num lugar da tela).
+export async function listPluginNotes(ticketId: number, kind: PluginNoteInput["kind"], limit = 20): Promise<PluginNoteRow[]> {
+  return db
+    .select()
+    .from(colPluginNotes)
+    .where(and(eq(colPluginNotes.ticketId, ticketId), eq(colPluginNotes.kind, kind)))
+    .orderBy(desc(colPluginNotes.createdAt))
+    .limit(limit);
 }
 
 // Texto da anotação de pausa automática.

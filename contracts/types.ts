@@ -96,6 +96,8 @@ export type StaffFlowAction = {
   done: string;
   // Escolha obrigatória que vai junto da mudança (ex.: motivo da pausa, com as opções do campo do Zammad).
   choice?: { field: string; options: FieldOption[] } | null;
+  // Aviso no diálogo de confirmação, sem bloquear (ex.: "2 tarefas abertas no planner"). Preenchido na tela.
+  warning?: string | null;
 };
 
 export type TicketSummary = {
@@ -184,6 +186,8 @@ export type ReplyChoice = {
   // "blocked": há chamado filho aberto (concludeBlocked explica); null: concluir não se aplica.
   conclude: "ok" | "blocked" | null;
   concludeBlocked: string | null;
+  // Aviso que NÃO bloqueia (ex.: tarefas abertas no planner do chamado). Preenchido na tela (routes/views/ticket-data.ts).
+  concludeWarning?: string | null;
 };
 
 export type AgentControls = {
@@ -244,7 +248,8 @@ export type LinkedTicket = {
 export type TicketEstimate = { value: string | null; label: string | null };
 
 // Uma mudança no histórico do chamado (só na visão da equipe; fonte: histórico do Zammad).
-export type TicketHistoryKind = "created" | "state" | "owner" | "group" | "priority" | "estimate" | "requester";
+// "planner" = evento do plugin Planner (texto pronto em `to`), guardado pelo Colabora e não pelo Zammad.
+export type TicketHistoryKind = "created" | "state" | "owner" | "group" | "priority" | "estimate" | "requester" | "planner";
 export type TicketHistoryEntry = {
   at: string;
   kind: TicketHistoryKind;

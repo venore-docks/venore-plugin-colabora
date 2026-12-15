@@ -65,7 +65,9 @@ export const colTicketIntervals = colaboraSchema.table(
 );
 
 // Anotação só do plugin (não vai para o Zammad). `kind`: "interrupted" = pausado automaticamente porque o responsável
-// iniciou outro chamado (`related_ticket_id`/`related_number`). `actor_id` = conta do portal de quem agiu.
+// iniciou outro chamado (`related_ticket_id`/`related_number`); "planner" = evento do plugin Planner (planner criado,
+// tarefa ligada/desligada/concluída…), mostrado no Histórico do chamado. `actor_id` = conta do portal de quem agiu e
+// `actor_name` o nome dela naquele momento (o Histórico mostra "por Fulano" sem outra leitura).
 export const colPluginNotes = colaboraSchema.table(
   "plugin_notes",
   {
@@ -78,6 +80,7 @@ export const colPluginNotes = colaboraSchema.table(
     relatedTicketId: integer("related_ticket_id"),
     relatedNumber: text("related_number"),
     actorId: text("actor_id"),
+    actorName: text("actor_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("col_plugin_notes_ticket_idx").on(table.ticketId, table.createdAt)],

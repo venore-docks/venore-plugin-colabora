@@ -43,6 +43,8 @@ type FlowButtonProps = {
   disabled?: boolean;
   // Escolha obrigatória no diálogo (ex.: motivo da pausa). O valor escolhido vai para `run`.
   choice?: FieldOption[] | null;
+  // Aviso no diálogo, sem bloquear (ex.: tarefas abertas no Planner ao concluir).
+  warning?: string | null;
   run: (reason: string, choice: string | null) => Promise<ActionResult>;
 };
 
@@ -55,7 +57,7 @@ const TRIGGER: Record<FlowEmphasis, string> = {
 // Botão de decisão do fluxo. SEMPRE com confirmação: toda mudança de estado do fluxo dispara gatilhos do
 // Zammad que avisam outra pessoa. Com `reason`, o diálogo pede o texto. No diálogo, o botão de confirmar só
 // fica vermelho quando a decisão é negativa (`color: "danger"`).
-export function FlowButton({ label, color, icon, emphasis, prompt, reason, confirmTitle, confirmLabel, disabled, choice, run }: FlowButtonProps) {
+export function FlowButton({ label, color, icon, emphasis, prompt, reason, confirmTitle, confirmLabel, disabled, choice, warning, run }: FlowButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -118,6 +120,11 @@ export function FlowButton({ label, color, icon, emphasis, prompt, reason, confi
             </AlertDialogDescription>
           )}
         </AlertDialogHeader>
+        {warning && (
+          <p role="status" className="rounded-md border border-warning/40 px-3 py-2 text-sm text-warning">
+            {warning}
+          </p>
+        )}
         {hasChoice && (
           <fieldset className="space-y-2">
             <legend className="sr-only">{prompt || label}</legend>
@@ -270,6 +277,7 @@ export function StaffFlowButtons({ ticketId, actions, disabled }: { ticketId: nu
           confirmLabel={action.label}
           disabled={disabled}
           choice={action.choice?.options}
+          warning={action.warning}
           run={async (reason, choice) => {
             const result = await agentUpdateTicketAction({ ticketId, stateId: action.stateId, reason: reason || null, pauseReason: choice });
             if (!result.ok) return result;

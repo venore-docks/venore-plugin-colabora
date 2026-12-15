@@ -1,0 +1,1 @@
+ALTER TABLE "colabora"."plugin_notes" ADD COLUMN "actor_name" text;

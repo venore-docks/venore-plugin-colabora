@@ -26,6 +26,8 @@ type PlannerBarrel = {
   PlanBoard: (props: { plan: PlannerPlan; links: PlannerLinks; view: string }) => ReactNode;
   parsePlanView: (value: string | undefined) => string;
   TicketPlannerSection: (props: { context: PlannerTicketContext; links: PlannerLinks }) => Promise<ReactNode>;
+  /** Tarefas não concluídas ligadas ao chamado (aviso ao concluir). Ausente num Planner anterior à v0.4. */
+  countOpenTicketTasks?: (ticketId: number) => Promise<number>;
   /** "Planejado em": planners com tarefa ligada ao chamado. Ausente num Planner anterior à v0.4. */
   TicketPlannedIn?: (props: { ticketId: number; links: PlannerLinks }) => Promise<ReactNode>;
 };

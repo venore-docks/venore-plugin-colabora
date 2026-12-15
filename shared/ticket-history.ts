@@ -113,10 +113,22 @@ const KIND_LABEL: Record<TicketHistoryKind, string> = {
   priority: "Prioridade",
   estimate: "Tempo previsto",
   requester: "Solicitante",
+  planner: "Planner",
 };
+
+/** Eventos do Planner guardados pelo Colabora, no formato do histórico. */
+export function plannerHistoryEntries(notes: { note: string; createdAt: Date; actorName: string | null }[]): TicketHistoryEntry[] {
+  return notes.map((note) => ({ at: note.createdAt.toISOString(), kind: "planner" as const, from: null, to: note.note, byName: note.actorName }));
+}
+
+/** Junta as mudanças do Zammad e os eventos do Planner numa linha do tempo só. */
+export function mergeHistory(...lists: TicketHistoryEntry[][]): TicketHistoryEntry[] {
+  return lists.flat().sort((a, b) => a.at.localeCompare(b.at));
+}
 
 export function describeHistoryEntry(entry: TicketHistoryEntry): string {
   if (entry.kind === "created") return KIND_LABEL.created;
+  if (entry.kind === "planner") return `${KIND_LABEL.planner}: ${entry.to ?? ""}`;
   const from = entry.from ?? (entry.kind === "owner" ? "sem responsável" : "—");
   const to = entry.to ?? (entry.kind === "owner" ? "sem responsável" : "—");
   return `${KIND_LABEL[entry.kind]}: ${from} → ${to}`;

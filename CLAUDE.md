@@ -312,6 +312,12 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   propriedades nem na barra contextual; o bloco recolhe e o "Editar planner" abre um diálogo, tudo do lado do Planner). De lá para cá: o barrel exporta
   `getPlannerTicketContext` (`features/get-planner-context`: equipe do chamado pela mesma regra da tela, `viewerMode`
   "agent", e a equipe do setor com e-mail; "ver como" = null) e `PORTAL_TICKET_BASE`.
+  Com tarefa ligada a chamado (Planner v0.4): o barrel exporta também `getPlannerTickets` (estado, responsável e prazo
+  de vários chamados, em nome de quem vê; sem acesso = fora da lista) e `recordPlannerEvent` (eventos do Planner no
+  Histórico: `plugin_notes` com `kind = "planner"`, juntados ao histórico do Zammad em `loadHistory`; nada vai ao
+  Zammad). Do Planner o Colabora usa ainda `TicketPlannedIn` ("Planejado em") e `countOpenTicketTasks` (aviso de
+  tarefas abertas no "Concluir", `shared/conclude-warning.ts` + `routes/views/ticket-data.ts`; nunca bloqueia). Os
+  dois são opcionais no tipo: um Planner antigo segue funcionando.
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em
   `routes/public/palette.ts` e `shared.tsx`. Classes do Tailwind por extenso (nunca montadas por
   string). Ícone por nome do setor via `sectorIcon()` (função de renderização, não componente).

@@ -8,6 +8,8 @@ export type { PlannerTicketContext } from "./features/get-planner-context/types"
 // ligada a chamado. O que não volta é "Chamado restrito" lá. A busca do campo "Chamado" do Planner é `searchTickets`.
 export { getPlannerTicketsHandler as getPlannerTickets } from "./features/get-planner-tickets/handler";
 export type { PlannerTicketInfo } from "./features/get-planner-tickets/types";
+// O Planner grava aqui os eventos dele que entram no Histórico do chamado (só no Colabora; nada vai ao Zammad).
+export { recordPlannerEventHandler as recordPlannerEvent } from "./features/record-planner-event/handler";
 export { PORTAL_TICKET_BASE } from "./shared/routes";
 
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
