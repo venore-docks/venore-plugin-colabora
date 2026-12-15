@@ -320,6 +320,10 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   dois são opcionais no tipo: um Planner antigo segue funcionando.
   Para o SOLICITANTE: `routes/views/ticket-requester-plan.tsx` desenha a seção "Plano de atendimento" com
   `getRequesterPlan` + `RequesterPlanView` do Planner (só leitura; some sem nada a mostrar; fora do "ver como").
+  Avisos do Planner: o barrel exporta `getPlannerTicketAudience` (e-mails de quem pode abrir o chamado: responsável,
+  solicitante e gestores do setor; conta de integração, só para decidir quem RECEBE aviso, nunca para exibir) e
+  `shared/push-notify.ts` chama `onTicketStateChange` do Planner quando o chamado entra em pausa ou é finalizado
+  (por isso o retrato `push_state` é mantido mesmo com o push desligado, se o Planner estiver ativo).
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em
   `routes/public/palette.ts` e `shared.tsx`. Classes do Tailwind por extenso (nunca montadas por
   string). Ícone por nome do setor via `sectorIcon()` (função de renderização, não componente).

@@ -9,6 +9,9 @@ import { articleAuthorId } from "./requester-choice";
 import { articleVisibleText } from "./html-text";
 import { diffForPush, snapshotOf, startingSnapshot, SYSTEM_USER_ID, ticketIdOfWrite, type PushArticle, type PushMessage, type PushTicket, type ZammadWriteInfo } from "./push-diff";
 import { APP_SURFACE } from "./routes";
+import { plannerStateChange } from "../features/get-planner-audience/audience";
+import { loadPlannerBarrel } from "./planner-events";
+import { describeState } from "./ticket-state";
 import { getPushState, savePushState } from "./ticket-store";
 import { zammadRequest } from "./zammad-client";
 
@@ -96,7 +99,18 @@ async function deliver(ticketId: number, messages: readonly PushMessage[]): Prom
   );
 }
 
-async function processChange(ticketId: number, readers: readonly string[]): Promise<void> {
+// Pausa ou finalização: o plugin Planner (opcional) avisa quem tem tarefa aberta deste chamado. Ele mesmo confere,
+// pelo barrel do Colabora, quem pode abrir o chamado. Só na MUDANÇA de estado (o retrato anterior precisa existir).
+async function tellPlanner(ticketId: number, previousState: string | null, ticket: PushTicket): Promise<void> {
+  if (previousState === null) return;
+  const change = plannerStateChange(describeState(previousState).step, describeState(ticket.stateName).step);
+  if (!change) return;
+  const planner = await loadPlannerBarrel();
+  if (!planner?.onTicketStateChange) return;
+  await planner.onTicketStateChange({ ticketId, change, actorEmail: await zammadEmail(ticket.updatedById) }).catch(() => 0);
+}
+
+async function processChange(ticketId: number, readers: readonly string[], pushOn: boolean): Promise<void> {
   const read = await readTicket(ticketId, readers);
   if (!read) return;
   const articles = await readArticles(read.ticket, read.reader);
@@ -115,19 +129,23 @@ async function processChange(ticketId: number, readers: readonly string[]): Prom
   const messages = enteredQueue ? filterByPushConfig(diffForPush(previous, ticket, articles, managerIds), config) : base;
   // Retrato gravado ANTES de enviar: outra chamada para a mesma mudança não avisa de novo.
   await savePushState({ ticketId, ...snapshotOf(ticket, articles, previous) });
-  await deliver(ticketId, messages);
+  await tellPlanner(ticketId, stored ? stored.stateName : null, ticket);
+  if (pushOn) await deliver(ticketId, messages);
 }
 
 // Uma mudança por vez por chamado (webhook e escrita do portal chegam juntos). `readers`: e-mails no Zammad de quem
 // pode ler o chamado (quem agiu, o responsável, o solicitante), na ordem de preferência.
 export async function notifyTicketChange(ticketId: number, readers: readonly (string | null | undefined)[]): Promise<void> {
-  if (!isWebPushEnabled() || !(await isNotificationsEnabled()) || !Number.isInteger(ticketId) || ticketId <= 0) return;
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return;
+  // Sem push ligado, o retrato do chamado ainda é acompanhado quando o Planner está ativo: os avisos dele são do site.
+  const pushOn = isWebPushEnabled() && (await isNotificationsEnabled());
+  if (!pushOn && !(await loadPlannerBarrel())?.onTicketStateChange) return;
   const valid = [...new Set(readers.map((reader) => reader?.trim().toLowerCase()).filter((reader): reader is string => Boolean(reader)))];
   if (valid.length === 0) return;
   const previous = locks.get(ticketId) ?? Promise.resolve();
   const run = previous
     .catch(() => undefined)
-    .then(() => processChange(ticketId, valid))
+    .then(() => processChange(ticketId, valid, pushOn))
     .catch(() => console.warn(`[colabora] aviso push do chamado ${ticketId} falhou`));
   locks.set(ticketId, run);
   try {

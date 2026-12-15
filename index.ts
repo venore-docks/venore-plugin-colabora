@@ -10,6 +10,8 @@ export { getPlannerTicketsHandler as getPlannerTickets } from "./features/get-pl
 export type { PlannerTicketInfo } from "./features/get-planner-tickets/types";
 // O Planner grava aqui os eventos dele que entram no Histórico do chamado (só no Colabora; nada vai ao Zammad).
 export { recordPlannerEventHandler as recordPlannerEvent } from "./features/record-planner-event/handler";
+// Quem pode abrir um chamado (e-mails), para o Planner decidir quem recebe aviso sobre ele. Nunca para exibir.
+export { getPlannerTicketAudienceHandler as getPlannerTicketAudience } from "./features/get-planner-audience/handler";
 export { PORTAL_TICKET_BASE } from "./shared/routes";
 
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";

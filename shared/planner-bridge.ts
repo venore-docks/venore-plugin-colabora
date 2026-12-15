@@ -35,6 +35,8 @@ type PlannerBarrel = {
    */
   getRequesterPlan?: (ticketId: number) => Promise<PlannerRequesterPlan | null>;
   RequesterPlanView?: (props: { plan: PlannerRequesterPlan }) => ReactNode;
+  /** Chamado pausado ou finalizado: o Planner avisa quem tem tarefa aberta dele. Ausente num Planner anterior à v0.4. */
+  onTicketStateChange?: (input: { ticketId: number; change: "paused" | "closed"; actorEmail: string | null }) => Promise<number>;
   /** Tarefas não concluídas ligadas ao chamado (aviso ao concluir). Ausente num Planner anterior à v0.4. */
   countOpenTicketTasks?: (ticketId: number) => Promise<number>;
   /** "Planejado em": planners com tarefa ligada ao chamado. Ausente num Planner anterior à v0.4. */
