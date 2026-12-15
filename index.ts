@@ -4,6 +4,10 @@ export { colaboraBreadcrumbSegments } from "./breadcrumbs";
 // vendo é da equipe do chamado e quem pode receber tarefa; e a base do link do chamado no portal.
 export { getPlannerTicketContextHandler as getPlannerTicketContext } from "./features/get-planner-context/handler";
 export type { PlannerTicketContext } from "./features/get-planner-context/types";
+// Chamados (por id) que quem está vendo pode abrir, com estado, responsável e prazo: o que o Planner mostra numa tarefa
+// ligada a chamado. O que não volta é "Chamado restrito" lá. A busca do campo "Chamado" do Planner é `searchTickets`.
+export { getPlannerTicketsHandler as getPlannerTickets } from "./features/get-planner-tickets/handler";
+export type { PlannerTicketInfo } from "./features/get-planner-tickets/types";
 export { PORTAL_TICKET_BASE } from "./shared/routes";
 
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
