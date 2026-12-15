@@ -2,6 +2,11 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.49.0
+
+- Correção: na Visão da direção, "Em pausa agora" mostrava "Sem motivo informado" em todos os chamados. O motivo agora vem do campo do próprio chamado no Zammad.
+- Novo: ao pausar com o motivo "Outro", o diálogo pede "Qual é o motivo?" (obrigatório, até 200 caracteres). O texto vai como nota interna no chamado e aparece como "Outro: <texto>" no relatório e na linha "Motivo da pausa" do chamado.
+
 ## v1.48.0
 
 - Novo: a tela do chamado foi reorganizada em três partes com título: **Pedido** (o que foi pedido, com as respostas do formulário abertas, fora da conversa), **Divisão do trabalho** (só a equipe: o chamado pai, os chamados filhos e o Planner) e **Conversa** (as mensagens e a caixa de resposta).

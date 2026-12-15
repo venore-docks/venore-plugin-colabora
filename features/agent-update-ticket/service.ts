@@ -30,6 +30,7 @@ import { resolveAllocation } from "../../shared/team-rules";
 import { loadLinkedTickets } from "../../shared/ticket-links";
 import { searchOpenTicketsByOwner } from "../../shared/ticket-search";
 import { addPluginNote, interruptedNote } from "../../shared/ticket-store";
+import { needsPauseDetail, PAUSE_DETAIL_NOTE_KIND, pauseDetailError } from "../../shared/pause-reason";
 import { pendingTimeToIso, validatePending } from "../../shared/ticket-options";
 import { describeState } from "../../shared/ticket-state";
 import { missingForChange } from "../../shared/transition";
@@ -176,6 +177,12 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
     const pauseReason = (input.pauseReason ?? "").trim();
     if (reasons.length > 0 && !reasons.includes(pauseReason)) return finish(failure("pause_reason_required", "Escolha o motivo da pausa."));
     if (pauseReason) body[PAUSE_REASON_FIELD] = pauseReason;
+    const detailError = pauseDetailError(pauseReason, input.pauseDetail);
+    if (detailError) return finish(failure("pause_detail_required", detailError));
+    // "Outro": a razão escrita vai como nota INTERNA no mesmo envio (o Zammad não tem campo para ela).
+    if (needsPauseDetail(pauseReason) && !body.article) {
+      body.article = { subject: "Motivo da pausa", body: composeReplyBody(`Motivo da pausa: ${(input.pauseDetail ?? "").trim()}`, null), content_type: "text/html", type: "note", internal: true };
+    }
   }
   if (targetState && schema.success) {
     const missing = missingForChange(schema.data, raw, body, { roleIds: requester.zammadUser.role_ids, userId: meId });
@@ -238,6 +245,14 @@ export async function agentUpdateTicket(requester: Requester, input: AgentUpdate
     return finish(updated);
   }
   outcome.paused = pausedTickets.map((other) => ({ id: other.id, number: String(other.number) }));
+  // A razão do "Outro" também fica no banco do plugin: relatório e tela do chamado a leem sem abrir as mensagens.
+  if (targetStep === "em_pausa" && needsPauseDetail(input.pauseReason)) {
+    try {
+      await addPluginNote({ ticketId: ticket.id, kind: PAUSE_DETAIL_NOTE_KIND, note: (input.pauseDetail ?? "").trim(), actorId: null });
+    } catch {
+      console.warn(`[colabora] razao da pausa nao gravada no banco (chamado ${ticket.id})`);
+    }
+  }
   // Anotação só do plugin em cada chamado pausado: "Interrompido por #N". Melhor esforço: o banco fora do ar não
   // desfaz o atendimento (o Zammad já mudou).
   for (const other of outcome.paused) {

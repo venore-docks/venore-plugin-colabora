@@ -12,7 +12,7 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 // Chamados em pausa agora, por setor. Clicar no setor abre os chamados; clicar no chamado mostra o motivo da pausa.
-export function DirectorPauses({ pauses, reasonsKnown }: { pauses: PausedSector[]; reasonsKnown: boolean }) {
+export function DirectorPauses({ pauses }: { pauses: PausedSector[] }) {
   const [openSector, setOpenSector] = useState<string | null>(null);
   const [openTicket, setOpenTicket] = useState<number | null>(null);
   const total = pauses.reduce((sum, sector) => sum + sector.count, 0);
@@ -42,7 +42,7 @@ export function DirectorPauses({ pauses, reasonsKnown }: { pauses: PausedSector[
                 </button>
                 {expanded && (
                   <div className="pb-3 ps-6">
-                    {reasonsKnown && <p className="mb-2 text-xs text-muted-foreground">{sector.reasons.map((reason) => `${reason.label} (${reason.count})`).join(" · ")}</p>}
+                    <p className="mb-2 text-xs text-muted-foreground">{sector.reasons.map((reason) => `${reason.label} (${reason.count})`).join(" · ")}</p>
                     <ul className="space-y-1">
                       {sector.tickets.map((ticket) => {
                         const detail = openTicket === ticket.id;
@@ -56,7 +56,7 @@ export function DirectorPauses({ pauses, reasonsKnown }: { pauses: PausedSector[
                             {detail && (
                               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t bg-muted/40 px-3 py-2 text-xs">
                                 <dt className="text-muted-foreground">Motivo da pausa</dt>
-                                <dd className="font-semibold text-foreground">{reasonsKnown ? ticket.reasonLabel : "Indisponível agora"}</dd>
+                                <dd className="font-semibold text-foreground">{ticket.reasonLabel}</dd>
                                 <dt className="text-muted-foreground">Em pausa</dt>
                                 <dd className="text-foreground">{ticket.sinceS === null ? "Sem registro de quando começou" : elapsedLabel(ticket.sinceS * 1000)}</dd>
                                 <dt className="text-muted-foreground">Responsável</dt>

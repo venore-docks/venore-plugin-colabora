@@ -14,11 +14,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   Button,
+  Input,
   Textarea,
   cn,
 } from "@venore/plugin-sdk/ui";
 import type { CustomerActionKey, CustomerActionOption, FieldOption, FlowStepKey, StaffFlowAction, TicketStateColor } from "../../contracts/types";
 import { REASON_MAX, validateReason } from "../../shared/flow";
+import { OTHER_PAUSE_REASON, PAUSE_DETAIL_MAX, pauseDetailError } from "../../shared/pause-reason";
 import { updateNotice } from "../../shared/update-notice";
 import { agentUpdateTicketAction, customerRespondAction } from "./actions";
 
@@ -45,7 +47,9 @@ type FlowButtonProps = {
   choice?: FieldOption[] | null;
   // Aviso no diálogo, sem bloquear (ex.: tarefas abertas no Planner ao concluir).
   warning?: string | null;
-  run: (reason: string, choice: string | null) => Promise<ActionResult>;
+  // Opção da escolha que pede um texto curto (ex.: "Outro" no motivo da pausa). O texto vai como 3º valor de `run`.
+  detailFor?: { value: string; label: string; max: number; validate: (choice: string | null, text: string) => string | null } | null;
+  run: (reason: string, choice: string | null, detail: string) => Promise<ActionResult>;
 };
 
 const TRIGGER: Record<FlowEmphasis, string> = {
@@ -57,21 +61,22 @@ const TRIGGER: Record<FlowEmphasis, string> = {
 // Botão de decisão do fluxo. SEMPRE com confirmação: toda mudança de estado do fluxo dispara gatilhos do
 // Zammad que avisam outra pessoa. Com `reason`, o diálogo pede o texto. No diálogo, o botão de confirmar só
 // fica vermelho quando a decisão é negativa (`color: "danger"`).
-export function FlowButton({ label, color, icon, emphasis, prompt, reason, confirmTitle, confirmLabel, disabled, choice, warning, run }: FlowButtonProps) {
+export function FlowButton({ label, color, icon, emphasis, prompt, reason, confirmTitle, confirmLabel, disabled, choice, warning, detailFor, run }: FlowButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
+  const [detail, setDetail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
   const hasChoice = Boolean(choice && choice.length > 0);
 
   function confirm() {
-    const problem = hasChoice && !picked ? "Escolha uma opção." : reason === "none" ? null : validateReason(text, reason === "required");
+    const problem = hasChoice && !picked ? "Escolha uma opção." : (detailFor?.validate(picked, detail) ?? (reason === "none" ? null : validateReason(text, reason === "required")));
     setError(problem);
     if (problem) return;
     startTransition(async () => {
-      const result = await run(text.trim(), hasChoice ? picked : null);
+      const result = await run(text.trim(), hasChoice ? picked : null, detailFor && picked === detailFor.value ? detail.trim() : "");
       if (!result.ok) {
         setError(result.error);
         return;
@@ -80,6 +85,7 @@ export function FlowButton({ label, color, icon, emphasis, prompt, reason, confi
       setOpen(false);
       setText("");
       setPicked(null);
+      setDetail("");
       // Dentro da mesma transição: o botão segue ocupado até a tela atualizar (evita o segundo clique).
       startTransition(() => router.refresh());
     });
@@ -141,6 +147,15 @@ export function FlowButton({ label, color, icon, emphasis, prompt, reason, confi
               </label>
             ))}
           </fieldset>
+        )}
+        {detailFor && picked === detailFor.value && (
+          <label className="block space-y-1 text-sm text-foreground">
+            <span>
+              {detailFor.label}
+              <span className="text-destructive"> *</span>
+            </span>
+            <Input value={detail} maxLength={detailFor.max} autoFocus onChange={(event) => setDetail(event.target.value)} aria-invalid={Boolean(error)} />
+          </label>
         )}
         {reason !== "none" && (
           <Textarea
@@ -278,8 +293,9 @@ export function StaffFlowButtons({ ticketId, actions, disabled }: { ticketId: nu
           disabled={disabled}
           choice={action.choice?.options}
           warning={action.warning}
-          run={async (reason, choice) => {
-            const result = await agentUpdateTicketAction({ ticketId, stateId: action.stateId, reason: reason || null, pauseReason: choice });
+          detailFor={action.target === "em_pausa" ? { value: OTHER_PAUSE_REASON, label: "Qual é o motivo?", max: PAUSE_DETAIL_MAX, validate: pauseDetailError } : null}
+          run={async (reason, choice, detail) => {
+            const result = await agentUpdateTicketAction({ ticketId, stateId: action.stateId, reason: reason || null, pauseReason: choice, pauseDetail: detail || null });
             if (!result.ok) return result;
             const notice = updateNotice(result.data);
             return { ok: true, message: notice ? `${action.done} ${notice}` : action.done };

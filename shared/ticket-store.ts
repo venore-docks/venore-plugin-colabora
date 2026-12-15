@@ -101,7 +101,9 @@ export async function listOpenIntervals(ticketIds: readonly number[]): Promise<T
 
 export type PluginNoteInput = {
   ticketId: number;
-  kind: "interrupted" | "planner";
+  // interrupted = "Interrompido por #N"; pause_reason = razão escrita do motivo "Outro" (shared/pause-reason.ts);
+  // planner = evento do plugin Planner no Histórico do chamado.
+  kind: "interrupted" | "pause_reason" | "planner";
   note: string;
   relatedTicketId?: number | null;
   relatedNumber?: string | null;
@@ -129,6 +131,19 @@ export async function listPluginNotes(ticketId: number, kind: PluginNoteInput["k
     .where(and(eq(colPluginNotes.ticketId, ticketId), eq(colPluginNotes.kind, kind)))
     .orderBy(desc(colPluginNotes.createdAt))
     .limit(limit);
+}
+
+// A anotação mais recente de um tipo, por chamado (ex.: a razão do "Outro" de cada chamado em pausa). Uma leitura só.
+export async function latestPluginNotes(ticketIds: readonly number[], kind: PluginNoteInput["kind"]): Promise<Map<number, PluginNoteRow>> {
+  const result = new Map<number, PluginNoteRow>();
+  if (ticketIds.length === 0) return result;
+  const rows = await db
+    .select()
+    .from(colPluginNotes)
+    .where(and(inArray(colPluginNotes.ticketId, [...ticketIds]), eq(colPluginNotes.kind, kind)))
+    .orderBy(desc(colPluginNotes.createdAt));
+  for (const row of rows) if (!result.has(row.ticketId)) result.set(row.ticketId, row);
+  return result;
 }
 
 // Texto da anotação de pausa automática.

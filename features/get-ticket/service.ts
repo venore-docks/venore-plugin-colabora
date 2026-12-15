@@ -6,6 +6,7 @@ import { replyPlan, returnOptions, waitOrigin } from "../../shared/reply-outcome
 import type { AgentControls, ReplyChoice, CustomerActionOption, FieldOption, LinkedTicket, StaffFlowAction, TicketAttachmentInfo, TicketHistoryEntry, TicketMessage, TimeBudget } from "../../contracts/types";
 import { DEADLINE_FIELD, deadlineToLocal } from "../../shared/deadline";
 import { listPluginNotes } from "../../shared/ticket-store";
+import { PAUSE_DETAIL_NOTE_KIND, pauseReasonText } from "../../shared/pause-reason";
 import { flattenOptions } from "../../shared/workflow";
 import { childGroupOptions, childrenBlockMessage, openChildren } from "../../shared/children";
 import { transferBlock, transferGroupsAllowedByZammad } from "../../shared/sector-transfer";
@@ -249,8 +250,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const deadline = deadlineLocal ? { iso: new Date(String(raw[DEADLINE_FIELD])).toISOString(), local: deadlineLocal } : null;
   const pauseReasons = flattenOptions(attributes.find((attribute) => attribute.name === PAUSE_REASON_FIELD)?.data_option?.options).filter((option) => option.value !== "");
   const pauseValue = raw[PAUSE_REASON_FIELD];
-  const pauseReason =
-    mode === "agent" && flowStepOf(ticket.state) === "em_pausa" && pauseValue ? (pauseReasons.find((option) => option.value === String(pauseValue))?.label ?? String(pauseValue)) : null;
+  const pauseLabels = new Map(pauseReasons.map((option) => [option.value, option.label]));
   // Vínculos pai/filho: só na visão da equipe (os filhos são internos; o solicitante do pai não os vê).
   const links = mode === "agent" ? await loadLinkedTickets(ticket.id) : { parent: null, children: [] };
   const linkedOwners = await getPeople(
@@ -263,7 +263,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   const childGroups = schema.success ? childGroupOptions(schema.data.groups, ticket.group_id) : [];
   const transferAllowed = schema.success ? transferGroupsAllowedByZammad(schema.data, requester.zammadUser.role_ids) : null;
 
-  const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginNotes, managedGroups] = await Promise.all([
+  const [requesterPerson, ownerPerson, agent, canClose, tags, history, pluginRead, managedGroups] = await Promise.all([
     ticket.customer_id === meId ? Promise.resolve(null) : getPerson(ticket.customer_id),
     ticket.owner_id && ticket.owner_id !== meId ? getPerson(ticket.owner_id) : Promise.resolve(null),
     buildAgentControls(ticket, requester, mode, role, estimateChoices, { openChildren: open, childGroups, pauseReasons, hasDeadline, returnOptions: returnOptions(attributes), waitOrigin: waitOrigin(raw), transferAllowed }),
@@ -273,7 +273,7 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
     // Histórico do Zammad (exige papel de agente): só na visão da equipe.
     mode === "agent" ? loadHistory(requester, ticket, estimateChoices) : Promise.resolve(null),
     // Notas do plugin (banco do Colabora): só a equipe; banco indisponível não derruba a tela.
-    mode === "agent" ? loadPluginNotes(ticket.id) : Promise.resolve([]),
+    mode === "agent" ? loadPluginNotes(ticket.id) : Promise.resolve({ notes: [], pauseDetail: null }),
     // Grupos que a pessoa atende: só neles ela troca o solicitante (a mesma regra vale no servidor).
     managedGroupsFor(requester),
   ]);
@@ -356,8 +356,8 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
       tags,
       estimate,
       deadline,
-      pauseReason,
-      pluginNotes,
+      pauseReason: mode === "agent" && flowStepOf(ticket.state) === "em_pausa" && pauseValue ? pauseReasonText(String(pauseValue), pauseLabels, pluginRead.pauseDetail) : null,
+      pluginNotes: pluginRead.notes,
       parent: parentLinked,
       children,
       openChildren: open,
@@ -366,13 +366,20 @@ export async function getTicket(requester: Requester, input: GetTicketInput): Pr
   };
 }
 
-async function loadPluginNotes(ticketId: number): Promise<{ text: string; createdAt: string }[]> {
+// Notas do plugin para a tela e, à parte, a razão escrita do último "Outro" (a mais recente desse tipo). A razão aparece
+// na linha "Motivo da pausa", não entre as notas.
+async function loadPluginNotes(ticketId: number): Promise<{ notes: { text: string; createdAt: string }[]; pauseDetail: string | null }> {
   try {
-    const notes = await listPluginNotes(ticketId, "interrupted", 5);
-    return notes.map((note) => ({ text: note.note, createdAt: note.createdAt.toISOString() }));
+    // Cada tipo aparece num lugar: as interrupções na lista, a razão do "Outro" junto do motivo da pausa. Os eventos do
+    // Planner (tipo "planner") ficam no Histórico (loadHistory).
+    const [notes, detail] = await Promise.all([listPluginNotes(ticketId, "interrupted", 5), listPluginNotes(ticketId, PAUSE_DETAIL_NOTE_KIND, 1)]);
+    return {
+      notes: notes.map((note) => ({ text: note.note, createdAt: note.createdAt.toISOString() })),
+      pauseDetail: detail[0]?.note ?? null,
+    };
   } catch {
     console.warn(`[colabora] notas do plugin indisponiveis (chamado ${ticketId})`);
-    return [];
+    return { notes: [], pauseDetail: null };
   }
 }
 

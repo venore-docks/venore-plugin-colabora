@@ -34,9 +34,8 @@ export type DirectorReportData = {
   stages: StageBar[] | null;
   // Tempo médio por etapa de cada setor principal (chave = a da linha). Setor sem registro não aparece.
   stagesByArea: Record<string, StageBar[]>;
-  // Setores com chamado em pausa agora, o maior primeiro. `pauseReasonsKnown` = false: o banco dos motivos está fora do ar.
+  // Setores com chamado em pausa agora, o maior primeiro. O motivo é o campo do chamado no Zammad.
   pauses: PausedSector[];
-  pauseReasonsKnown: boolean;
   // Chamados em aberto de cada setor principal (os mais urgentes primeiro, até o limite) e o total real.
   tickets: Record<string, { lines: SectorTicketLine[]; total: number }>;
   // Subsetores de cada setor principal (chave = nome do setor), para abrir o detalhe sem trocar de tela.
