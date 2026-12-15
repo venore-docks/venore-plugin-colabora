@@ -2,6 +2,17 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.50.0
+
+Integração com o Planner v0.4.0 (tudo opcional: com um Planner anterior, nada muda). Migration `0006` (reversão
+manual em `migrations/down/`).
+
+- Novo: o Planner lê estado, responsável e prazo dos chamados em nome de quem está vendo (`getPlannerTickets`) e procura chamados para ligar a uma tarefa. Quem não pode abrir o chamado não recebe nada dele.
+- Novo: eventos do Planner no **Histórico** do chamado (planner criado, tarefa ligada, concluída…), com quem fez. Ficam no Colabora; nada vai ao Zammad.
+- Novo: ao **Concluir** um chamado com tarefas abertas no Planner, o diálogo avisa quantas são. Não bloqueia.
+- Novo: **"Planejado em"** na Divisão do trabalho (outros planners com tarefa ligada ao chamado) e **Plano de atendimento** na tela do solicitante, quando a equipe escolhe mostrar.
+- Novo: quando o chamado entra em pausa ou é finalizado, o Planner avisa quem tem tarefa aberta dele (só quem pode abrir o chamado). Com o Planner ativo, o retrato do chamado é acompanhado mesmo com o push desligado.
+
 ## v1.49.0
 
 - Correção: na Visão da direção, "Em pausa agora" mostrava "Sem motivo informado" em todos os chamados. O motivo agora vem do campo do próprio chamado no Zammad.
