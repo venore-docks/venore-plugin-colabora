@@ -18,6 +18,9 @@ export type PlannerPlan = {
   createdBy: { name: string };
 };
 
+/** O plano de atendimento como o Planner o entrega (o Colabora só lê os totais). */
+export type PlannerRequesterPlan = { done: number; total: number };
+
 type PlannerBarrel = {
   PlannerHome: (props: { links: PlannerLinks; filter: string }) => Promise<ReactNode>;
   parsePlannerFilter: (value: string | undefined) => string;
@@ -26,6 +29,12 @@ type PlannerBarrel = {
   PlanBoard: (props: { plan: PlannerPlan; links: PlannerLinks; view: string }) => ReactNode;
   parsePlanView: (value: string | undefined) => string;
   TicketPlannerSection: (props: { context: PlannerTicketContext; links: PlannerLinks }) => Promise<ReactNode>;
+  /**
+   * "Plano de atendimento" do solicitante (só leitura). O objeto volta inteiro para `RequesterPlanView`; null = nada
+   * a mostrar (sem planner, "Mostrar ao solicitante" desligado ou sem acesso). Ausentes num Planner anterior à v0.4.
+   */
+  getRequesterPlan?: (ticketId: number) => Promise<PlannerRequesterPlan | null>;
+  RequesterPlanView?: (props: { plan: PlannerRequesterPlan }) => ReactNode;
   /** Tarefas não concluídas ligadas ao chamado (aviso ao concluir). Ausente num Planner anterior à v0.4. */
   countOpenTicketTasks?: (ticketId: number) => Promise<number>;
   /** "Planejado em": planners com tarefa ligada ao chamado. Ausente num Planner anterior à v0.4. */

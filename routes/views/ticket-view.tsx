@@ -14,6 +14,7 @@ import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
 import { loadTicketForView } from "./ticket-data";
 import { TicketPlanner } from "./ticket-planner";
+import { TicketRequesterPlan } from "./ticket-requester-plan";
 import { TicketProperties } from "./ticket-properties";
 
 // A tela de um chamado, nas duas superfícies. Solicitante: vê as mensagens e responde. Agente (chamado
@@ -134,6 +135,18 @@ export async function TicketView({ surfaceKey, ticketNumber }: { surfaceKey: Sur
                 {withPlanner && <TicketPlanner ticketId={ticket.id} surfaceKey={surfaceKey} />}
               </div>
             </section>
+          )}
+
+          {/* Solicitante: o plano de atendimento, se a equipe escolheu mostrar (fora do "ver como", como o Planner). */}
+          {!agent && !viewer.viewingAs && (
+            <TicketRequesterPlan
+              ticketId={ticket.id}
+              heading={(note) => (
+                <SectionHeading id="secao-plano" note={note || null}>
+                  Plano de atendimento
+                </SectionHeading>
+              )}
+            />
           )}
 
           <section id="conversa" aria-labelledby="secao-conversa" className="scroll-mt-24 space-y-5">

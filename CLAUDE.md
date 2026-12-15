@@ -318,6 +318,8 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   Zammad). Do Planner o Colabora usa ainda `TicketPlannedIn` ("Planejado em") e `countOpenTicketTasks` (aviso de
   tarefas abertas no "Concluir", `shared/conclude-warning.ts` + `routes/views/ticket-data.ts`; nunca bloqueia). Os
   dois são opcionais no tipo: um Planner antigo segue funcionando.
+  Para o SOLICITANTE: `routes/views/ticket-requester-plan.tsx` desenha a seção "Plano de atendimento" com
+  `getRequesterPlan` + `RequesterPlanView` do Planner (só leitura; some sem nada a mostrar; fora do "ver como").
 - **Cores**: só tokens do tema (`chart-1/2/6/7`, `success`, `warning`, `primary`) em
   `routes/public/palette.ts` e `shared.tsx`. Classes do Tailwind por extenso (nunca montadas por
   string). Ícone por nome do setor via `sectorIcon()` (função de renderização, não componente).
