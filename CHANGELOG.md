@@ -2,6 +2,12 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.51.0
+
+- Card "Planner" do chamado: deixa de desenhar a linha "Planejado em" separada. As tarefas do chamado em outros
+  planners, "Nova tarefa em um planner meu" e "Vincular tarefa existente" ficam dentro do `TicketPlannerSection`
+  (Planner v0.5.0). Sem migration.
+
 ## v1.50.0
 
 Integração com o Planner v0.4.0 (tudo opcional: com um Planner anterior, nada muda). Migration `0006` (reversão

@@ -39,8 +39,6 @@ type PlannerBarrel = {
   onTicketStateChange?: (input: { ticketId: number; change: "paused" | "closed"; actorEmail: string | null }) => Promise<number>;
   /** Tarefas não concluídas ligadas ao chamado (aviso ao concluir). Ausente num Planner anterior à v0.4. */
   countOpenTicketTasks?: (ticketId: number) => Promise<number>;
-  /** "Planejado em": planners com tarefa ligada ao chamado. Ausente num Planner anterior à v0.4. */
-  TicketPlannedIn?: (props: { ticketId: number; links: PlannerLinks }) => Promise<ReactNode>;
 };
 
 export const loadPlanner = cache(() => importActivePluginBarrel<PlannerBarrel>("planner"));

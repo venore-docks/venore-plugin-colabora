@@ -12,11 +12,7 @@ export async function TicketPlanner({ ticketId, surfaceKey }: { ticketId: number
   const context = await getPlannerTicketContextHandler(ticketId);
   if (!context) return null;
   const links = plannerLinksFor(surfaceFor(surfaceKey));
-  return (
-    <>
-      <planner.TicketPlannerSection context={context} links={links} />
-      {/* Tarefas de OUTROS planners ligadas a este chamado. O Planner só lista os que quem vê pode abrir. */}
-      {planner.TicketPlannedIn && <planner.TicketPlannedIn ticketId={ticketId} links={links} />}
-    </>
-  );
+  // Um card só (Planner v0.5): o planner do chamado, as tarefas dele em outros planners e os atalhos "Nova tarefa…" e
+  // "Vincular…". O Planner só lista o que quem vê pode abrir.
+  return <planner.TicketPlannerSection context={context} links={links} />;
 }

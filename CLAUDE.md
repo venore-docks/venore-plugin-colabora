@@ -315,9 +315,10 @@ quando a versão nova chega no `main`. O repo precisa ser **público**, senão o
   Com tarefa ligada a chamado (Planner v0.4): o barrel exporta também `getPlannerTickets` (estado, responsável e prazo
   de vários chamados, em nome de quem vê; sem acesso = fora da lista) e `recordPlannerEvent` (eventos do Planner no
   Histórico: `plugin_notes` com `kind = "planner"`, juntados ao histórico do Zammad em `loadHistory`; nada vai ao
-  Zammad). Do Planner o Colabora usa ainda `TicketPlannedIn` ("Planejado em") e `countOpenTicketTasks` (aviso de
-  tarefas abertas no "Concluir", `shared/conclude-warning.ts` + `routes/views/ticket-data.ts`; nunca bloqueia). Os
-  dois são opcionais no tipo: um Planner antigo segue funcionando.
+  Zammad). Do Planner o Colabora usa ainda `countOpenTicketTasks` (aviso de tarefas abertas no "Concluir",
+  `shared/conclude-warning.ts` + `routes/views/ticket-data.ts`; nunca bloqueia), opcional no tipo: um Planner antigo
+  segue funcionando. As tarefas do chamado em outros planners, "Nova tarefa…" e "Vincular…" ficam dentro do
+  `TicketPlannerSection` (Planner v0.5; o `TicketPlannedIn` separado saiu).
   Para o SOLICITANTE: `routes/views/ticket-requester-plan.tsx` desenha a seção "Plano de atendimento" com
   `getRequesterPlan` + `RequesterPlanView` do Planner (só leitura; some sem nada a mostrar; fora do "ver como").
   Avisos do Planner: o barrel exporta `getPlannerTicketAudience` (e-mails de quem pode abrir o chamado: responsável,
