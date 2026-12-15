@@ -11,5 +11,12 @@ export async function TicketPlanner({ ticketId, surfaceKey }: { ticketId: number
   if (!planner) return null;
   const context = await getPlannerTicketContextHandler(ticketId);
   if (!context) return null;
-  return <planner.TicketPlannerSection context={context} links={plannerLinksFor(surfaceFor(surfaceKey))} />;
+  const links = plannerLinksFor(surfaceFor(surfaceKey));
+  return (
+    <>
+      <planner.TicketPlannerSection context={context} links={links} />
+      {/* Tarefas de OUTROS planners ligadas a este chamado. O Planner só lista os que quem vê pode abrir. */}
+      {planner.TicketPlannedIn && <planner.TicketPlannedIn ticketId={ticketId} links={links} />}
+    </>
+  );
 }

@@ -26,6 +26,8 @@ type PlannerBarrel = {
   PlanBoard: (props: { plan: PlannerPlan; links: PlannerLinks; view: string }) => ReactNode;
   parsePlanView: (value: string | undefined) => string;
   TicketPlannerSection: (props: { context: PlannerTicketContext; links: PlannerLinks }) => Promise<ReactNode>;
+  /** "Planejado em": planners com tarefa ligada ao chamado. Ausente num Planner anterior à v0.4. */
+  TicketPlannedIn?: (props: { ticketId: number; links: PlannerLinks }) => Promise<ReactNode>;
 };
 
 export const loadPlanner = cache(() => importActivePluginBarrel<PlannerBarrel>("planner"));
