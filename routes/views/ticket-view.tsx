@@ -124,7 +124,12 @@ export async function TicketView({ surfaceKey, ticketNumber }: { surfaceKey: Sur
             </section>
           )}
 
-          <TicketEquipmentSection ticketId={ticket.id} agent={Boolean(agent)} heading={(count) => <SectionHeading id="secao-equipamento">{count === 1 ? "Equipamento" : "Equipamentos"}</SectionHeading>} />
+          <TicketEquipmentSection
+            ticketId={ticket.id}
+            agent={Boolean(agent)}
+            canAdd={Boolean(agent) && !viewer.viewingAs && !ticket.closed}
+            heading={(count) => <SectionHeading id="secao-equipamento">{count <= 1 ? "Equipamento" : "Equipamentos"}</SectionHeading>}
+          />
 
           {withWork && (
             <section aria-labelledby="secao-divisao" className="space-y-3">

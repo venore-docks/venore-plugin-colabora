@@ -2,6 +2,15 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.53.0
+
+- **Incluir equipamento em chamado aberto**: na tela do chamado, a equipe (o agente com o chamado, ou o gestor/admin
+  que o enxerga) tem o botão "Incluir equipamento" na seção Equipamento: lê o QR ou digita o código, como na
+  abertura. A seção aparece para a equipe mesmo sem equipamento ainda. O servidor relê o chamado, confere quem pede,
+  recusa chamado encerrado, equipamento repetido e mais de 5; quem decide se o equipamento pode entrar continua sendo
+  o Patrimônio (recurso "Chamados (Colabora)" do setor dele). Não depende da opção "Pedir o equipamento na abertura"
+  do setor do Colabora. Fora do "ver como". Nada é escrito no Zammad (o vínculo fica no Patrimônio). Sem migration.
+
 ## v1.52.0
 
 - **Equipamento no chamado** (plugin Patrimônio, opcional): o setor ganha a opção "Pedir o equipamento na

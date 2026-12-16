@@ -3,7 +3,7 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, findEquipment, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, searchTickets, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
+import { addTicketEquipment, agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, findEquipment, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, searchTickets, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
 import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, TransferSectorInput, TransferSectorOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
 import type { SearchHit, TicketEquipment, TicketFilter } from "../../index";
@@ -43,6 +43,14 @@ function revalidateEverything(): void {
 export async function findEquipmentAction(code: string): Promise<ZammadActionResult<TicketEquipment>> {
   const result = await findEquipment(code);
   return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
+}
+
+// Equipe: inclui um equipamento num chamado que já existe (o servidor confere o chamado, quem pede e o equipamento).
+export async function addTicketEquipmentAction(ticketId: number, code: string): Promise<ZammadActionResult<TicketEquipment>> {
+  const result = await addTicketEquipment({ ticketId: Number(ticketId), code: String(code ?? "") });
+  if (!result.success) return { ok: false, error: result.error.message };
+  revalidateLists();
+  return { ok: true, data: result.data };
 }
 
 // FormData: `payload` (JSON com groupId, title, description, answers) + `attachments` (arquivos).
