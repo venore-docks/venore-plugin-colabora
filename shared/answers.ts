@@ -185,7 +185,13 @@ export function escapeHtml(text: string): string {
 
 // Corpo do 1º artigo: a descrição da pessoa + um resumo das respostas (os campos também vão como
 // atributos do ticket, mas o resumo é o que aparece no e-mail de notificação dos agentes).
-export function composeBody(description: string, fields: WizardField[], answers: Answers, origin: string): string {
+/** "PAT-1001 · Notebook Dell Latitude · Sala 12 (Tecnologia)": o equipamento como vai escrito no pedido. */
+export function equipmentLine(equipment: { assetNumber: string; name: string; locationName: string; sectorName: string }): string {
+  return `${equipment.assetNumber} · ${equipment.name} · ${equipment.locationName} (${equipment.sectorName})`;
+}
+
+/** `equipment`: linhas dos equipamentos lidos na abertura (plugin Patrimônio), já em texto. */
+export function composeBody(description: string, fields: WizardField[], answers: Answers, origin: string, equipment: string[] = []): string {
   const paragraphs = description
     .trim()
     .split(/\n{2,}/)
@@ -198,5 +204,7 @@ export function composeBody(description: string, fields: WizardField[], answers:
       : `<hr><p><strong>Respostas do formulário</strong></p><ul>${answered
           .map((field) => `<li><strong>${escapeHtml(field.label)}</strong>: ${escapeHtml(displayAnswer(field, answers[field.name]))}</li>`)
           .join("")}</ul>`;
-  return `${paragraphs}${summary}<p><em>${escapeHtml(origin)}</em></p>`;
+  const equipmentBlock =
+    equipment.length === 0 ? "" : `<hr><p><strong>${equipment.length === 1 ? "Equipamento" : "Equipamentos"}</strong></p><ul>${equipment.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`;
+  return `${paragraphs}${summary}${equipmentBlock}<p><em>${escapeHtml(origin)}</em></p>`;
 }

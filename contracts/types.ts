@@ -48,6 +48,8 @@ export type SectorForm = {
   label: string;
   description: string | null;
   bodyHint: string | null;
+  /** O setor pede o equipamento (etiqueta do plugin Patrimônio) na abertura. Só tem efeito com o Patrimônio ativo. */
+  askEquipment: boolean;
   order: number | null;
   // Etapas com as respostas ainda vazias; os campos condicionais entram conforme as respostas (`resolveForm`).
   steps: WizardStep[];
@@ -62,6 +64,9 @@ export type WizardData = {
   /** Setores (group_id) em que a pessoa pode abrir chamado em nome de outra pessoa: os que ela atende. */
   openForOthersGroupIds: number[];
 };
+
+/** Equipamento do plugin Patrimônio citado num chamado: só o que o identifica. */
+export type TicketEquipment = { id: string; assetNumber: string; name: string; locationName: string; sectorName: string; href: string };
 
 export type AttachmentLimits = { maxFiles: number; maxTotalBytes: number };
 
@@ -372,6 +377,8 @@ export type GroupWizardConfig = {
   label: string | null;
   description: string | null;
   bodyHint: string | null;
+  /** Ausente em configs anteriores = desligado. */
+  askEquipment?: boolean;
   order: number | null;
   fieldHelp: Record<string, string>;
   fieldSteps: Record<string, number>;

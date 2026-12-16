@@ -2,6 +2,20 @@
 
 Versões anteriores: ver o histórico do git (tags `vX.Y.Z`).
 
+## v1.52.0
+
+- **Equipamento no chamado** (plugin Patrimônio, opcional): o setor ganha a opção "Pedir o equipamento na
+  abertura" (`/admin/colabora`, editor do setor). Com ela ligada e o Patrimônio ativo, a etapa "Conte o que você
+  precisa" mostra o bloco **Equipamento**: a pessoa lê o QR da etiqueta com a câmera ou digita o código (até 5). O
+  equipamento vai escrito no pedido (número, nome, local e setor), aparece na revisão, na tela do chamado (seção
+  "Equipamento", com link para a ficha para a equipe) e o chamado aparece na ficha do equipamento no Patrimônio.
+  O servidor confere cada equipamento com o Patrimônio (o navegador manda só os ids); sem o plugin, ou em setor que
+  não pede, nada muda. O bloco é opcional: o chamado abre sem equipamento.
+- Ligação pelo barrel do Patrimônio (`shared/patrimonio-bridge.ts`, tipos estruturais). O Colabora **não** declara
+  o Patrimônio no manifest (ele já declara o Colabora como opcional; as duas declarações formam ciclo). Precisa do
+  Patrimônio v0.5.0 ou mais novo; com um anterior, o bloco não aparece.
+- Sem migration: a opção fica na config do setor (`askEquipment`, ausente = desligada).
+
 ## v1.51.0
 
 - Card "Planner" do chamado: deixa de desenhar a linha "Planejado em" separada. As tarefas do chamado em outros

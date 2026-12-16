@@ -16,6 +16,8 @@ export { PORTAL_TICKET_BASE } from "./shared/routes";
 
 export { getWizardHandler as getWizard } from "./features/get-wizard/handler";
 export { createTicketHandler as createTicket } from "./features/create-ticket/handler";
+export { findEquipmentHandler as findEquipment } from "./features/ticket-equipment/handler";
+export type { TicketEquipment } from "./contracts/types";
 export { searchRequestersHandler as searchRequesters } from "./features/search-requesters/handler";
 export { searchTicketsHandler as searchTickets } from "./features/search-tickets/handler";
 export type { SearchHit, TicketFilter } from "./features/search-tickets/types";

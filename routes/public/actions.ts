@@ -3,10 +3,10 @@
 import { formatGroupName } from "../../shared/format";
 import { revalidatePath } from "next/cache";
 import { isPluginActive } from "@venore/plugin-sdk";
-import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, searchTickets, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
+import { agentUpdateTicket, syncSectorTimers, changeTicketState, createChildTicket, createTicket, findEquipment, getChildForm, customerRespond, getTicket, replyTicket, searchRequesters, searchTickets, changeRequester, transferSector, searchViewAsTargets, startViewAs, stopViewAs, setRoleView } from "../../index";
 import type { SyncSectorTimersInput, SyncSectorTimersOutcome } from "../../index";
 import type { AgentUpdateInput, AgentUpdateOutcome, AnswerValue, ChildFormData, CreateChildTicketInput, GetChildFormInput, CreatedTicket, ChangeRequesterOutcome, TransferSectorInput, TransferSectorOutcome, CustomerRespondInput, RequesterOption, TicketAttachment, ViewAsMode, ViewAsPerson } from "../../index";
-import type { SearchHit, TicketFilter } from "../../index";
+import type { SearchHit, TicketEquipment, TicketFilter } from "../../index";
 import type { ReplyOutcome } from "../../shared/reply-outcome";
 import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 
@@ -39,11 +39,17 @@ function revalidateEverything(): void {
   revalidatePath("/", "layout");
 }
 
+// Equipamento lido (QR) ou digitado ao abrir um chamado: quem responde é o plugin Patrimônio.
+export async function findEquipmentAction(code: string): Promise<ZammadActionResult<TicketEquipment>> {
+  const result = await findEquipment(code);
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: result.error.message };
+}
+
 // FormData: `payload` (JSON com groupId, title, description, answers) + `attachments` (arquivos).
 export async function createTicketAction(formData: FormData): Promise<ZammadActionResult<CreatedTicket>> {
   if (!(await isPluginActive("colabora"))) return { ok: false, error: DISABLED };
 
-  let payload: { groupId?: unknown; title?: unknown; description?: unknown; answers?: unknown; customerId?: unknown };
+  let payload: { groupId?: unknown; title?: unknown; description?: unknown; answers?: unknown; customerId?: unknown; equipmentIds?: unknown };
   try {
     payload = JSON.parse(String(formData.get("payload") ?? "{}"));
   } catch {
@@ -62,6 +68,8 @@ export async function createTicketAction(formData: FormData): Promise<ZammadActi
     attachments: await readAttachments(formData),
     // Só número entra; o servidor confere se quem abre pode escolher outra pessoa neste setor.
     customerId: typeof payload.customerId === "number" ? payload.customerId : null,
+    // Só ids em texto; o servidor confere com o Patrimônio se cada equipamento pode entrar no chamado.
+    equipmentIds: Array.isArray(payload.equipmentIds) ? payload.equipmentIds.filter((id): id is string => typeof id === "string").slice(0, 10) : [],
   });
   if (!result.success) return { ok: false, error: result.error.message };
   revalidateLists();

@@ -4,6 +4,7 @@ import { FEM_SCHEMA } from "./__fixtures__/fem-schema";
 import {
   composeBody,
   displayAnswer,
+  equipmentLine,
   hasSubsectors,
   localNow,
   toZammadValues,
@@ -90,6 +91,15 @@ describe("conversão para o Zammad", () => {
     expect(body).toContain("<strong>Materiais desejados</strong>: banner, postagem");
     expect(body).toContain("<strong>O orçamento da produção/impressão do material, precisa ser orçado previamente?</strong>: não");
     expect(body).toContain("<em>Aberto pelo Portal.</em>");
+    expect(body).not.toContain("Equipamento");
+  });
+
+  it("equipamentos lidos na abertura vão escritos no pedido, antes do rodapé", () => {
+    const line = equipmentLine({ assetNumber: "PAT-1001", name: "Notebook Dell <Latitude>", locationName: "Sala 12", sectorName: "Tecnologia" });
+    expect(line).toBe("PAT-1001 · Notebook Dell <Latitude> · Sala 12 (Tecnologia)");
+    const body = composeBody("Não liga", [], {}, "Aberto pelo Portal.", [line]);
+    expect(body).toBe("<p>Não liga</p><hr><p><strong>Equipamento</strong></p><ul><li>PAT-1001 · Notebook Dell &lt;Latitude&gt; · Sala 12 (Tecnologia)</li></ul><p><em>Aberto pelo Portal.</em></p>");
+    expect(composeBody("Não ligam", [], {}, "Aberto.", [line, line])).toContain("<strong>Equipamentos</strong>");
   });
 });
 

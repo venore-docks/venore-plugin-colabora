@@ -13,6 +13,7 @@ import { ChildTickets, ParentLink } from "./child-tickets";
 import { enterSurface } from "./context";
 import { ColaboraFrame } from "./frame";
 import { loadTicketForView } from "./ticket-data";
+import { TicketEquipmentSection } from "./ticket-equipment";
 import { TicketPlanner } from "./ticket-planner";
 import { TicketRequesterPlan } from "./ticket-requester-plan";
 import { TicketProperties } from "./ticket-properties";
@@ -122,6 +123,8 @@ export async function TicketView({ surfaceKey, ticketNumber }: { surfaceKey: Sur
               <OpeningRequest message={opening} />
             </section>
           )}
+
+          <TicketEquipmentSection ticketId={ticket.id} agent={Boolean(agent)} heading={(count) => <SectionHeading id="secao-equipamento">{count === 1 ? "Equipamento" : "Equipamentos"}</SectionHeading>} />
 
           {withWork && (
             <section aria-labelledby="secao-divisao" className="space-y-3">

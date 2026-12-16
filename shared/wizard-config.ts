@@ -21,6 +21,8 @@ export const groupConfigSchema = z.object({
   label: nullableText(80),
   description: nullableText(300),
   bodyHint: nullableText(1000),
+  // Opcional no documento salvo: configs anteriores não têm o campo.
+  askEquipment: z.boolean().optional(),
   order: z.number().int().min(0).max(999).nullable(),
   fieldHelp: z.record(z.string(), z.string().max(500)),
   fieldSteps: z.record(z.string(), z.number().int().min(1).max(50)),

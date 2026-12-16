@@ -351,6 +351,7 @@ function buildSectorForm(
     label: groupConfig.label?.trim() || group.name_last || group.name,
     description: groupConfig.description?.trim() || (group.note?.trim() ? chamadoWording(group.note.trim()) : null),
     bodyHint: groupConfig.bodyHint?.trim() || null,
+    askEquipment: groupConfig.askEquipment === true,
     order: groupConfig.order,
     steps: resolved.steps,
     presentation,

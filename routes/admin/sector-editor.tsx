@@ -120,6 +120,13 @@ export function SectorEditor({ sector, parentName, peopleGroups }: Props) {
               />
             </Field>
           </div>
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <Switch checked={config.askEquipment === true} onCheckedChange={(askEquipment) => update({ askEquipment })} />
+            <span className="space-y-0.5">
+              <span className="block">Pedir o equipamento na abertura</span>
+              <span className="block text-xs text-muted-foreground">A pessoa lê o QR da etiqueta (ou digita o código) e o equipamento entra no chamado. Precisa do plugin Patrimônio ativo.</span>
+            </span>
+          </label>
           <Field label="Descrição no cartão do setor" help="Uma frase curta que ajuda a pessoa a escolher o setor certo.">
             <Input
               value={config.description ?? ""}

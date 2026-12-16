@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Input, Textarea, cn } from "@venore/plugin-sdk/ui";
-import type { CreatedTicket, FormRules, SectorForm, WizardData, WizardStep } from "../../contracts/types";
+import type { CreatedTicket, FormRules, SectorForm, TicketEquipment, WizardData, WizardStep } from "../../contracts/types";
 import {
   DESCRIPTION_MIN,
   SECTOR_REQUIRED_MESSAGE,
@@ -44,6 +44,7 @@ import { APP_SURFACE, PORTAL_SURFACE } from "../../shared/routes";
 import { fieldsUntilTip, resolvedTip } from "../../shared/self-service";
 import type { RequesterOption } from "../../shared/requester-choice";
 import { createTicketAction } from "./actions";
+import { EquipmentPicker, type EquipmentSlot } from "./equipment-picker";
 import { FieldError, FieldInput, OptionChip } from "./field-input";
 import { accentFor, sectorIcon, type Accent } from "./palette";
 import { RequesterPicker } from "./requester-picker";
@@ -67,7 +68,18 @@ function initialAnswers(rules: FormRules, sector: SectorForm | undefined): Answe
 
 // surface: onde o wizard roda — decide para onde levam "Cancelar" e "Acompanhar este chamado" (função não
 // atravessa a fronteira servidor→cliente, por isso só a chave).
-export function TicketWizard({ data, initialGroupId, surface = "portal" }: { data: WizardData; initialGroupId: number | null; surface?: "portal" | "app" }) {
+// equipmentSlot: o botão de câmera e o contrato do plugin Patrimônio (opcional); null = sem o bloco "Equipamento".
+export function TicketWizard({
+  data,
+  initialGroupId,
+  surface = "portal",
+  equipmentSlot = null,
+}: {
+  data: WizardData;
+  initialGroupId: number | null;
+  surface?: "portal" | "app";
+  equipmentSlot?: EquipmentSlot | null;
+}) {
   const paths = surface === "app" ? APP_SURFACE : PORTAL_SURFACE;
   const sectors = data.sectors;
   const byId = useMemo(() => new Map(sectors.map((sector) => [sector.groupId, sector])), [sectors]);
@@ -90,6 +102,8 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   const [created, setCreated] = useState<CreatedTicket | null>(null);
   // Solicitante escolhido pela equipe do setor ("Abrir em nome de outra pessoa"); null = quem abre.
   const [onBehalf, setOnBehalf] = useState<RequesterOption | null>(null);
+  // Equipamentos lidos pela etiqueta (plugin Patrimônio), em setor que pede isso.
+  const [equipment, setEquipment] = useState<TicketEquipment[]>([]);
   const [pending, startTransition] = useTransition();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -217,7 +231,8 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
   function submit() {
     if (!sector) return;
     const formData = new FormData();
-    formData.set("payload", JSON.stringify({ groupId: sector.groupId, title, description, answers, customerId: requesterChoice?.id ?? null }));
+    const equipmentIds = equipmentSlot && sector.askEquipment ? equipment.map((item) => item.id) : [];
+    formData.set("payload", JSON.stringify({ groupId: sector.groupId, title, description, answers, customerId: requesterChoice?.id ?? null, equipmentIds }));
     files.forEach((file) => formData.append("attachments", file));
     startTransition(async () => {
       const result = await createTicketAction(formData);
@@ -238,6 +253,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
     setDescription("");
     setFiles([]);
     setOnBehalf(null);
+    setEquipment([]);
     setErrors({});
     setIndex(0);
   }
@@ -324,6 +340,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
             limits={data.limits}
             errors={errors}
             requester={canChooseRequester ? <RequesterPicker value={onBehalf} onChange={setOnBehalf} /> : null}
+            equipment={equipmentSlot && sector?.askEquipment ? <EquipmentPicker slot={equipmentSlot} value={equipment} onChange={setEquipment} /> : null}
           />
         )}
 
@@ -339,6 +356,7 @@ export function TicketWizard({ data, initialGroupId, surface = "portal" }: { dat
             steps={steps}
             onEdit={goTo}
             onBehalf={requesterChoice}
+            equipment={equipmentSlot && sector.askEquipment ? equipment : []}
           />
         )}
       </section>
@@ -572,8 +590,11 @@ function DetailsStep({
   limits,
   errors,
   requester,
+  equipment,
 }: {
   requester: React.ReactNode;
+  /** Bloco "Equipamento" (plugin Patrimônio), ou null. */
+  equipment: React.ReactNode;
   hint: string | null;
   guidance: BodyGuidance;
   /** Respostas das etapas anteriores; vazio = não houve perguntas (ou nenhuma foi respondida). */
@@ -762,6 +783,8 @@ function DetailsStep({
         )}
         <FieldError message={errors.attachments} />
       </div>
+
+      {equipment}
     </div>
   );
 }
@@ -777,7 +800,9 @@ function ReviewStep({
   steps,
   onEdit,
   onBehalf,
+  equipment,
 }: {
+  equipment: TicketEquipment[];
   sector: SectorForm;
   sectorPath: string;
   accent: Accent;
@@ -795,6 +820,7 @@ function ReviewStep({
     ...(onBehalf ? [{ label: "Solicitante", value: onBehalf.email ? `${onBehalf.name} (${onBehalf.email})` : onBehalf.name, stepIndex: detailsIndex }] : []),
     { label: "Setor", value: sectorPath || sector.label, stepIndex: 0 },
     ...answerRows(steps, answers),
+    ...equipment.map((item, position) => ({ label: equipment.length === 1 ? "Equipamento" : `Equipamento ${position + 1}`, value: `${item.assetNumber} · ${item.name} · ${item.locationName}`, stepIndex: detailsIndex })),
   ];
 
   return (

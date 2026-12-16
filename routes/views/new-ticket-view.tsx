@@ -1,4 +1,5 @@
 import { getWizard } from "../../index";
+import { loadPatrimonio } from "../../shared/patrimonio-bridge";
 import { surfaceFor, type SurfaceKey } from "../../shared/routes";
 import { BlockedNotice } from "../public/shared";
 import { TicketWizard } from "../public/ticket-wizard";
@@ -38,6 +39,10 @@ export async function NewTicketView({ surfaceKey, setor }: { surfaceKey: Surface
     );
   }
 
+  // Bloco "Equipamento": só se algum setor pede e o plugin Patrimônio (opcional) está ativo.
+  const patrimonio = result.data.sectors.some((sector) => sector.askEquipment) ? await loadPatrimonio() : null;
+  const equipmentSlot = patrimonio ? { scanner: <patrimonio.TicketAssetScanner />, eventName: patrimonio.TICKET_ASSET_READ_EVENT, max: patrimonio.MAX_TICKET_ASSETS ?? 5 } : null;
+
   const requested = Number(setor);
   const initialGroupId = Number.isInteger(requested) && result.data.sectors.some((sector) => sector.groupId === requested) ? requested : null;
   // Link direto para um setor que não está liberado para a pessoa: avisa e mostra os que estão.
@@ -58,7 +63,7 @@ export async function NewTicketView({ surfaceKey, setor }: { surfaceKey: Surface
             O setor do link não está disponível para você. Escolha abaixo um dos setores liberados.
           </p>
         )}
-        <TicketWizard data={result.data} initialGroupId={initialGroupId} surface={surfaceKey} />
+        <TicketWizard data={result.data} initialGroupId={initialGroupId} surface={surfaceKey} equipmentSlot={equipmentSlot} />
       </div>
     </ColaboraFrame>
   );
